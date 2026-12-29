@@ -2,7 +2,7 @@
 
 import { fetchBytes } from '../emulator/core';
 import * as storage from './storage';
-import { machineFromFiles } from './factory';
+import { emptyMachine, machineFromFiles, type Spec } from './factory';
 import { exportMachine, readMachines, type Item } from './transfer';
 import { saveFile } from '../emulator/files';
 import { preferences } from '../preferences.svelte';
@@ -147,6 +147,22 @@ class Library {
             const machine = await machineFromFiles(files);
             return this.add(machine.manifest, machine.files);
         });
+    }
+
+    // Creates a machine without any media. Returns its key.
+    createEmpty(spec: Spec) {
+        return this.perform(async () => {
+            const machine = await emptyMachine(spec);
+            return this.add(machine.manifest, machine.files);
+        });
+    }
+
+    // Suggests a name for a new machine. Adds a number if it is taken ('C64', 'C64-2', ...).
+    suggestName(base: string) {
+        const names = new Set(this.machines.map((m) => m.manifest.name.toLowerCase()));
+        let name = base;
+        for (let nr = 2; names.has(name.toLowerCase()); nr++) name = `${base}-${nr}`;
+        return name;
     }
 
     // Adds a number if one of the user's machines has the same name

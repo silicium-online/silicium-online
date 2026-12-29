@@ -3,6 +3,7 @@
 import { router } from '../router.svelte';
 import { audio } from '../emulator/audio.svelte';
 import { chooseFiles } from '../emulator/files';
+import { onboarding } from './onboarding/onboarding.svelte';
 import { isMachine, type Item } from './transfer';
 import { isWritable, canStart, library, snapshotKey, type Machine } from './library.svelte';
 import type { Snapshot } from './rvm';
@@ -14,6 +15,7 @@ class Actions {
     showSidebar = $state(true);
     showAbout = $state(false);
     showSettings = $state(false);
+    showAssistant = $state(false);              // Covers the selected machine
     editing = $state('');                                   // The machine or snapshot whose name is being edited
     deleting = $state.raw<Machine | null>(null);            // The machine the user is asked about
     deletingSnapshot = $state.raw<{ machine: Machine, snapshot: Snapshot } | null>(null);
@@ -27,6 +29,14 @@ class Actions {
         audio.prepare();
         router.open(snapshot ? snapshotKey(machine, snapshot) : machine.key);
     }
+
+    // Shows the assistant for new machines
+    createMachine() {
+        onboarding.start();
+        this.showAssistant = true;
+    }
+
+    toggleAssistant() { this.showAssistant ? this.showAssistant = false : this.createMachine(); }
 
     // Asks for the disks of a new machine
     chooseDisks() { chooseFiles((files) => this.open(files)); }

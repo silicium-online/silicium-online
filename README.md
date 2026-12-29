@@ -16,6 +16,7 @@ https://silicium-online.github.io.
   [Svelte](https://svelte.dev) and [Tailwind CSS](https://tailwindcss.com).
 - Everything runs on your computer. Your virtual machines are stored by the
   browser, in the same format as in the desktop app (RVM). Nothing is uploaded.
+- An assistant creates new machines. Dropping an Amiga disk onto the page creates one, too.
 - When you leave a machine, modified disks and changed settings are written back to
   it. The originals in its media folder never change.
 - Snapshots save the state of a running machine. They are stored inside of the machine
@@ -27,7 +28,7 @@ The original ROMs of the Amiga are not included. The free
 [AROS](https://github.com/aros-development-team/AROS) ROM is used instead, which
 doesn't run all programs. If you own a Kickstart ROM, you can add it in the settings
 of a machine. The browser keeps it for your other machines, too. The settings of the hub
-list all stored ROMs, and choose the model and the ROM of new machines.
+list all stored ROMs, and choose the model and the ROM that are used when you drop a disk.
 
 The C64 starts with the free [Open ROMs](https://github.com/MEGA65/open-roms). You can
 replace them by the original ones in the settings. The disk drives always need the

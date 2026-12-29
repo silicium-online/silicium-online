@@ -1,11 +1,17 @@
-// Creates machines from the files of the user (see MachineFactory.cpp)
+// Creates machines, either empty ones or from the files of the user (see MachineFactory.cpp)
 
 import { fetchBytes } from '../emulator/core';
 import { aros, diagRom, kickSlopStart, type BundledRom } from '../amiga/roms';
 import { floppyModels, originalRom } from '../amiga/models';
+import { originalRoms } from '../c64/roms';
 import { preferences } from '../preferences.svelte';
-import { romLibrary } from './roms.svelte';
-import { encode, now, stripIllegalCharacters, type Manifest, type RVMFile } from './rvm';
+import { romLibrary, type RomInfo } from './roms.svelte';
+import { romFile, scriptFile, type Rom } from '../emulator/script';
+import { encode, now, stripIllegalCharacters, type Manifest, type Platform, type RVMFile } from './rvm';
+
+// The model is a ModelPreset. The ROM 'native' is the original one of the model.
+export type Spec = { platform: 'AMIGA' | 'C64', model: string, rom: string, name: string };
+export type NewMachine = { manifest: Manifest, files: RVMFile[] };
 
 const amigaDisks = ['adf', 'adz', 'dms'];
 const c64Media = ['d64', 'g64', 't64', 'prg', 'p00', 'crt', 'tap'];
@@ -36,24 +42,55 @@ function checkFiles(files: File[]) {
 const bundled = async ({ rom, ext }: BundledRom) =>
     Promise.all([rom, ...ext ? [ext] : []].map(async ({ path, crc }) => ({ crc, data: await fetchBytes(path) })));
 
-// Returns the model and the ROMs the user has chosen for new machines. AROS replaces a missing original ROM.
-async function quickStart() {
+const readRoms = (roms: RomInfo[]): Promise<Rom[]> => Promise.all(roms.map(async (rom) => ({ crc: rom.crc, data: await romLibrary.read(rom) })));
+const romFiles = (roms: Rom[]): RVMFile[] => roms.map(({ crc, data }) => ({ path: romFile(crc), data }));
 
-    const { amigaModel, amigaRom } = preferences.emulator;
-    const model = floppyModels.find(({ preset }) => preset === amigaModel)!;
+// Returns the ROMs of a new Amiga, and the beginning of its setup script. AROS replaces a missing original ROM.
+async function amigaSetup(preset: string, rom: string) {
 
-    if (amigaRom === 'kickslopstart') return { model, roms: await bundled(kickSlopStart), usesAros: false };
-    if (amigaRom === 'diag') return { model, roms: await bundled(diagRom), usesAros: false };
-    if (amigaRom === 'native') {
-        await romLibrary.ready;
-        const rom = originalRom(model, romLibrary.roms);
-        if (rom) return { model, roms: [{ crc: rom.crc, data: await romLibrary.read(rom) }], usesAros: false };
-    }
-    return { model, roms: await bundled(aros), usesAros: true };
+    await romLibrary.ready;
+    const original = rom === 'native' && originalRom(floppyModels.find((model) => model.preset === preset)!, romLibrary.roms);
+    const free = rom === 'kickslopstart' ? kickSlopStart : rom === 'diag' ? diagRom : aros;
+    const roms = original ? await readRoms([original]) : await bundled(free);
+
+    return { roms, lines: [
+        '# Created with Silicium Online', '',
+        `amiga init ${preset}`, '',
+
+        // AROS needs more memory than the original Kickstart. The early models can't use it without the ECS Agnus.
+        ...!original && free === aros && ['A500', 'A1000', 'A2000'].includes(preset)
+            ? ['agnus set REVISION ECS_1MB', 'mem set CHIP_RAM 1024', 'mem set SLOW_RAM 512', ''] : [],
+        ...roms.map(({ crc }, i) => `mem load ${i ? 'ext' : 'rom'} crc=${crc}`), ''
+    ] };
+}
+
+// Returns the ROMs of a new C64, and the beginning of its setup script. The Open ROMs are a part of the emulator.
+async function c64Setup(preset: string, rom: string) {
+
+    await romLibrary.ready;
+    const originals = rom === 'native' && originalRoms(romLibrary.roms);
+    const roms = originals ? await readRoms(originals) : [];
+
+    return { roms, lines: [
+        '# Created with Silicium Online', '',
+        ...originals ? roms.map(({ crc }) => `mem load rom crc=${crc}`) : ['mem load openroms'], '',
+        `c64 init ${preset}`, ''
+    ] };
+}
+
+function newManifest(platform: Platform, name: string): Manifest {
+    const time = now();
+    return { format: 'retro-virtual-machine', version: '0.1b1', platform, name, created: time, modified: time, generation: 1 };
+}
+
+// Creates a machine without any media
+export async function emptyMachine({ platform, model, rom, name }: Spec): Promise<NewMachine> {
+    const { roms, lines } = await (platform === 'AMIGA' ? amigaSetup : c64Setup)(model, rom);
+    return { manifest: newManifest(platform, name), files: [...romFiles(roms), { path: scriptFile, data: encode(lines.join('\n')) }] };
 }
 
 // Creates an Amiga with all disks. The first one is inserted.
-export async function machineFromFiles(files: File[]): Promise<{ manifest: Manifest, files: RVMFile[] }> {
+export async function machineFromFiles(files: File[]): Promise<NewMachine> {
 
     checkFiles(files);
 
@@ -61,21 +98,13 @@ export async function machineFromFiles(files: File[]): Promise<{ manifest: Manif
     const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
     const sorted = [...files].sort((a, b) => collator.compare(a.name, b.name));
     const disks = await Promise.all(sorted.map(async (file) => ({ name: file.name, data: new Uint8Array(await file.arrayBuffer()) })));
-    const { model: { preset }, roms, usesAros } = await quickStart();
+    const { roms, lines } = await amigaSetup(preferences.emulator.amigaModel, preferences.emulator.amigaRom);
     const df0 = 'df0.' + suffixOf(disks[0].name);
 
     const result: RVMFile[] = [
-        ...roms.map(({ crc, data }) => ({ path: `workspace/roms/${crc.toLowerCase()}.rom`, data })),
+        ...romFiles(roms),
         { path: `workspace/${df0}`, data: disks[0].data },
-        { path: 'workspace/config.retrosh', data: encode([
-            '# Created with Silicium Online', '',
-            `amiga init ${preset}`, '',
-
-            // AROS needs more memory than the original Kickstart. The early models can't use it without the ECS Agnus.
-            ...usesAros && ['A500', 'A1000', 'A2000'].includes(preset)
-                ? ['agnus set REVISION ECS_1MB', 'mem set CHIP_RAM 1024', 'mem set SLOW_RAM 512', ''] : [],
-            ...roms.map(({ crc }, i) => `mem load ${i ? 'ext' : 'rom'} crc=${crc}`), '',
-            `df0 insert ${df0}`, ''].join('\n')) }
+        { path: scriptFile, data: encode([...lines, `df0 insert ${df0}`, ''].join('\n')) }
     ];
 
     // Keep all disks in the media folder. Two files may have the same name.
@@ -88,10 +117,5 @@ export async function machineFromFiles(files: File[]): Promise<{ manifest: Manif
         result.push({ path: `media/${path}`, data });
     }
 
-    const time = now();
-    const manifest: Manifest = {
-        format: 'retro-virtual-machine', version: '0.1b1', platform: 'AMIGA', name: machineName(disks[0].name),
-        created: time, modified: time, generation: 1
-    };
-    return { manifest, files: result };
+    return { manifest: newManifest('AMIGA', machineName(disks[0].name)), files: result };
 }

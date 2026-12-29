@@ -1,5 +1,6 @@
 <!-- The window of the hub (see HubWindow.qml) -->
 <script lang="ts">
+    import { untrack } from 'svelte';
     import { fade } from 'svelte/transition';
     import SuBarGroup from '../sulfur/SuBarGroup.svelte';
     import SuBarButton from '../sulfur/SuBarButton.svelte';
@@ -9,6 +10,7 @@
     import HubSidebar from './HubSidebar.svelte';
     import HubPreview from './HubPreview.svelte';
     import HubSplash from './HubSplash.svelte';
+    import OnboardingView from './onboarding/OnboardingView.svelte';
     import PrefWindow from './settings/PrefWindow.svelte';
     import { preferences } from '../preferences.svelte';
     import { library } from './library.svelte';
@@ -21,6 +23,12 @@
     import drop35 from '../assets/drop-35.png';
 
     let dragging = $state(false);
+
+    // Selecting a machine closes the assistant
+    $effect(() => {
+        library.selected;
+        untrack(() => actions.showAssistant = false);
+    });
 
     function ondragover(e: DragEvent) {
         if (!e.dataTransfer?.types.includes('Files')) return;
@@ -46,7 +54,7 @@
             <div class="flex gap-1">
                 <SuBarGroup><SuBarButton symbol="sidebar-simple" text="Sidebar" onclick={() => actions.showSidebar = !actions.showSidebar} /></SuBarGroup>
                 <SuBarGroup><SuBarButton symbol="gear" text="Settings" onclick={() => actions.showSettings = true} /></SuBarGroup>
-                <SuBarGroup><SuBarButton symbol="plus" text="New Virtual Machine" onclick={() => actions.chooseDisks()} /></SuBarGroup>
+                <SuBarGroup><SuBarButton symbol="plus" text="New Virtual Machine" checked={actions.showAssistant} onclick={() => actions.toggleAssistant()} /></SuBarGroup>
             </div>
         {/snippet}
     </SuCommandBar>
@@ -55,7 +63,9 @@
             <aside class="border-surface-border w-64 shrink-0 border-r max-sm:h-2/5 max-sm:w-full max-sm:border-r-0 max-sm:border-b"><HubSidebar /></aside>
         {/if}
         <main class="relative min-w-0 flex-1 overflow-hidden bg-cover bg-center" style:background-image="url({background})">
-            {#if library.current}
+            {#if actions.showAssistant}
+                <OnboardingView />
+            {:else if library.current}
                 {#key library.selected}<HubPreview machine={library.current} snapshot={library.currentSnapshot} />{/key}
             {:else}
                 <HubSplash />

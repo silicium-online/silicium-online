@@ -67,7 +67,7 @@
     <!-- svelte-ignore a11y_click_events_have_key_events (handled by the list) -->
     <div role="option" aria-selected={isSelected} tabindex="-1"
          class="flex h-6.5 cursor-default items-center gap-1 rounded-su pr-1 {snapshot ? 'pl-11' : 'pl-5.5'} {isSelected ? 'bg-accent text-accent-text' : 'hover:bg-background'}"
-         onclick={() => library.selected = key} ondblclick={() => actions.start(machine, snapshot)}
+         onclick={() => { library.selected = key; actions.showAssistant = false; }} ondblclick={() => actions.start(machine, snapshot)}
          oncontextmenu={(e) => openMenu(e, machine, snapshot)}>
         {#if snapshot}
             <span class="flex w-4.5 shrink-0 justify-center {isSelected ? '' : 'text-tertiary'}"><SuSymbol symbol="camera" size={16} /></span>

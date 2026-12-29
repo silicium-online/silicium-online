@@ -13,3 +13,16 @@ export type RomType = RomSlot['type'];
 export type Roms = Record<RomType, RomInfo | null>;
 
 export const noRoms = (): Roms => ({ C64_BASIC: null, C64_KERNAL: null, C64_CHAR: null, C64_VC1541: null });
+
+// The original ROMs in order of preference (see MachineFactory.cpp). All models use the same ones.
+const originals: Record<RomType, string[]> = {
+    C64_BASIC: ['V2'], C64_KERNAL: ['V3', 'V2', 'V1'], C64_CHAR: ['V1'],
+    C64_VC1541: ['MOS 251968-03', 'MOS 251968-02', 'MOS 251968-01', 'MOS 355640-01']
+};
+
+// Returns a complete set of original ROMs if the user owns one
+export function originalRoms(roms: RomInfo[]) {
+    const result = romSlots.flatMap(({ type }) => originals[type].flatMap((revision) =>
+        roms.find((rom) => rom.type === type && rom.vendor === 'COMMODORE' && rom.revision === revision) ?? []).slice(0, 1));
+    return result.length === romSlots.length ? result : undefined;
+}

@@ -7,14 +7,14 @@
     import SiC64ConfigPage from './SiC64ConfigPage.svelte';
     import SiC64Option from './SiC64Option.svelte';
     import { c64 } from '../c64.svelte';
+    import { models } from '../models';
 
     // The revisions of the VICII, which determine the video format
     const isPal = $derived(c64.config['VICII.REVISION'] < 3);
 
-    // The numbers are the ones of ModelPreset. The video format stays the same.
-    const models = [{ text: 'Early C64', pal: 2, ntsc: 5 }, { text: 'C64', pal: 0, ntsc: 3 }, { text: 'C64 II', pal: 1, ntsc: 4 }];
-    const extraItems = $derived([...models.map(({ text, pal, ntsc }) =>
-        ({ text, enabled: !c64.poweredOn, action: () => c64.setModel(isPal ? pal : ntsc) })), separator]);
+    // The video format stays the same
+    const extraItems = $derived([...models.map(({ name, pal, ntsc }) =>
+        ({ text: name, enabled: !c64.poweredOn, action: () => c64.setModel(isPal ? pal : ntsc) })), separator]);
 
     const addresses = Array.from({ length: 32 }, (_, i) => 0xD400 + 0x20 * i);
     const addressItems = addresses.map((address) => '$' + address.toString(16).toUpperCase());

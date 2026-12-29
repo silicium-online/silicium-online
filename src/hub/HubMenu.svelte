@@ -16,7 +16,9 @@
             { text: 'Settings...', action: () => actions.showSettings = true }
         ] },
         { title: 'File', items: [
-            { text: 'New Virtual Machine...', action: () => actions.chooseDisks() },
+            { text: 'New Virtual Machine...', action: () => actions.createMachine() },
+            { text: 'New from Disk...', action: () => actions.chooseDisks() },
+            separator,
             { text: 'Import...', action: () => actions.chooseMachines() }
         ] },
         { title: 'Machine', items: machineItems(snapshot ? undefined : library.current) },
