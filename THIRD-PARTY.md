@@ -19,6 +19,8 @@ not apply to them.
 | [musl](https://musl.libc.org) | Copyright (c) 2005-2020 Rich Felker, et al. | [MIT](licenses/MIT.txt) | The C standard library, included by Emscripten. |
 | [Berkeley SoftFloat](http://www.jhauser.us/arithmetic/SoftFloat.html) | Copyright 2011-2018 The Regents of the University of California | [BSD-3-Clause](licenses/SoftFloat.txt) | The library is not a part of the app. The FPU emulation follows its rules for propagating NaNs and for converting numbers that do not fit into an integer. |
 | [reSID](http://www.zimmers.net/anonftp/pub/cbm/crossplatform/emulators/resid/) | Copyright (C) 2010 Dag Lem | [GPL-2.0-or-later](licenses/GPL-2.0.txt) | The emulator of the SID sound chip. |
+| [Jigo2600](https://github.com/jigo2600/jigo2600) | Copyright 2018 The Jigo2600 Team | [BSD-2-Clause](licenses/BSD-2-Clause.txt) | The emulator is not a part of the app. Some parts of Tiara have been adapted from it: the audio channels, the drawing priorities, a part of the ball logic, a color table, and the Activision cartridge. The cartridge database is based on its cartridge list. |
+| [Atari Test Cartridge BR](https://github.com/giacomeli/AtariTestCartridgeBR) | Copyright (c) 2026 Juliano Giacomeli | [MIT](licenses/MIT.txt) | The built-in test cartridge of the Atari 2600. |
 | xDMS | Andre Rodrigues de la Rocha | Public domain | Unpacks DMS disk images. |
 | [JSON for Modern C++](https://github.com/nlohmann/json) | Copyright (c) 2013-2025 Niels Lohmann | [MIT](licenses/MIT.txt) |  |
 | [cpp-httplib](https://github.com/yhirose/cpp-httplib) | Copyright (c) 2024 Yuji Hirose | [MIT](licenses/MIT.txt) |  |

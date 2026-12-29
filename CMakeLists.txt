@@ -31,6 +31,7 @@ add_subdirectory(cores/corelib)
 add_subdirectory(cores/rvlib)
 add_subdirectory(cores/VACore)
 add_subdirectory(cores/VCCore)
-set_target_properties(VAHeadless VC64Headless PROPERTIES EXCLUDE_FROM_ALL TRUE)
+add_subdirectory(cores/TICore)
+set_target_properties(VAHeadless VC64Headless TiaraHeadless TiaraSelfTest PROPERTIES EXCLUDE_FROM_ALL TRUE)
 
 add_subdirectory(bridge)

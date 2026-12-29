@@ -16,3 +16,4 @@ endfunction()
 
 add_emulator(amiga VACore 256MB)
 add_emulator(c64 VCCore 128MB)
+add_emulator(atari TICore 64MB)

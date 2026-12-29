@@ -95,6 +95,7 @@ python3 -m http.server 8000 --directory dist
 | `src/amiga` | The parts of the Amiga |
 | `src/c64` | The parts of the C64 |
 | `src/sulfur` | The controls, modeled on Sulfur, the toolkit of Silicium |
+| `tests` | A page that runs the Atari 2600 without the user interface |
 | `tools` | Scripts that create the colors, icons, and fonts from Silicium's sources, and publish the page |
 
 Run `tools/make-showcases.py` after adding or changing a showcase. It updates the
