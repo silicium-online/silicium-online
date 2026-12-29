@@ -1,6 +1,7 @@
 // The connection between the emulator and the user interface
 
 import { fetchBytes, loadCore } from '../emulator/core';
+import { saveFile } from '../emulator/files';
 import { Video } from '../emulator/video';
 import audioPlayer from '../emulator/audio-player.js?url&no-inline';
 import type { AmigaCore } from './core';
@@ -137,6 +138,7 @@ class Amiga {
     // Copies data into the emulator's memory and hands it over to a function
     private pass(bytes: Uint8Array, fn: (ptr: number, size: number) => number) {
         const ptr = this.core._malloc(bytes.length);
+        if (!ptr) throw new Error('There is not enough memory.');
         this.core.HEAPU8.set(bytes, ptr);
         try { this.check(fn(ptr, bytes.length)); } finally { this.core._free(ptr); }
     }
@@ -316,12 +318,8 @@ class Amiga {
             core._free(ptr);
             core._free(size);
 
-            const url = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' }));
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = (this.drives[nr].name.replace(/\.[^.]*$/, '') || 'disk') + '.adf';
-            link.click();
-            setTimeout(() => URL.revokeObjectURL(url), 10000);
+            const name = this.drives[nr].name.replace(/\.[^.]*$/, '') || 'disk';
+            saveFile(name + '.adf', new Blob([data], { type: 'application/octet-stream' }));
         });
     }
 

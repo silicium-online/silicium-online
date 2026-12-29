@@ -207,12 +207,14 @@ EMSCRIPTEN_KEEPALIVE const double *getStatus()
     static double mhz = 0, then = 0;
     static i64 clock = 0;
 
-    // Compute the frequency from the cycles that have passed since the last call
-    auto now = emscripten_get_now();
-    auto cycles = emu->cpu.getInfo().clock;
-    if (now > then && cycles >= clock) mhz = 0.5 * mhz + 0.5 * double(cycles - clock) / (1000 * (now - then));
-    then = now;
-    clock = cycles;
+    // Update the frequency every 16 frames of a 60 Hz display, as in the desktop apps
+    if (auto now = emscripten_get_now(); now - then >= 16 * 1000 / 60.0) {
+
+        auto cycles = emu->cpu.getInfo().clock;
+        if (cycles >= clock) mhz = 0.5 * mhz + 0.5 * double(cycles - clock) / (1000 * (now - then));
+        then = now;
+        clock = cycles;
+    }
 
     auto metrics = emu->getMetrics();
     double *p = status;

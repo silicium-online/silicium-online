@@ -2,7 +2,9 @@
 
 import { router } from '../router.svelte';
 import { amiga } from '../amiga/amiga.svelte';
-import { canStart, library, type Machine } from './library.svelte';
+import { chooseFiles } from '../emulator/files';
+import { isMachine, type Item } from './transfer';
+import { canRename, canStart, library, type Machine } from './library.svelte';
 
 class Actions {
 
@@ -11,7 +13,7 @@ class Actions {
     showAbout = $state(false);
     editing = $state('');                                   // The machine whose name is being edited
     deleting = $state.raw<Machine | null>(null);            // The machine the user is asked about
-    creating = $state(false);
+    busy = $state('');                                      // Describes a task that is in progress
 
     start(machine: Machine | undefined) {
         if (!machine || !canStart(machine)) return;
@@ -22,25 +24,37 @@ class Actions {
     }
 
     // Asks for the disks of a new machine
-    chooseFiles() {
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.multiple = true;
-        input.onchange = () => this.create([...input.files ?? []]);
-        input.click();
+    chooseDisks() { chooseFiles((files) => this.open(files)); }
+
+    // Asks for machines. Folders can't be chosen, they have to be dropped.
+    chooseMachines() { chooseFiles((files) => this.open(files), { accept: '.zip,.rvm' }); }
+
+    // Imports machines, and starts disks in a new machine
+    async open(items: Item[]) {
+
+        if (this.busy) return;
+        const machines = items.filter(isMachine);
+        const disks = items.filter((item): item is File => !isMachine(item));
+
+        if (disks.length > 0) amiga.prepareAudio();
+        if (machines.length > 0) await this.perform('Importing...', library.import(machines));
+        if (disks.length > 0) {
+            const key = await this.perform('Creating the machine...', library.create(disks));
+            if (key) router.open(key);
+        }
     }
 
-    // Creates a machine and starts it
-    async create(files: File[]) {
-        if (files.length === 0 || this.creating) return;
-        amiga.prepareAudio();
-        this.creating = true;
-        const key = await library.create(files);
-        this.creating = false;
-        if (key) router.open(key);
+    async export(machine: Machine) {
+        if (!this.busy) await this.perform('Exporting...', library.export(machine));
+    }
+
+    private async perform<T>(text: string, task: Promise<T>) {
+        this.busy = text;
+        try { return await task; } finally { this.busy = ''; }
     }
 
     rename(machine: Machine) {
+        if (!canRename(machine)) return;
         this.showSidebar = true;
         library.selected = machine.key;
         this.editing = machine.key;

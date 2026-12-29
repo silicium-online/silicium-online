@@ -37,7 +37,7 @@
             case 'ArrowDown':   library.step(1); break;
             case 'ArrowUp':     library.step(-1); break;
             case 'Enter':       actions.start(library.current); break;
-            case 'F2':          if (library.current && !library.current.isShowcase) actions.rename(library.current); break;
+            case 'F2':          if (library.current) actions.rename(library.current); break;
             default:            return;
         }
         e.preventDefault();

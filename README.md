@@ -16,6 +16,8 @@ https://silicium-online.github.io.
   [Svelte](https://svelte.dev) and [Tailwind CSS](https://tailwindcss.com).
 - Everything runs on your computer. Your virtual machines are stored by the
   browser, in the same format as in the desktop app (RVM). Nothing is uploaded.
+- Machines can be exchanged with the desktop app. Drop an RVM or a zipped RVM onto
+  the page to import it. Exported machines are saved as ZIP archives.
 
 The original ROMs of the Amiga are not included. The free
 [AROS](https://github.com/aros-development-team/AROS) ROM is used instead, which

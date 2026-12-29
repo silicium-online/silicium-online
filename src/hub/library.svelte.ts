@@ -3,6 +3,8 @@
 import { fetchBytes } from '../emulator/core';
 import * as storage from './storage';
 import { machineFromFiles } from './factory';
+import { exportMachine, readMachines, type Item } from './transfer';
+import { saveFile } from '../emulator/files';
 import { manifestFile, now, type Manifest, type Platform, type RVMFile } from './rvm';
 
 export type Machine = {
@@ -18,6 +20,7 @@ export type Section = { platform: Platform, title: string, machines: Machine[] }
 // The platforms with an emulator that runs in the browser
 const supported: Platform[] = ['AMIGA'];
 export const canStart = (machine: Machine) => supported.includes(machine.manifest.platform);
+export const canRename = (machine: Machine) => !machine.isShowcase && !machine.manifest.readOnly;
 
 const titles: [Platform, string][] = [['C64', 'COMMODORE 64'], ['AMIGA', 'COMMODORE AMIGA'], ['ATARI2600', 'ATARI 2600']];
 
@@ -105,7 +108,7 @@ class Library {
     }
 
     // Adds a machine and selects it
-    private async add(manifest: Manifest, files: RVMFile[]) {
+    private async add(manifest: Manifest, files: Iterable<RVMFile> | AsyncIterable<RVMFile>) {
         const { id } = await storage.createMachine(manifest, files);
         storage.requestPersistence().catch(() => { });
         await this.changed();
@@ -120,14 +123,42 @@ class Library {
         });
     }
 
+    // Adds a number if one of the user's machines has the same name
+    private uniqueName(base: string) {
+        const names = new Set(this.machines.filter((m) => !m.isShowcase).map((m) => m.manifest.name));
+        let name = base;
+        for (let nr = 2; names.has(name); nr++) name = `${base} ${nr}`;
+        return name;
+    }
+
+    // Copies machines from folders or archives into the library
+    async import(items: Item[]) {
+        const errors: string[] = [];
+        for (const item of items) {
+            try {
+                for (const { manifest, files } of await readMachines(item)) {
+                    await this.add({ ...manifest, name: this.uniqueName(manifest.name) }, files);
+                }
+            } catch (e) {
+                errors.push((e as Error).message);
+            }
+        }
+        if (errors.length > 0) this.error = errors.join('\n');
+    }
+
+    // Saves a machine as an archive on the user's computer
+    export(machine: Machine) {
+        return this.perform(async () => {
+            const { name, data } = await exportMachine(machine.manifest, await this.read(machine));
+            saveFile(name, data);
+        });
+    }
+
     // A clone of a showcase is an ordinary machine
     clone(machine: Machine) {
         return this.perform(async () => {
             const { meta, readOnly, ...manifest } = machine.manifest;
-            const names = new Set(this.machines.map((m) => m.manifest.name));
-            const base = manifest.name + ' Copy';
-            let name = base;
-            for (let nr = 2; names.has(name); nr++) name = `${base} ${nr}`;
+            const name = this.uniqueName(manifest.name + ' Copy');
             const files = (await this.read(machine)).filter((file) => file.path !== manifestFile);
             return this.add({ ...manifest, name, modified: now(), generation: (manifest.generation ?? 0) + 1 } as Manifest, files);
         });
@@ -136,7 +167,7 @@ class Library {
     rename(machine: Machine, name: string) {
         return this.perform(async () => {
             name = name.trim();
-            if (machine.isShowcase || !name || name === machine.manifest.name) return;
+            if (!canRename(machine) || !name || name === machine.manifest.name) return;
             const { manifest } = machine;
             await storage.saveManifest(machine.id, { ...manifest, name, modified: now(), generation: (manifest.generation ?? 0) + 1 });
             await this.changed();

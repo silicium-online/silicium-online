@@ -12,7 +12,8 @@
             { text: 'About Silicium Online', action: () => actions.showAbout = true }
         ] },
         { title: 'File', items: [
-            { text: 'New Virtual Machine...', action: () => actions.chooseFiles() }
+            { text: 'New Virtual Machine...', action: () => actions.chooseDisks() },
+            { text: 'Import...', action: () => actions.chooseMachines() }
         ] },
         { title: 'Machine', items: machineItems(library.current) },
         { title: 'View', items: [

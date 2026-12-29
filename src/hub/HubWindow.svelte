@@ -10,6 +10,7 @@
     import HubSplash from './HubSplash.svelte';
     import { library } from './library.svelte';
     import { actions } from './HubActions.svelte';
+    import { droppedItems } from './transfer';
     import background from '../assets/background.jpg';
     import help from '../assets/help.png';
     import icon from '../assets/app-si.png';
@@ -27,7 +28,7 @@
         if (!dragging) return;
         e.preventDefault();
         dragging = false;
-        actions.create([...e.dataTransfer?.files ?? []]);
+        actions.open(droppedItems(e.dataTransfer));
     }
 </script>
 
@@ -40,7 +41,7 @@
         {#if actions.showToolbar}
             <div class="flex gap-1">
                 <SuBarGroup><SuBarButton symbol="sidebar-simple" text="Sidebar" onclick={() => actions.showSidebar = !actions.showSidebar} /></SuBarGroup>
-                <SuBarGroup><SuBarButton symbol="plus" text="New Virtual Machine" onclick={() => actions.chooseFiles()} /></SuBarGroup>
+                <SuBarGroup><SuBarButton symbol="plus" text="New Virtual Machine" onclick={() => actions.chooseDisks()} /></SuBarGroup>
             </div>
         {/if}
     </header>
@@ -54,10 +55,10 @@
             {:else}
                 <HubSplash />
             {/if}
-            {#if dragging || actions.creating}
+            {#if dragging || actions.busy}
                 <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/80 text-white" transition:fade={{ duration: 200 }}>
                     <img src={drop35} alt="" class="size-20 invert">
-                    <span class="text-huge font-bold">{actions.creating ? 'Creating the machine...' : 'Start in a New Machine'}</span>
+                    <span class="text-huge font-bold">{actions.busy || 'Drop to Open'}</span>
                 </div>
             {/if}
         </main>

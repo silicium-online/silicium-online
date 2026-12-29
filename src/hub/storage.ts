@@ -73,7 +73,7 @@ export const readMachine = async (id: string) => readFolder(await machineFolder(
 export const readMachineFile = async (id: string, path: string) => readFile(await machineFolder(id), path);
 
 // Creates a machine. The folder is named after the machine and gets a number if the name is taken.
-export async function createMachine(manifest: Manifest, files: RVMFile[]): Promise<StoredMachine> {
+export async function createMachine(manifest: Manifest, files: Iterable<RVMFile> | AsyncIterable<RVMFile>): Promise<StoredMachine> {
 
     const folder = await machinesFolder();
     const taken = new Set<string>();
@@ -86,7 +86,7 @@ export async function createMachine(manifest: Manifest, files: RVMFile[]): Promi
 
     const target = await folder.getDirectoryHandle(id + suffix, { create: true });
     try {
-        for (const file of files) if (file.path !== manifestFile) await writeFile(target, file.path, file.data);
+        for await (const file of files) if (file.path !== manifestFile) await writeFile(target, file.path, file.data);
 
         // The manifest comes last, because it turns the folder into a machine
         await writeFile(target, manifestFile, writeManifest(manifest));

@@ -1,5 +1,6 @@
 // Central definition of all actions of the window (see SiAmActions.qml)
 
+import { chooseFiles } from '../emulator/files';
 import { amiga, type Disk } from './amiga.svelte';
 
 export type Request = { title: string, text: string, okLabel: string, accept: () => void };
@@ -60,11 +61,7 @@ class Actions {
 
     // Asks for a disk image
     chooseDisk(nr: number) {
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.multiple = nr === 0;
-        input.onchange = () => this.insertFiles(nr, [...input.files ?? []]);
-        input.click();
+        chooseFiles((files) => this.insertFiles(nr, files), { multiple: nr === 0 });
     }
 
     ejectDisk(nr: number) {

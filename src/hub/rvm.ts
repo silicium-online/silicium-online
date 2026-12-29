@@ -4,7 +4,8 @@
 //     workspace        The setup script (config.retrosh) and the files it uses
 //     media            All disks of the machine, inserted or not
 
-export type Platform = 'AMIGA' | 'C64' | 'ATARI2600';
+export const platforms = ['AMIGA', 'C64', 'ATARI2600'] as const;
+export type Platform = typeof platforms[number];
 
 export type Manifest = {
     format: string,
@@ -29,7 +30,11 @@ export const now = () => Math.floor(Date.now() / 1000);
 export function parseManifest(text: string): Manifest {
     const manifest = JSON.parse(text);
     if (manifest?.format !== 'retro-virtual-machine') throw new Error('Not a virtual machine.');
-    return { platform: 'C64', name: 'Virtual Machine', modified: manifest.created, ...manifest };
+    const result = { platform: 'C64', name: 'Virtual Machine', modified: manifest.created, ...manifest };
+    if (!platforms.includes(result.platform) || typeof result.name !== 'string' || typeof result.created !== 'number') {
+        throw new Error('The manifest is invalid.');
+    }
+    return result;
 }
 
 export const writeManifest = (manifest: Manifest) => encode(JSON.stringify(manifest, null, 4) + '\n');
