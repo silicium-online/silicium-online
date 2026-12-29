@@ -18,10 +18,6 @@ export type Machine = {
 
 export type Section = { id: Platform | 'ALL', title: string, machines: Machine[] };
 
-// The platforms with an emulator that runs in the browser
-const supported: Platform[] = ['AMIGA', 'C64'];
-
-export const canStart = (machine: Machine) => supported.includes(machine.manifest.platform);
 export const isWritable = (machine: Machine) => !machine.isShowcase && !machine.manifest.readOnly;
 
 const titles: [Platform, string][] = [['C64', 'COMMODORE 64'], ['AMIGA', 'COMMODORE AMIGA'], ['ATARI2600', 'ATARI 2600']];

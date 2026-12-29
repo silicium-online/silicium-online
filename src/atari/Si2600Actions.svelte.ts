@@ -1,0 +1,124 @@
+// Central definition of all actions of the window (see Si2600Actions.qml)
+
+import { audio } from '../emulator/audio.svelte';
+import { chooseFiles } from '../emulator/files';
+import { snapshotsOf } from '../hub/library.svelte';
+import { preferences } from '../preferences.svelte';
+import { atari, type Medium } from './atari.svelte';
+
+export type Request = { title: string, text: string, okLabel: string, accept: () => void, otherLabel?: string, other?: () => void };
+
+// Larger files are no cartridges
+const maxSize = 4 * 1024 * 1024;
+
+const isCartridge = (name: string) => /\.(a26|bin)$/i.test(name);
+
+class Actions {
+
+    showToolbar = $state(true);
+    showAbout = $state(false);
+    fullscreen = $state(false);
+    private statusBar = $state<boolean>();          // Set if the user has shown or hidden the status bar
+    request = $state<Request | null>(null);         // The question the user has to answer
+
+    get showStatusBar() {
+        const { statusBar } = preferences.appearance;
+        return this.statusBar ?? (statusBar === 'always' || statusBar === 'windows' && !this.fullscreen);
+    }
+
+    toggleStatusBar() { this.statusBar = !this.showStatusBar; }
+
+    // Called when the machine is opened, and when the browser has entered or left the full screen mode
+    updateFullscreen() {
+        this.fullscreen = !!document.fullscreenElement;
+        this.statusBar = undefined;
+    }
+
+    // Asks for a cartridge
+    choose() { chooseFiles((files) => this.insertFiles(files), { multiple: false }); }
+
+    // Inserts the first file
+    async insertFiles([file]: File[]) {
+
+        if (!file) return;
+        if (!isCartridge(file.name) || file.size > maxSize) {
+            atari.error = `${file.name} can't be used. Please choose a cartridge (A26 or BIN).`;
+            return;
+        }
+        audio.prepare();
+        try {
+            this.insert({ name: file.name, data: new Uint8Array(await file.arrayBuffer()) });
+        } catch (e) {
+            atari.error = (e as Error).message;
+        }
+    }
+
+    insert(medium: Medium) { atari.attachCartridge(medium); }
+
+    // The cartridges that belong to the machine
+    get included() { return atari.media.filter(({ name }) => isCartridge(name)); }
+
+    // Called before the machine is closed. Returns false if this takes longer, or if the user has to answer a question first.
+    mayClose(proceed: () => void) {
+
+        if (atari.saving) return false;
+        this.request = null;
+        if (atari.busy) {
+
+            // A snapshot is being saved or restored. Try again afterwards.
+            atari.idle().then((open) => { if (open && this.mayClose(proceed)) proceed(); });
+            return false;
+        }
+        if (!atari.isModified && !this.hibernates) return true;
+        this.close(proceed);
+        return false;
+    }
+
+    private get hibernates() { return preferences.general.hibernation === 'snapshot' && atari.canTakeSnapshot; }
+
+    // A snapshot brings back old settings. Don't replace the current ones without asking.
+    private close(proceed: () => void) {
+
+        if (!atari.restored || !atari.isModified) return void this.saveAndClose(proceed);
+        this.request = {
+            title: 'Do you want to save the settings?',
+            text: 'You have restored a snapshot. Its settings differ from the ones the machine starts with. If you save them, they replace those.',
+            okLabel: 'Save', accept: () => this.saveAndClose(proceed),
+            otherLabel: 'Don\'t Save', other: () => this.saveAndClose(proceed, false)
+        };
+    }
+
+    private async saveAndClose(proceed: () => void, saves = true) {
+        try {
+            if (saves && atari.isModified) await atari.save();
+            if (this.hibernates) await atari.saveSnapshot(preferences.general.maxSnapshots);
+            proceed();
+        } catch (e) {
+            this.request = {
+                title: 'The machine can\'t be saved.',
+                text: `${(e as Error).message}\n\nYour changes will be lost if you proceed.`,
+                okLabel: 'Proceed', accept: proceed
+            };
+        }
+    }
+
+    // Takes a snapshot. Asks first if this deletes the oldest one.
+    takeSnapshot() {
+
+        const { maxSnapshots, fullStorage } = preferences.general;
+        const proceed = () => void atari.takeSnapshot(maxSnapshots);
+        if (fullStorage === 'delete' || snapshotsOf(atari.stored).length < maxSnapshots) return proceed();
+        this.request = {
+            title: 'Snapshot Limit Reached',
+            text: 'The snapshot storage has reached maximum capacity. If you continue, the oldest snapshot will be deleted.',
+            okLabel: 'Continue', accept: proceed
+        };
+    }
+
+    toggleFullscreen() {
+        const change = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+        change.catch((e: Error) => atari.error = e.message);
+    }
+}
+
+export const actions = new Actions();

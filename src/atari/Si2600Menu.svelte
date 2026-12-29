@@ -1,0 +1,77 @@
+<script lang="ts">
+    import SuMenuBar from '../sulfur/SuMenuBar.svelte';
+    import { separator, type MenuItem } from '../sulfur/menu';
+    import { router } from '../router.svelte';
+    import { atari, controllers } from './atari.svelte';
+    import { actions } from './Si2600Actions.svelte';
+    import { switches } from './keys';
+
+    const on = $derived(atari.poweredOn);
+    const ready = $derived(atari.loaded && !atari.starting);
+
+    // The controllers that can be connected to the console
+    function portMenu(port: 0 | 1): MenuItem[] {
+        const item = (text: string, controller: number): MenuItem => ({
+            text, enabled: ready, checked: atari.config[`PORT.DEVICE:${port}`] === controller, action: () => atari.connectController(port, controller)
+        });
+        return [
+            { text: `Control Port ${port + 1}`, enabled: false },
+            { text: 'Match the Game', enabled: ready, checked: !!atari.config[`PORT.AUTO_DETECT:${port}`], action: () => atari.connectController(port) },
+            item('None', controllers.none),
+            item('Joystick', controllers.joystick),
+            item('Paddles', controllers.paddles),
+            item('Keypad', controllers.keypad)
+        ];
+    }
+
+    const menus = $derived([
+        { title: 'Machine', items: [
+            { text: 'About', action: () => actions.showAbout = true },
+            separator,
+            { text: 'Back to the Hub', action: () => router.open('#/') }
+        ] },
+        { title: 'Edit', items: [
+            { text: 'Capture Mouse', enabled: on && atari.ports.includes('mouse'), action: () => atari.captureMouse() },
+            separator,
+            { text: atari.paused ? 'Run' : 'Pause', enabled: on, action: () => atari.runOrPause() },
+            { text: 'Hard Reset', enabled: on, action: () => atari.hardReset() },
+            { text: 'Soft Reset', enabled: on, action: () => atari.softReset() },
+            { text: on ? 'Power Off' : 'Power On', action: () => atari.powerOnOrOff() },
+            separator,
+            { text: 'Toggle Warp Mode', enabled: on && !atari.paused, action: () => atari.toggleWarp() },
+            separator,
+            { text: 'Take Snapshot', enabled: atari.canTakeSnapshot, action: () => actions.takeSnapshot() },
+            { text: 'Restore Latest Snapshot', enabled: atari.canRestoreSnapshot, action: () => atari.restoreLatestSnapshot() }
+        ] },
+        { title: 'View', items: [
+            { text: 'Toolbar', checked: actions.showToolbar, action: () => actions.showToolbar = !actions.showToolbar },
+            { text: 'Status Bar', checked: actions.showStatusBar, action: () => actions.toggleStatusBar() },
+            separator,
+            { text: 'Full Screen', checked: actions.fullscreen, action: () => actions.toggleFullscreen() }
+        ] },
+        { title: 'Console', items: [
+            { text: 'Press Game Select', enabled: on, action: () => atari.pressButton(switches.select) },
+            { text: 'Press Game Reset', enabled: on, action: () => atari.pressButton(switches.reset) },
+            separator,
+            { text: 'Black and White', enabled: ready, checked: atari.blackWhite, action: () => atari.toggleSwitch(switches.color) },
+            { text: 'Left Player: Easy (B)', enabled: ready, checked: atari.easyA, action: () => atari.toggleSwitch(switches.difficultyA) },
+            { text: 'Right Player: Easy (B)', enabled: ready, checked: atari.easyB, action: () => atari.toggleSwitch(switches.difficultyB) }
+        ] },
+        { title: 'Cartridge', items: [
+            { text: 'Attach Cartridge...', action: () => actions.choose() },
+            ...actions.included.length > 0 ? [separator] : [],
+            ...actions.included.map((medium) => ({ text: medium.name, action: () => actions.insert(medium) })),
+            separator,
+            { text: 'Detach Cartridge', enabled: atari.cartridge.inserted, action: () => atari.detachCartridge() }
+        ] },
+        { title: 'Controllers', items: [
+            ...portMenu(0),
+            separator,
+            ...portMenu(1),
+            separator,
+            { text: 'Auto-fire', enabled: ready, checked: !!atari.config['AUTOFIRE.ENABLE'], action: () => atari.setOption('AUTOFIRE.ENABLE', atari.config['AUTOFIRE.ENABLE'] ? 0 : 1) }
+        ] }
+    ]);
+</script>
+
+<SuMenuBar {menus} />

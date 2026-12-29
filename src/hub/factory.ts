@@ -39,7 +39,7 @@ function platformOf(files: File[]): NewPlatform {
 
     const platforms = files.map(({ name, size }) => {
         const suffix = suffixOf(name);
-        if (suffix === 'a26') throw new Error(`${name} is made for the Atari 2600, which is not supported yet.`);
+        if (suffix === 'a26') throw new Error(`${name} is made for the Atari 2600, for which no machines can be created yet. Open one of the Atari showcases, and drop the file there.`);
         const platform = (['AMIGA', 'C64'] as const).find((platform) => suffixes[platform].includes(suffix));
         if (!platform) throw new Error(`${name} can't be used. Please choose an Amiga disk (ADF, ADZ, or DMS), or a disk, program, tape, or cartridge of the C64 (D64, G64, T64, PRG, P00, TAP, or CRT).`);
         if (size > maxSize[platform]) throw new Error(`${name} is too large.`);

@@ -7,6 +7,7 @@
 //     #/showcase/<id>      A showcase
 //     #/amiga              An empty Amiga
 //     #/c64                An empty C64
+//     #/atari              An Atari 2600 without a cartridge
 
 class Router {
 

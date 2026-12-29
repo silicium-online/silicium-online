@@ -1,0 +1,716 @@
+// The connection between the emulator and the user interface
+
+import { audio } from '../emulator/audio.svelte';
+import { loadCore } from '../emulator/core';
+import { scriptFile } from '../emulator/script';
+import { Video } from '../emulator/video';
+import { isWritable, library, snapshotsOf, type Machine } from '../hub/library.svelte';
+import { encode, manifestFile, snapshotFiles, snapshotFolder, type RVMFile, type Snapshot } from '../hub/rvm';
+import type { AtariCore } from './core';
+import { visibleArea } from './cutout';
+import { buttonKeys, fire, joystickKeys, keypadKeys, switches, switchKeys } from './keys';
+import { changedSetup, storeSetup, type Setup } from './workspace';
+
+// The device of the user that operates a controller
+export type Input = 'none' | 'mouse' | 'keys';
+export type Medium = { name: string, data: Uint8Array };
+
+// The controllers that can be connected to the console (numbered as in ControlPortDevice)
+export const controllers = { none: 0, joystick: 1, paddles: 2, keypad: 3 };
+
+// The video standards (see TIARevision)
+const standards = ['NTSC', 'PAL', 'SECAM', 'NTSC50', 'PAL60', 'SECAM60'];
+
+const noCartridge = () => ({ inserted: false, title: '', type: '' });
+
+// The options that are used by the window
+const options = ['ATARI.WARP_MODE', 'TIA.REVISION', 'AUTOFIRE.ENABLE',
+    'MON.HZOOM', 'MON.VZOOM', 'MON.HCENTER', 'MON.VCENTER', 'VID.WHITE_NOISE',
+
+    // Settings of a single control port, whose number comes last
+    'PORT.DEVICE:0', 'PORT.DEVICE:1', 'PORT.AUTO_DETECT:0', 'PORT.AUTO_DETECT:1'] as const;
+export type Option = typeof options[number];
+
+// The place of the machine in the emulator's memory
+const folder = '/machines/machine.rvm/';
+
+const warpModes = { never: 0, always: 1 };
+const warpLine = /^.*\batari set WARP_MODE\b.*$/m;
+
+class Atari {
+
+    // The state of the machine, updated several times per second
+    poweredOn = $state(false);
+    paused = $state(false);
+    warping = $state(false);
+    mhz = $state(0);
+    cartridge = $state(noCartridge());
+    blackWhite = $state(false);             // The position of the switches
+    easyA = $state(false);
+    easyB = $state(false);
+
+    // The settings, updated after each change
+    config = $state.raw({} as Record<Option, number>);
+
+    // The state of the page
+    loaded = $state(false);
+    starting = $state(false);               // The machine is being set up
+    saving = $state(false);                 // The settings are being saved
+    busy = $state(false);                   // A snapshot is being saved or restored
+    restored = $state(false);               // The settings come from a snapshot
+    message = $state('');                   // Shown in the status bar for a moment
+    media = $state.raw<Medium[]>([]);       // All media that belong to the machine
+    mouseCaptured = $state(false);
+    ports = $state<[Input, Input]>(['keys', 'none']);
+    error = $state('');
+
+    private machine = $state.raw<Machine>();
+    private core!: AtariCore;
+    private video!: Video;
+    private canvas!: HTMLCanvasElement;
+    private lastTick = 0;
+    private pressed = new Map<string, () => void>();        // The keys that are held down, and how to release them
+    private ready: Promise<void> = Promise.resolve();
+    private frame = 0;
+    private timer = 0;
+    private original?: Setup;               // The settings that are stored in the machine
+    private savedWarpLine = '';             // Set while the warp mode of the settings is overridden
+    private traits = '';                    // Describes the visible part of the picture
+    private refreshRate = 0;
+    private frameTimes: number[] = [];
+    private pending?: Snapshot;             // Restored as soon as the machine runs
+    private messageTimer = 0;
+    private session = 0;                    // Changes when the machine is closed
+
+    // Loads the emulator in the background. All other functions wait for it. Each machine gets an
+    // emulator of its own, so nothing is left over from the previous one.
+    open(canvas: HTMLCanvasElement, machine?: Machine, snapshot?: Snapshot) {
+        const session = ++this.session;
+        this.machine = machine;
+        const files = machine && library.read(machine, { snapshots: false });
+        this.pending = snapshot;
+        this.canvas = canvas;
+        this.starting = !!files;
+        this.ready = this.load(session, files);
+        this.ready.catch((e: Error) => {
+            if (session !== this.session) return;
+            this.starting = false;
+            this.error = e.message;
+        });
+    }
+
+    private async load(session: number, files?: Promise<RVMFile[]>) {
+
+        if (!crossOriginIsolated) throw new Error('This browser does not allow web pages to use threads, which the emulator needs. Try a normal window instead of a private one, or a newer browser.');
+
+        const [core, rvm] = await Promise.all([loadCore<AtariCore>('atari'), files]);
+
+        // The user has left the machine in the meantime
+        if (session !== this.session) {
+            core._closeEmulator();
+            return;
+        }
+
+        this.core = core;
+        this.check(core._launch());
+        this.video = new Video(core, this.canvas, { sharp: true });
+        this.updateSettings();
+        this.loaded = true;
+
+        // Without a machine, the console stays off until the user inserts a cartridge
+        if (rvm) {
+            this.media = rvm.filter((file) => file.path.startsWith('media/')).map(({ path, data }) => ({ name: path.slice(6), data }));
+            for (const { path, data } of rvm) {
+                this.passText(folder + path, (name) => this.pass(data, (ptr, size) => core._writeFile(name, ptr, size)));
+            }
+            this.passText(folder.slice(0, -1), (path) => this.check(core._loadVm(path)));
+        }
+
+        this.frame = requestAnimationFrame(this.tick);
+        this.timer = window.setInterval(() => this.updateStatus(), 100);
+        audio.connect(core, () => performance.now() - this.lastTick <= 100).catch((e: Error) => console.error(e));
+    }
+
+    // Stops the emulator and frees its memory
+    close() {
+
+        this.session++;
+        cancelAnimationFrame(this.frame);
+        clearInterval(this.timer);
+        if (document.pointerLockElement) document.exitPointerLock();
+        audio.disconnect();
+        if (this.loaded) {
+            this.video.release();
+            this.core._closeEmulator();
+        }
+        this.core = this.video = undefined!;
+        this.ready = Promise.resolve();
+
+        this.poweredOn = this.paused = this.warping = this.loaded = this.starting = this.mouseCaptured = false;
+        this.blackWhite = this.easyA = this.easyB = this.saving = this.busy = this.restored = false;
+        this.pending = undefined;
+        this.showMessage('');
+        this.mhz = this.lastTick = this.refreshRate = 0;
+        this.cartridge = noCartridge();
+        this.savedWarpLine = this.traits = '';
+        this.original = undefined;
+        this.config = {} as Record<Option, number>;
+        this.frameTimes = [];
+        this.media = [];
+        this.machine = undefined;
+        this.ports = ['keys', 'none'];
+        this.pressed.clear();
+    }
+
+    // Throws an exception if a function of the core has failed
+    private check(ok: number) {
+        if (!ok) throw new Error(this.core.UTF8ToString(this.core._getLastError()));
+    }
+
+    // Copies data into the emulator's memory and hands it over to a function
+    private pass(bytes: Uint8Array, fn: (ptr: number, size: number) => number) {
+        const ptr = this.core._malloc(bytes.length);
+        if (!ptr) throw new Error('There is not enough memory.');
+        this.core.HEAPU8.set(bytes, ptr);
+        try { this.check(fn(ptr, bytes.length)); } finally { this.core._free(ptr); }
+    }
+
+    // Copies a text into the emulator's memory and hands it over to a function
+    private passText<T>(text: string, fn: (ptr: number) => T) {
+        const size = this.core.lengthBytesUTF8(text) + 1;
+        const ptr = this.core._malloc(size);
+        this.core.stringToUTF8(text, ptr, size);
+        try { return fn(ptr); } finally { this.core._free(ptr); }
+    }
+
+    // Runs an action of the user and reports errors
+    private async perform(action: () => void | Promise<void>) {
+        const session = this.session;
+        try {
+            await this.ready;
+            if (session !== this.session) return;
+            await action();
+        } catch (e) {
+            if (session !== this.session) return;
+            this.error = (e as Error).message;
+        }
+        if (this.loaded) this.updateStatus();
+    }
+
+    // Called once per screen refresh
+    private tick = (now: number) => {
+        this.frame = requestAnimationFrame(this.tick);
+        const duration = now - this.lastTick;
+        this.measureRefreshRate(duration);
+        this.lastTick = now;
+        this.turnPaddle(duration);
+        if (this.poweredOn && !this.pending || this.showsNoise) this.video.draw();
+        if (this.poweredOn || this.starting) this.core._wakeUp();
+    };
+
+    // The refresh rate of the screen, which is the speed of the emulator in VSYNC mode
+    private measureRefreshRate(duration: number) {
+
+        this.frameTimes.push(duration);
+        if (this.frameTimes.length < 60) return;
+        const rate = Math.round(1000 / this.frameTimes.sort((a, b) => a - b)[30]);
+        this.frameTimes = [];
+        if (rate > 0 && Math.abs(rate - this.refreshRate) > 1) this.core._setRefreshRate(this.refreshRate = rate);
+    }
+
+    // A machine that is switched off may show white noise
+    get showsNoise() { return this.loaded && !this.poweredOn && !this.starting && !!this.config['VID.WHITE_NOISE']; }
+
+    // Applies the settings that are not handled by the core
+    private updateVideo() {
+        const { config } = this;
+        const [firstLine, lines] = this.videoTraits;
+        this.traits = `${firstLine} ${lines}`;
+        this.video.setCutout(visibleArea({
+            hZoom: config['MON.HZOOM'], vZoom: config['MON.VZOOM'], hCenter: config['MON.HCENTER'], vCenter: config['MON.VCENTER']
+        }, firstLine, lines));
+        this.video.draw(true);
+    }
+
+    private get videoTraits() { return this.core.HEAP32.subarray(this.core._getVideoTraits() >> 2); }
+
+    resize(width: number, height: number) {
+        this.canvas.width = width;
+        this.canvas.height = height;
+        if (this.loaded) this.video.draw(true);
+    }
+
+    private updateStatus() {
+
+        const start = this.core._getStatus() >> 3;
+        const [poweredOn, paused, warping, mhz, , , , progress, hasCartridge, blackWhite, easyA, easyB, device1, device2]
+            = this.core.HEAPF64.slice(start, start + 14);
+
+        this.poweredOn = !!poweredOn;
+        this.paused = !!paused;
+        this.warping = !!warping;
+        this.mhz = mhz;
+        this.blackWhite = !!blackWhite;
+        this.easyA = !!easyA;
+        this.easyB = !!easyB;
+
+        const [title, type] = hasCartridge ? this.core.UTF8ToString(this.core._getCartridgeInfo()).split('\n') : ['', ''];
+        if (title !== this.cartridge.title || type !== this.cartridge.type) this.cartridge = { inserted: !!hasCartridge, title, type };
+
+        if (this.starting && progress) {
+            this.starting = false;
+            if (progress < 0) this.error = this.core.UTF8ToString(this.core._getLoadError());
+
+            // Switch the machine on again to find out why this has failed
+            if (progress === 2) this.perform(() => this.check(this.core._run()));
+            this.updateSettings();
+            if (this.keepsChanges) this.original = this.setup;
+            if (this.pending) this.restoreSnapshot(this.pending);
+        }
+
+        // The emulator adapts the controllers and the video standard to the game
+        const { config } = this;
+        if (device1 !== config['PORT.DEVICE:0'] || device2 !== config['PORT.DEVICE:1'] || this.readOption('TIA.REVISION') !== config['TIA.REVISION']) this.updateSettings();
+        const [firstLine, lines] = this.videoTraits;
+        if (`${firstLine} ${lines}` !== this.traits) this.updateVideo();
+    }
+
+    get standard() { return this.loaded ? standards[this.config['TIA.REVISION']] : ''; }
+
+    //
+    // Machine
+    //
+
+    run() {
+        audio.prepare();
+        return this.perform(() => this.check(this.core._run()));
+    }
+
+    pause() { return this.perform(() => this.check(this.core._pause())); }
+    runOrPause() { return this.paused ? this.run() : this.pause(); }
+
+    powerOnOrOff() {
+        if (!this.poweredOn) return this.run();
+        if (document.pointerLockElement) document.exitPointerLock();
+        return this.perform(() => this.check(this.core._powerOff()));
+    }
+
+    hardReset() { return this.perform(() => this.check(this.core._hardReset())); }
+    softReset() { return this.perform(() => this.check(this.core._softReset())); }
+
+    // Overrides the warp mode of the settings, or returns to it
+    toggleWarp() {
+        return this.perform(() => {
+            if (this.starting) return;
+            const configured = this.config['ATARI.WARP_MODE'];
+            if (this.savedWarpLine) {
+                this.writeOption('ATARI.WARP_MODE', configured);
+                this.savedWarpLine = '';
+            } else {
+                this.savedWarpLine = this.exportConfig().match(warpLine)![0];
+                this.writeOption('ATARI.WARP_MODE', this.warping ? warpModes.never : warpModes.always);
+            }
+        });
+    }
+
+    //
+    // Settings
+    //
+
+    private updateSettings() {
+        const config = {} as Record<Option, number>;
+        for (const option of options) config[option] = this.readOption(option);
+        if (this.savedWarpLine) config['ATARI.WARP_MODE'] = this.config['ATARI.WARP_MODE'];
+        this.config = config;
+        this.updateVideo();
+    }
+
+    private readOption(option: Option) {
+        const [name, id] = option.split(':');
+        return this.passText(name, (ptr) => this.core._getOption(ptr, Number(id ?? 0)));
+    }
+
+    // Changes an option of a single component, or of all components if the option has no number
+    private writeOption(option: Option, value: number) {
+        const [name, id] = option.split(':');
+        this.passText(name, (ptr) => this.check(this.core._setOption(ptr, value, Number(id ?? -1))));
+    }
+
+    setOption(option: Option, value: number) { return this.setOptions({ [option]: value }); }
+
+    setOptions(values: Partial<Record<Option, number>>) {
+        const changes = (Object.entries(values) as [Option, number][]).filter(([option, value]) => this.config[option] !== value);
+        if (changes.length === 0) return;
+        return this.perform(() => {
+            try {
+                for (const [option, value] of changes) {
+                    if (option === 'ATARI.WARP_MODE') this.savedWarpLine = '';
+                    this.writeOption(option, value);
+                }
+            } finally {
+                this.updateSettings();
+            }
+        });
+    }
+
+    private exportConfig() {
+        const text = this.core.UTF8ToString(this.core._exportConfig());
+        return this.savedWarpLine ? text.replace(warpLine, () => this.savedWarpLine) : text;
+    }
+
+    //
+    // Switches and cartridge
+    //
+
+    // Presses a button of the console for a moment
+    pressButton(nr: number) {
+        return this.perform(async () => {
+            const { core, session } = this;
+            core._setSwitch(nr, 1);
+            await new Promise((r) => setTimeout(r, 100));
+            if (session === this.session) core._setSwitch(nr, 0);
+        });
+    }
+
+    toggleSwitch(nr: number) {
+        const values: Record<number, boolean> = { [switches.color]: this.blackWhite, [switches.difficultyA]: this.easyA, [switches.difficultyB]: this.easyB };
+        return this.perform(() => this.core._setSwitch(nr, values[nr] ? 0 : 1));
+    }
+
+    // Inserts a cartridge and starts it
+    attachCartridge({ name, data }: Medium) {
+        audio.prepare();
+        return this.perform(() => {
+            this.releaseKeys();
+            this.passText(name, (path) => this.pass(data, (ptr, size) => this.core._attachCartridge(path, ptr, size)));
+
+            // Without a cartridge, the CPU has stopped
+            this.check(this.core._run());
+        });
+    }
+
+    detachCartridge() { return this.perform(() => this.check(this.core._detachCartridge())); }
+
+    // Selects the controller that is connected to the console. Without a number, it is chosen to match the game.
+    async connectController(port: 0 | 1, controller?: number) {
+        this.releaseKeys();
+        const automatic = controller === undefined;
+        await this.setOption(`PORT.AUTO_DETECT:${port}`, automatic ? 1 : 0);
+        if (!automatic) return this.setOption(`PORT.DEVICE:${port}`, controller);
+
+        // The emulator chooses the controller when a cartridge is inserted
+        if (!this.cartridge.inserted) return;
+        const needed = this.core.UTF8ToString(this.core._getCartridgeInfo()).split('\n')[3];
+        return this.setOption(`PORT.DEVICE:${port}`,
+            needed === 'PADDLE' ? controllers.paddles : needed === 'KEYPAD' ? controllers.keypad : controllers.joystick);
+    }
+
+    //
+    // Saving
+    //
+
+    // Changes are only saved for the user's own machines
+    get keepsChanges() { return !!this.machine && isWritable(this.machine); }
+
+    private get setup(): Setup {
+        return { config: this.exportConfig(), switches: [this.blackWhite, this.easyA, this.easyB].map(Number) };
+    }
+
+    // The settings that have to be saved when the machine is closed
+    private get changes() {
+        return this.original && this.loaded ? changedSetup(this.original, this.setup) : { settings: [], switches: [] };
+    }
+
+    // Checks if there is something to save
+    get isModified() {
+        const { settings, switches } = this.changes;
+        return settings.length > 0 || switches.length > 0;
+    }
+
+    // Writes the modified settings into the library. Throws an exception if this fails.
+    async save() {
+
+        const { session, machine } = this;
+        this.saving = true;
+        try {
+            this.updateStatus();
+            const { changes, setup } = this;
+
+            // Another tab may have changed the machine, so read the script again
+            const { script } = await library.describe(machine!, scriptFile);
+            await library.update(machine!, [{ path: scriptFile, data: encode(storeSetup(script, changes)) }], []);
+            if (session !== this.session) return;
+
+            // From now on, only save what changes after this point
+            this.original = setup;
+            this.restored = false;
+
+        } finally {
+            if (session === this.session) this.saving = false;
+        }
+    }
+
+    //
+    // Snapshots
+    //
+
+    // The machine as it is stored in the library, including the latest snapshots
+    get stored() { return this.machine && library.find(this.machine.key); }
+
+    // Snapshots are a part of the machine, so the user has to own it
+    get canTakeSnapshot() { return this.poweredOn && this.keepsChanges && !this.starting && !this.busy && !this.saving; }
+    get canRestoreSnapshot() { return this.loaded && !this.starting && !this.busy && !this.saving && snapshotsOf(this.stored).length > 0; }
+
+    private showMessage(text: string) {
+        clearTimeout(this.messageTimer);
+        this.message = text;
+        if (text) this.messageTimer = window.setTimeout(() => this.message = '', 3000);
+    }
+
+    // Waits until the emulator has saved or restored a snapshot. Returns false if the machine has been closed.
+    private async snapshotDone() {
+        const { session } = this;
+        for (;;) {
+            const state = this.core._getSnapshotState();
+            if (state < 0) throw new Error(this.core.UTF8ToString(this.core._getSnapshotError()));
+            if (state > 0) return true;
+            await new Promise((r) => setTimeout(r, 10));
+            if (session !== this.session) return false;
+        }
+    }
+
+    // Waits until no snapshot is being saved or restored. Returns false if the machine has been closed.
+    async idle() {
+        const { session } = this;
+        while (session === this.session && this.busy) await new Promise((r) => setTimeout(r, 20));
+        return session === this.session;
+    }
+
+    takeSnapshot(capacity: number) {
+        if (!this.canTakeSnapshot) return;
+        this.busy = true;
+        return this.perform(async () => {
+            this.showMessage('Saving snapshot...');
+            try {
+                await this.saveSnapshot(capacity);
+                this.showMessage('Snapshot saved');
+            } catch (e) {
+                this.showMessage('');
+                throw e;
+            }
+        });
+    }
+
+    // Adds a snapshot to the machine. Throws an exception if this fails.
+    async saveSnapshot(capacity: number) {
+
+        const { core, session, stored } = this;
+        if (!stored) throw new Error('The machine has been deleted.');
+        this.busy = true;
+        try {
+
+            // The snapshot contains the warp mode of the settings, not the temporary one
+            const warpMode = this.readOption('ATARI.WARP_MODE');
+            if (this.savedWarpLine) this.writeOption('ATARI.WARP_MODE', this.config['ATARI.WARP_MODE']);
+            try {
+                this.check(core._takeSnapshot());
+                if (!await this.snapshotDone()) return;
+            } finally {
+                if (session === this.session && this.savedWarpLine) this.writeOption('ATARI.WARP_MODE', warpMode);
+            }
+
+            // The emulator has added the snapshot to its own copy of the machine, which contains no others
+            const read = (path: string) => {
+                let data!: Uint8Array;
+                this.passText(folder + path, (ptr) => data = this.readFile((size) => core._readFile(ptr, size)));
+                return data;
+            };
+            const [info]: Snapshot[] = JSON.parse(new TextDecoder().decode(read(manifestFile))).snapshots;
+            const files = snapshotFiles(info).map((path) => ({ path, data: read(path) }));
+            for (const { path } of files) this.passText(folder + path, (ptr) => core._deleteFile(ptr));
+            await library.addSnapshot(stored, info, files, capacity);
+
+        } finally {
+            if (session === this.session) this.busy = false;
+        }
+    }
+
+    restoreLatestSnapshot() {
+        if (this.canRestoreSnapshot) return this.restoreSnapshot(snapshotsOf(this.stored)[0]);
+    }
+
+    // Returns to a snapshot. Afterwards, the machine is running, even if it was paused or switched off.
+    private restoreSnapshot(snapshot: Snapshot) {
+        return this.perform(async () => {
+
+            const { core, session, stored } = this;
+            if (!stored) throw new Error('The machine has been deleted.');
+            const path = snapshotFolder + snapshot.binary;
+            this.busy = true;
+            try {
+                const data = await library.readFile(stored, path);
+                if (session !== this.session) return;
+                this.updateStatus();
+                if (!this.poweredOn) this.check(core._run());
+                this.releaseKeys();
+                this.passText(folder + path, (name) => {
+                    this.pass(data, (ptr, size) => core._writeFile(name, ptr, size));
+                    this.check(core._restoreSnapshot(name));
+                });
+                if (!await this.snapshotDone()) return;
+
+                this.passText(folder + path, (ptr) => core._deleteFile(ptr));
+
+                // A paused machine would still show the previous picture
+                if (this.paused) this.check(core._run());
+                this.restored = true;
+                this.savedWarpLine = '';
+                this.updateStatus();
+                this.updateSettings();
+                this.showMessage('Snapshot restored');
+
+            } finally {
+                if (session === this.session) {
+                    this.busy = false;
+                    this.pending = undefined;
+                }
+            }
+        });
+    }
+
+    // Copies a file out of the emulator's memory. The function returns its address and stores the size.
+    private readFile(fn: (size: number) => number) {
+
+        const { core } = this;
+        const size = core._malloc(4);
+        const ptr = fn(size);
+        const length = core.HEAP32[size >> 2];
+        core._free(size);
+        this.check(ptr);
+        const data = core.HEAPU8.slice(ptr, ptr + length);
+        core._free(ptr);
+        return data;
+    }
+
+    //
+    // Keyboard
+    //
+
+    // Returns false if the key is not used by the emulator
+    key({ code }: KeyboardEvent, down: boolean) {
+
+        if (!this.poweredOn) return false;
+        if (down) {
+            const release = this.press(code);
+            if (release) this.pressed.set(code, release);
+            return !!release;
+        }
+
+        // Ignore keys that are not pressed
+        const release = this.pressed.get(code);
+        this.pressed.delete(code);
+        release?.();
+        return !!release;
+    }
+
+    // Returns the function that releases the key, or nothing if the key is not used
+    private press(code: string): (() => void) | undefined {
+
+        const { core } = this;
+
+        if (code in buttonKeys) {
+            core._setSwitch(buttonKeys[code], 1);
+            return () => core._setSwitch(buttonKeys[code], 0);
+        }
+        if (code in switchKeys) {
+            this.toggleSwitch(switchKeys[code]);
+            return () => { };
+        }
+        for (const port of [0, 1] as const) {
+            const key = keypadKeys[port][code];
+            if (key !== undefined && this.controller(port) === controllers.keypad) {
+                core._pressKeypad(port, key, 1);
+                return () => core._pressKeypad(port, key, 0);
+            }
+        }
+
+        const joystick = joystickKeys[code];
+        const port = this.ports.indexOf('keys') as 0 | 1;
+        if (!joystick || port < 0) return;
+
+        switch (this.controller(port)) {
+
+            case controllers.joystick:
+                core._triggerJoystick(port, joystick.press);
+                return () => {
+                    core._triggerJoystick(port, joystick.release);
+
+                    // The opposite direction may still be held down
+                    if (joystick.opposite && this.pressed.has(joystick.opposite)) core._triggerJoystick(port, joystickKeys[joystick.opposite].press);
+                };
+
+            case controllers.paddles:
+                if (code !== 'Space') return () => { };             // See turnPaddle()
+                core._pressPaddle(port, 0, 1);
+                return () => core._pressPaddle(port, 0, 0);
+        }
+    }
+
+    private controller(port: 0 | 1) { return this.config[`PORT.DEVICE:${port}`]; }
+
+    // Turns the knob while a cursor key is held down. It takes about a second from one end to the other.
+    private turnPaddle(duration: number) {
+
+        const port = this.ports.indexOf('keys') as 0 | 1;
+        if (port < 0 || this.controller(port) !== controllers.paddles || this.paused) return;
+        const direction = Number(this.pressed.has('ArrowRight')) - Number(this.pressed.has('ArrowLeft'));
+        if (direction) this.core._movePaddle(port, 0, direction * 0.0018 * Math.min(duration, 100));
+    }
+
+    // Browsers don't report the release of a key while another window is active
+    releaseKeys() {
+        if (!this.loaded) return;
+        for (const [code, release] of [...this.pressed]) {
+            this.pressed.delete(code);
+            release();
+        }
+    }
+
+    //
+    // Mouse
+    //
+
+    // Selects how the user operates a controller. Each input can only be used for one of them.
+    connect(port: 0 | 1, input: Input) {
+        this.releaseKeys();
+        if (input !== 'none' && this.ports[1 - port] === input) this.ports[1 - port] = 'none';
+        this.ports[port] = input;
+        if (!this.ports.includes('mouse') && document.pointerLockElement) document.exitPointerLock();
+    }
+
+    captureMouse() {
+        if (this.poweredOn && this.ports.includes('mouse')) {
+
+            // Some browsers return a promise, others don't
+            Promise.resolve(this.canvas.requestPointerLock() as Promise<void> | undefined).catch(() => { });
+        }
+    }
+
+    // 500 points turn the knob of a paddle from one end to the other
+    moveMouse(dx: number, _dy: number) {
+        const port = this.ports.indexOf('mouse') as 0 | 1;
+        if (this.mouseCaptured && port >= 0 && this.controller(port) === controllers.paddles) this.core._movePaddle(port, 0, dx / 250);
+    }
+
+    // The other buttons belong to the second paddle
+    mouseButton(button: number, down: boolean) {
+        const port = this.ports.indexOf('mouse') as 0 | 1;
+        if (!this.mouseCaptured || port < 0) return;
+        switch (this.controller(port)) {
+            case controllers.joystick:  this.core._triggerJoystick(port, down ? fire.press : fire.release); break;
+            case controllers.paddles:   this.core._pressPaddle(port, button === 0 ? 0 : 1, down ? 1 : 0); break;
+        }
+    }
+}
+
+export const atari = new Atari();

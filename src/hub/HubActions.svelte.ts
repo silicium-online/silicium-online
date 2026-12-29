@@ -5,7 +5,7 @@ import { audio } from '../emulator/audio.svelte';
 import { chooseFiles } from '../emulator/files';
 import { onboarding } from './onboarding/onboarding.svelte';
 import { isMachine, type Item } from './transfer';
-import { isWritable, canStart, library, snapshotKey, type Machine } from './library.svelte';
+import { isWritable, library, snapshotKey, type Machine } from './library.svelte';
 import type { Snapshot } from './rvm';
 
 class Actions {
@@ -23,7 +23,7 @@ class Actions {
 
     // Opens a machine, and restores a snapshot if one is given
     start(machine: Machine | undefined, snapshot?: Snapshot) {
-        if (!machine || !canStart(machine)) return;
+        if (!machine) return;
 
         // Browsers only allow sound if it is requested right after the click
         audio.prepare();

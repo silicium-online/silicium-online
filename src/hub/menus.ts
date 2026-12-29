@@ -1,5 +1,5 @@
 import { separator, type MenuItem } from '../sulfur/menu';
-import { isWritable, canStart, library, type Machine } from './library.svelte';
+import { isWritable, library, type Machine } from './library.svelte';
 import type { Snapshot } from './rvm';
 import { actions } from './HubActions.svelte';
 
@@ -8,7 +8,7 @@ export function machineItems(machine: Machine | undefined): MenuItem[] {
 
     const own = !!machine && !machine.isShowcase;
     return [
-        { text: 'Start', enabled: !!machine && canStart(machine), action: () => actions.start(machine) },
+        { text: 'Start', enabled: !!machine, action: () => actions.start(machine) },
         separator,
         { text: 'Rename', enabled: !!machine && isWritable(machine), action: () => actions.rename(machine!) },
         { text: 'Clone', enabled: !!machine, action: () => library.clone(machine!) },
@@ -23,7 +23,7 @@ export function snapshotItems(machine: Machine | undefined, snapshot: Snapshot |
 
     const writable = !!machine && !!snapshot && isWritable(machine);
     return [
-        { text: 'Restore', enabled: !!machine && !!snapshot && canStart(machine), action: () => actions.start(machine, snapshot) },
+        { text: 'Restore', enabled: !!machine && !!snapshot, action: () => actions.start(machine, snapshot) },
         separator,
         { text: 'Rename', enabled: writable, action: () => actions.rename(machine!, snapshot) },
         separator,

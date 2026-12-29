@@ -43,6 +43,8 @@ export const icons = {
     'camera': '\ue10e',
     'download-simple': '\ue20c',
     'upload-simple': '\ue4c0',
+    'flag-checkered': '\uea38',
+    'circle-half': '\ue18c',
 };
 
 export type Icon = keyof typeof icons;

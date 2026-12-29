@@ -2,7 +2,7 @@
 <script lang="ts">
     import { fade } from 'svelte/transition';
     import SuSymbol from '../sulfur/SuSymbol.svelte';
-    import { canStart, library, type Machine } from './library.svelte';
+    import { library, type Machine } from './library.svelte';
     import { actions } from './HubActions.svelte';
     import { snapshotName, type Snapshot } from './rvm';
     import amigaEngine from '../assets/amiga-engine.png';
@@ -56,11 +56,9 @@
 {/snippet}
 
 <div class="absolute inset-x-[7.5%] bottom-4 flex h-20 gap-2 text-white max-sm:inset-x-3">
-    {#if canStart(machine)}
-        <button aria-label={startText} title={startText} class="overlay-box group flex w-20 shrink-0 items-center justify-center" onclick={() => actions.start(machine, snapshot)}>
-            <span class="flex transition-transform group-hover:scale-105"><SuSymbol symbol={snapshot ? 'play-circle' : 'power'} size={64} /></span>
-        </button>
-    {/if}
+    <button aria-label={startText} title={startText} class="overlay-box group flex w-20 shrink-0 items-center justify-center" onclick={() => actions.start(machine, snapshot)}>
+        <span class="flex transition-transform group-hover:scale-105"><SuSymbol symbol={snapshot ? 'play-circle' : 'power'} size={64} /></span>
+    </button>
     <div class="overlay-box flex min-w-0 flex-1 flex-col justify-center px-3 text-[16px]">
         <div class="flex items-center">
             {@render arrow(-1)}

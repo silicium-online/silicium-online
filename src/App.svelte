@@ -2,10 +2,11 @@
 <script lang="ts">
     import { untrack } from 'svelte';
     import { router } from './router.svelte';
-    import { canStart, library } from './hub/library.svelte';
+    import { library } from './hub/library.svelte';
     import HubWindow from './hub/HubWindow.svelte';
     import SiAmWindow from './amiga/SiAmWindow.svelte';
     import SiC64Window from './c64/SiC64Window.svelte';
+    import Si2600Window from './atari/Si2600Window.svelte';
 
     let ready = $state(false);
     library.ready.then(() => ready = true);
@@ -19,8 +20,7 @@
     const machine = $derived.by(() => {
         const key = keyOf(router.parts.slice(0, 2));
         if (!ready || !isMachine) return undefined;
-        const result = untrack(() => library.find(key));
-        return result && canStart(result) ? result : undefined;
+        return untrack(() => library.find(key));
     });
 
     // The snapshot that is restored when the machine starts
@@ -45,10 +45,18 @@
     <SiAmWindow />
 {:else if view === 'c64'}
     <SiC64Window />
+{:else if view === 'atari'}
+    <Si2600Window />
 {:else if !isMachine}
     <HubWindow />
 {:else if machine && !missing}
     {#key key}
-        {#if machine.manifest.platform === 'C64'}<SiC64Window {machine} {snapshot} />{:else}<SiAmWindow {machine} {snapshot} />{/if}
+        {#if machine.manifest.platform === 'C64'}
+            <SiC64Window {machine} {snapshot} />
+        {:else if machine.manifest.platform === 'ATARI2600'}
+            <Si2600Window {machine} {snapshot} />
+        {:else}
+            <SiAmWindow {machine} {snapshot} />
+        {/if}
     {/key}
 {/if}
