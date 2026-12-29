@@ -28,6 +28,8 @@
         { title: 'Machine', items: [
             { text: 'About', action: () => actions.showAbout = true },
             separator,
+            { text: 'Settings...', enabled: amiga.loaded && !amiga.starting, action: () => actions.showSettings = true },
+            separator,
             { text: 'Back to the Hub', action: () => router.open('#/') }
         ] },
         { title: 'Edit', items: [

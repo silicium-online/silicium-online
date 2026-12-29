@@ -11,13 +11,17 @@
 // the emulator has its own thread.
 
 #include "VAmiga.h"
+#include "Roms/RomManager.h"
+#include "utl/io/Parser.h"
 #include <emscripten.h>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <format>
 #include <fstream>
+#include <sstream>
 #include <string>
 
 using namespace vamiga;
@@ -38,6 +42,7 @@ static std::string lastError;
 template <class F> static bool guarded(F &&fn)
 {
     try { fn(); return true; }
+    catch (std::bad_alloc &) { lastError = "There is not enough memory."; }
     catch (std::exception &e) { lastError = e.what(); }
     catch (...) { lastError = "Unknown error"; }
     fprintf(stderr, "%s\n", lastError.c_str());
@@ -47,8 +52,12 @@ template <class F> static bool guarded(F &&fn)
 // State of the power LED (0 = off, 1 = dimmed, 2 = on)
 static std::atomic<int> powerLed = 0;
 
-// Progress of loadVm() (0 = loading, 1 = done, -1 = failed)
+// Progress of loadVm() (0 = loading, 1 = done, 2 = done, but the machine didn't start, -1 = failed)
 static std::atomic<int> loadState = 0;
+
+// The number of jobs loadVm() has started in the shell: the first one selects the console,
+// the second one runs the setup script
+static std::atomic<int> loadJobs = 0;
 
 // The reason why loadVm() has failed. Written before the state is set.
 static std::string loadError;
@@ -61,6 +70,12 @@ static void onMessage(const void *, Message msg, std::exception_ptr exception)
         case Msg::WORKSPACE_LOADED:
 
             loadState = 1;
+            break;
+
+        case Msg::RSH_DONE:
+
+            // The script ignores errors that occur while the machine is switched on
+            if (loadState == 0 && --loadJobs == 0) loadState = 2;
             break;
 
         case Msg::RSH_ERROR:
@@ -81,6 +96,19 @@ static void onMessage(const void *, Message msg, std::exception_ptr exception)
 }
 
 static FloppyDriveAPI &drive(int nr) { return nr ? emu->df1 : emu->df0; }
+static HardDriveAPI &hardDrive(int nr) { return nr == 0 ? emu->hd0 : nr == 1 ? emu->hd1 : nr == 2 ? emu->hd2 : emu->hd3; }
+
+// Copies a file into a buffer the page has to free
+static u8 *fileToBuffer(const std::filesystem::path &path, int *size)
+{
+    auto length = std::filesystem::file_size(path);
+    auto *buffer = (u8 *)malloc(length);
+    if (!buffer) throw std::runtime_error("There is not enough memory.");
+
+    std::ifstream(path, std::ios::binary).read((char *)buffer, std::streamsize(length));
+    *size = int(length);
+    return buffer;
+}
 
 /* Stops all threads and lets the browser free the memory. Afterwards, no other function
  * may be called. Emscripten has no such function. Its main thread waits forever for
@@ -114,14 +142,21 @@ EMSCRIPTEN_KEEPALIVE bool launch()
     });
 }
 
+// The core accepts any file. Only allow the sizes of real Roms, which may be encrypted.
+static void checkRom(int size)
+{
+    for (auto kb : { 8, 16, 256, 512 }) if (size == kb * 1024 || (kb >= 256 && size == kb * 1024 + 11)) return;
+    throw std::runtime_error("This file is not a Rom of the Amiga.");
+}
+
 EMSCRIPTEN_KEEPALIVE bool loadRom(const u8 *data, int size)
 {
-    return guarded([&] { emu->mem.loadRom(data, size); });
+    return guarded([&] { checkRom(size); emu->mem.loadRom(data, size); });
 }
 
 EMSCRIPTEN_KEEPALIVE bool loadExt(const u8 *data, int size)
 {
-    return guarded([&] { emu->mem.loadExt(data, size); });
+    return guarded([&] { checkRom(size); emu->mem.loadExt(data, size); });
 }
 
 EMSCRIPTEN_KEEPALIVE bool setMemory(int chip, int slow, int fast)
@@ -181,6 +216,7 @@ EMSCRIPTEN_KEEPALIVE bool writeFile(const char *path, const u8 *data, int size)
 EMSCRIPTEN_KEEPALIVE bool loadVm(const char *path)
 {
     loadState = 0;
+    loadJobs = 2;
     return guarded([&] { emu->amiga.loadVm(path); });
 }
 
@@ -197,13 +233,13 @@ EMSCRIPTEN_KEEPALIVE bool setWarp(bool on)
 
 // Describes the state of the machine. The first numbers are the power state,
 // the pause state, the warp state, the power LED, the frequency in MHz, the
-// refresh rate, the CPU load, the fill level of the audio buffer, and the
-// progress of loadVm(). For each drive, they are followed by the connection
+// refresh rate, the CPU load, the fill level of the audio buffer, the progress
+// of loadVm(), and the modified hard drives (one bit for each). For each drive, they are followed by the connection
 // state, the presence of a disk, the modification flag, the write protection
 // flag, the motor, the write state, and the track.
 EMSCRIPTEN_KEEPALIVE const double *getStatus()
 {
-    static double status[9 + 2 * 7];
+    static double status[10 + 2 * 7];
     static double mhz = 0, then = 0;
     static i64 clock = 0;
 
@@ -227,6 +263,10 @@ EMSCRIPTEN_KEEPALIVE const double *getStatus()
     *p++ = metrics.cpuLoad;
     *p++ = emu->audioPort.getMetrics().fillLevel;
     *p++ = loadState;
+
+    int modified = 0;
+    for (int i = 0; i < 4; i++) if (hardDrive(i).getFlag(DiskFlags::MODIFIED)) modified |= 1 << i;
+    *p++ = modified;
 
     for (int i = 0; i < 2; i++) {
 
@@ -285,17 +325,143 @@ EMSCRIPTEN_KEEPALIVE u8 *exportDisk(int nr, int *size)
     guarded([&] {
 
         drive(nr).writeToFile(path);
-
-        auto length = std::filesystem::file_size(path);
-        auto *buffer = (u8 *)malloc(length);
-        std::ifstream(path, std::ios::binary).read((char *)buffer, std::streamsize(length));
-        *size = int(length);
-        result = buffer;
+        result = fileToBuffer(path, size);
     });
 
     std::error_code ignored;
     std::filesystem::remove(path, ignored);
     return result;
+}
+
+// Returns a hard drive as an HDF (see exportDisk)
+EMSCRIPTEN_KEEPALIVE u8 *exportHardDrive(int nr, int *size)
+{
+    u8 *result = nullptr;
+    const std::filesystem::path path = "/tmp/export.hdf";
+
+    guarded([&] {
+
+        hardDrive(nr).writeToFile(path);
+        result = fileToBuffer(path, size);
+    });
+
+    std::error_code ignored;
+    std::filesystem::remove(path, ignored);
+    return result;
+}
+
+
+//
+// Settings
+//
+
+// Returns the value of an option, such as "MEM.CHIP_RAM"
+EMSCRIPTEN_KEEPALIVE double getOption(const char *name, int id)
+{
+    double result = 0;
+    guarded([&] { result = double(emu->get(utl::parseEnum<Opt, OptEnum>(name), id)); });
+    return result;
+}
+
+// Sets an option of a single component, or of all components if the id is negative
+EMSCRIPTEN_KEEPALIVE bool setOption(const char *name, double value, int id)
+{
+    return guarded([&] {
+
+        auto opt = utl::parseEnum<Opt, OptEnum>(name);
+        auto assign = [&](i64 value) { id < 0 ? emu->set(opt, value) : emu->set(opt, value, id); };
+
+        // The core doesn't report missing memory. Check it for the largest option.
+        if (opt == Opt::MEM_Z3_RAM) {
+
+            auto old = emu->get(opt);
+            assign(0);
+            auto *test = malloc(usize(value) * 1024 + 8 * 1024 * 1024);
+            free(test);
+            if (!test) { assign(old); throw std::runtime_error("There is not enough memory."); }
+        }
+        assign(i64(value));
+    });
+}
+
+// Configures the hardware as in the given model. The core installs the Rom the model was
+// shipped with, or removes the current one if none was found by scanRoms().
+EMSCRIPTEN_KEEPALIVE bool setModel(int model)
+{
+    return guarded([&] {
+
+        // The preset sets PAL
+        auto format = emu->get(Opt::AMIGA_VIDEO_FORMAT);
+        emu->set(ModelPreset(model));
+        emu->set(Opt::AMIGA_VIDEO_FORMAT, format);
+    });
+}
+
+// Returns all settings in form of a script. The text is valid until the next call.
+EMSCRIPTEN_KEEPALIVE const char *exportConfig()
+{
+    static std::string text;
+    text.clear();
+    guarded([] {
+
+        std::ostringstream stream;
+        emu->exportConfig(stream);
+        text = stream.str();
+    });
+    return text.c_str();
+}
+
+
+//
+// Roms (ext is true for the extension Rom)
+//
+
+// Describes the installed Rom, one item per line. The first item is empty if there is none.
+EMSCRIPTEN_KEEPALIVE const char *getRomInfo(bool ext)
+{
+    static std::string text;
+    auto traits = ext ? emu->mem.getExtTraits() : emu->mem.getRomTraits();
+    auto str = [](const char *s) { return s ? s : ""; };
+
+    text = std::format("{}\n{}\n{}\n{}\n{}\n{}",
+                       traits.crc ? std::format("{:08X}", traits.crc) : "",
+                       str(traits.title), str(traits.revision), retro::vault::RomDateToString(traits.released),
+                       retro::vault::RomVendorEnum::key(traits.vendor),
+                       retro::vault::RomTypeEnum::key(traits.type));
+    return text.c_str();
+}
+
+EMSCRIPTEN_KEEPALIVE bool deleteRom(bool ext)
+{
+    return guarded([&] { ext ? emu->mem.deleteExt() : emu->mem.deleteRom(); });
+}
+
+// Returns the contents of a Rom (see exportDisk)
+EMSCRIPTEN_KEEPALIVE u8 *exportRom(bool ext, int *size)
+{
+    u8 *result = nullptr;
+    const std::filesystem::path path = "/tmp/export.rom";
+
+    guarded([&] {
+
+        ext ? emu->mem.saveExt(path) : emu->mem.saveRom(path);
+        result = fileToBuffer(path, size);
+    });
+
+    std::error_code ignored;
+    std::filesystem::remove(path, ignored);
+    return result;
+}
+
+// Looks for Roms that have been stored with writeFile(). They are used by setModel().
+EMSCRIPTEN_KEEPALIVE bool scanRoms(const char *folder)
+{
+    return guarded([&] {
+
+        auto &manager = retro::vault::RomManager::shared();
+        manager.addFolder(folder);
+        manager.scanFolders();
+    });
 }
 
 

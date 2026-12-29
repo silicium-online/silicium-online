@@ -1,6 +1,7 @@
 <!-- The window of SiAmiga (see SiAmWindow.qml) -->
 <script lang="ts">
     import { onMount } from 'svelte';
+    import { fade } from 'svelte/transition';
     import { router } from '../router.svelte';
     import type { Machine } from '../hub/library.svelte';
     import SuDialog from '../sulfur/SuDialog.svelte';
@@ -11,6 +12,7 @@
     import SiAmCanvas from './SiAmCanvas.svelte';
     import SiAmStart from './SiAmStart.svelte';
     import SiAmDropOverlay from './SiAmDropOverlay.svelte';
+    import SiAmConfigWindow from './config/SiAmConfigWindow.svelte';
     import { amiga } from './amiga.svelte';
     import { actions } from './SiAmActions.svelte';
     import help from '../assets/help.png';
@@ -18,15 +20,16 @@
 
     let { machine }: { machine?: Machine } = $props();
 
-    // Ask before unsaved disks are lost
+    // Save the changes before the machine is closed, or ask before changes are lost
     onMount(() => {
         actions.request = null;
+        actions.showSettings = false;
         amiga.error = '';
         router.guard = (proceed) => actions.mayClose(proceed);
         return () => router.guard = undefined;
     });
 
-    const dialogOpen = $derived(!!actions.request || !!amiga.error || actions.showAbout);
+    const dialogOpen = $derived(!!actions.request || !!amiga.error || actions.showAbout || actions.showSettings);
 
     function onkey(e: KeyboardEvent, down: boolean) {
 
@@ -43,9 +46,9 @@
         if (!down && e.code.startsWith('Meta')) amiga.releaseKeys();
     }
 
-    // Warn if changes would be lost
+    // Nothing can be saved while the browser closes the page
     function onbeforeunload(e: BeforeUnloadEvent) {
-        if (amiga.drives.some((drive) => drive.hasDisk && drive.modified)) e.preventDefault();
+        if (amiga.modified.length > 0 || amiga.isModified) e.preventDefault();
     }
 </script>
 
@@ -63,7 +66,14 @@
         {#if machine}<div class="absolute inset-0 bg-black"></div>{:else}<SiAmStart />{/if}
     {/if}
     <SiAmDropOverlay />
+    {#if amiga.saving}
+        <div class="text-huge absolute inset-0 z-30 flex items-center justify-center bg-black/80 font-bold text-white" transition:fade={{ duration: 200 }}>Saving...</div>
+    {/if}
 </SiWindow>
+
+{#if actions.showSettings}
+    <SiAmConfigWindow />
+{/if}
 
 {#if amiga.error}
     <SuDialog title="Something went wrong" text={amiga.error} image={help} onclose={() => amiga.error = ''} />

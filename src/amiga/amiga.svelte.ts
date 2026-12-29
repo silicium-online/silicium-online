@@ -5,16 +5,29 @@ import { saveFile } from '../emulator/files';
 import { Video } from '../emulator/video';
 import audioPlayer from '../emulator/audio-player.js?url&no-inline';
 import type { AmigaCore } from './core';
+import { isWritable, library, type Machine } from '../hub/library.svelte';
 import type { RVMFile } from '../hub/rvm';
-import { aros } from './roms';
+import { changedSettings, drivesWithDisk, limitMemory, scriptFile, storeDisks, storeSettings, unpack, unpackDisks, type ModifiedDisk } from './workspace';
+import { encode } from '../hub/rvm';
+import { romLibrary, type RomInfo } from '../hub/roms.svelte';
+import { aros, isBundled, type BundledRom } from './roms';
 import { amigaKeys, joystickKeys, mouseButtons } from './keys';
 
 export type Device = 'none' | 'mouse' | 'keys';
 export type Disk = { name: string, data: Uint8Array };
 export type Drive = { name: string, connected: boolean, hasDisk: boolean, modified: boolean, protected: boolean, motor: boolean, writing: boolean, track: number };
 
+// Larger files are no ROMs
+const maxRomSize = 4 * 1024 * 1024;
+
 const emptyDrive = (): Drive =>
     ({ name: '', connected: false, hasDisk: false, modified: false, protected: false, motor: false, writing: false, track: 0 });
+
+// The options that are shown in the settings window
+const options = ['AMIGA.VIDEO_FORMAT', 'CPU.REVISION', 'CPU.OVERCLOCKING', 'CPU.COPROCESSOR', 'AGNUS.REVISION', 'DENISE.REVISION',
+    'CIA.REVISION', 'RTC.MODEL', 'MOBO.MODEL', 'MEM.CHIP_RAM', 'MEM.SLOW_RAM', 'MEM.FAST_RAM', 'MEM.MOBO_RAM', 'MEM.Z3_RAM',
+    'MEM.EXT_START', 'MEM.RAM_INIT_PATTERN', 'MEM.UNMAPPING_TYPE'] as const;
+export type Option = typeof options[number];
 
 // The visible part of the picture (PAL)
 const cutout = { x: 320, y: 26, w: 1384, h: 286 };
@@ -28,21 +41,33 @@ class Amiga {
     powerLed = $state(0);
     mhz = $state(0);
     drives = $state([emptyDrive(), emptyDrive()]);
+    modifiedHardDrives = $state<number[]>([]);
+
+    // The settings, updated after each change
+    config = $state.raw({} as Record<Option, number>);
+    rom = $state.raw<RomInfo | null>(null);
+    ext = $state.raw<RomInfo | null>(null);
 
     // The state of the page
     loaded = $state(false);
     starting = $state(false);               // The machine is being set up
+    saving = $state(false);                 // The disks are being saved
     media = $state.raw<Disk[]>([]);         // All disks that belong to the machine
     silent = $state(false);                 // The browser still blocks the sound
     mouseCaptured = $state(false);
     ports = $state<[Device, Device]>(['mouse', 'keys']);
     error = $state('');
 
+    private machine = $state.raw<Machine>();
+    private kept = new Set<string>();       // The drives with a disk that is saved with the machine
     private core!: AmigaCore;
     private video!: Video;
     private canvas!: HTMLCanvasElement;
     private audio?: AudioContext;            // Shared by all machines
     private player?: Promise<AudioWorkletNode>;
+    private script = '';                    // The setup script of the machine
+    private original?: { config: string, roms: string };     // The settings that are stored in the machine
+    private hardDriveMask = 0;
     private lastTick = 0;
     private pressed = new Set<string>();
     private ready: Promise<void> = Promise.resolve();
@@ -52,11 +77,13 @@ class Amiga {
 
     // Loads the emulator in the background. All other functions wait for it. Each machine gets an
     // emulator of its own, so nothing is left over from the previous one.
-    open(canvas: HTMLCanvasElement, name = '', files?: Promise<RVMFile[]>) {
+    open(canvas: HTMLCanvasElement, machine?: Machine) {
         const session = ++this.session;
+        this.machine = machine;
+        const files = machine && library.read(machine);
         this.canvas = canvas;
         this.starting = !!files;
-        this.ready = this.load(session, name, files);
+        this.ready = this.load(session, machine?.manifest.name ?? '', files);
         this.ready.catch((e: Error) => {
             if (session !== this.session) return;
             this.starting = false;
@@ -69,7 +96,7 @@ class Amiga {
         if (!crossOriginIsolated) throw new Error('Threads are not available. The server has to send two special headers (see vite.config.ts).');
 
         const [core, rom, ext, rvm] = await Promise.all([
-            loadCore<AmigaCore>('amiga'), fetchBytes(aros.rom.path), fetchBytes(aros.ext.path), files]);
+            loadCore<AmigaCore>('amiga'), fetchBytes(aros.rom.path), fetchBytes(aros.ext.path), files?.then(unpackDisks)]);
 
         // The user has left the machine in the meantime
         if (session !== this.session) {
@@ -86,12 +113,18 @@ class Amiga {
 
         if (rvm) {
 
+            // Save the disks the machine starts with, and everything that is put into an empty drive
+            if (isWritable(this.machine!)) {
+                this.script = new TextDecoder().decode(rvm.find((file) => file.path === scriptFile)?.data);
+                this.kept = new Set(['df0', 'df1', 'hd0', 'hd1', 'hd2', 'hd3']);
+            }
+
             // The names of the disks are only used for the files the user exports
             this.media = rvm.filter((file) => file.path.startsWith('media/')).map(({ path, data }) => ({ name: path.slice(6), data }));
             this.drives.forEach((drive, i) => drive.name = `${name}${i ? ` (Df${i})` : ''}`);
 
             const folder = '/machines/machine.rvm';
-            for (const { path, data } of rvm) {
+            for (const { path, data } of limitMemory(rvm)) {
                 this.passText(`${folder}/${path}`, (name) => this.pass(data, (ptr, size) => core._writeFile(name, ptr, size)));
             }
             this.passText(folder, (path) => this.check(core._loadVm(path)));
@@ -100,6 +133,7 @@ class Amiga {
 
             this.check(core._setMemory(1024, 512, 0));
             this.check(core._connectDrive(1));
+            this.updateSettings();
         }
 
         this.frame = requestAnimationFrame(this.tick);
@@ -123,9 +157,16 @@ class Amiga {
         this.ready = Promise.resolve();
 
         this.poweredOn = this.paused = this.warping = this.loaded = this.starting = this.silent = this.mouseCaptured = false;
-        this.powerLed = this.mhz = this.lastTick = 0;
+        this.powerLed = this.mhz = this.lastTick = this.hardDriveMask = 0;
         this.drives = [emptyDrive(), emptyDrive()];
         this.media = [];
+        this.modifiedHardDrives = [];
+        this.kept.clear();
+        this.script = '';
+        this.original = undefined;
+        this.rom = this.ext = null;
+        this.saving = false;
+        this.machine = undefined;
         this.ports = ['mouse', 'keys'];
         this.pressed.clear();
     }
@@ -152,12 +193,12 @@ class Amiga {
     }
 
     // Runs an action of the user and reports errors
-    private async perform(action: () => void) {
+    private async perform(action: () => void | Promise<void>) {
         const session = this.session;
         try {
             await this.ready;
             if (session !== this.session) return;
-            action();
+            await action();
         } catch (e) {
             if (session !== this.session) return;
             this.error = (e as Error).message;
@@ -195,6 +236,16 @@ class Amiga {
         if (this.starting && progress) {
             this.starting = false;
             if (progress < 0) this.error = this.core.UTF8ToString(this.core._getLoadError());
+
+            // Switch the machine on again to find out why this has failed
+            if (progress === 2) this.perform(() => this.check(this.core._run()));
+            this.updateSettings();
+            if (isWritable(this.machine!)) this.original = { config: this.exportConfig(), roms: this.romKey };
+        }
+        const mask = next();
+        if (mask !== this.hardDriveMask) {
+            this.hardDriveMask = mask;
+            this.modifiedHardDrives = [0, 1, 2, 3].filter((nr) => mask & 1 << nr);
         }
         for (const drive of this.drives) {
             drive.connected = !!next();
@@ -288,18 +339,145 @@ class Amiga {
     toggleWarp() { return this.perform(() => this.check(this.core._setWarp(this.warping ? 0 : 1))); }
 
     //
-    // Disks
+    // Settings
     //
 
-    insertDisk(nr: number, disk: Disk) {
-        return this.perform(() => {
+    private updateSettings() {
+        const config = {} as Record<Option, number>;
+        for (const name of options) this.passText(name, (ptr) => config[name] = this.core._getOption(ptr, 0));
+        this.config = config;
+        [this.rom, this.ext] = [this.romInfo(false), this.romInfo(true)];
+    }
 
-            this.passText(disk.name, (name) => this.pass(disk.data, (ptr, size) => this.core._insertDisk(nr, name, ptr, size)));
-            this.drives[nr].name = disk.name;
+    // Changes an option of all components that have it
+    setOption(name: Option, value: number) {
+        if (this.config[name] === value) return;
+        return this.perform(() => {
+            this.passText(name, (ptr) => this.check(this.core._setOption(ptr, value, -1)));
+            this.updateSettings();
         });
     }
 
-    ejectDisk(nr: number) { return this.perform(() => this.check(this.core._ejectDisk(nr))); }
+    // Turns the machine into one of the models (see ModelPreset)
+    setModel(model: number) {
+        return this.perform(async () => {
+
+            const [, free, ...roms] = await Promise.all([this.keepRoms(), this.fetchRoms(aros), ...romLibrary.roms.map((info) =>
+                romLibrary.read(info).then((data) => ({ info, data })))]);
+            const { core } = this;
+            if (!core) return;
+
+            // Let the emulator choose from the ROMs of the user
+            for (const { info, data } of roms) {
+                this.passText(`/roms/${info.crc}.rom`, (path) => this.pass(data, (ptr, size) => core._writeFile(path, ptr, size)));
+            }
+            if (roms.length > 0) this.passText('/roms', (path) => this.check(core._scanRoms(path)));
+            this.check(core._setModel(model));
+            if (!this.romInfo(false)) this.loadRoms(free);
+            this.updateSettings();
+        });
+    }
+
+    private exportConfig() { return this.core.UTF8ToString(this.core._exportConfig()); }
+
+    //
+    // ROMs
+    //
+
+    private romInfo(ext: boolean): RomInfo | null {
+        const [crc, title, revision, released, vendor, type] = this.core.UTF8ToString(this.core._getRomInfo(ext ? 1 : 0)).split('\n');
+        if (!crc) return null;
+        return { crc, title, revision, released, vendor, type, platform: 'AMIGA', ext: type === 'UNKNOWN' ? ext : type === 'AMIGA_EXTROM' };
+    }
+
+    private get romKey() { return `${this.rom?.crc} ${this.ext?.crc}`; }
+
+    private readRom(ext: boolean) { return this.readFile((size) => this.core._exportRom(ext ? 1 : 0, size)); }
+
+    // Adds the installed ROMs of the user to the library, because they are about to be replaced
+    private async keepRoms() {
+        if (!this.machine || this.machine.isShowcase) return;
+        for (const info of [this.rom, this.ext]) {
+            if (info && !isBundled(info.crc)) await romLibrary.add(info, this.readRom(info === this.ext));
+        }
+    }
+
+    private async fetchRoms({ rom, ext }: BundledRom) {
+        const [first, second] = await Promise.all([fetchBytes(rom.path), ext && fetchBytes(ext.path)]);
+        return { rom: first, ext: second };
+    }
+
+    private loadRoms({ rom, ext }: { rom: Uint8Array, ext?: Uint8Array }) {
+        this.pass(rom, (ptr, size) => this.core._loadRom(ptr, size));
+        if (ext) this.pass(ext, (ptr, size) => this.core._loadExt(ptr, size));
+    }
+
+    // Installs one of the free ROMs
+    installBundledRom(roms: BundledRom) {
+        return this.perform(async () => {
+            const [files] = await Promise.all([this.fetchRoms(roms), this.keepRoms()]);
+            if (!this.core) return;
+            this.loadRoms(files);
+            this.updateSettings();
+        });
+    }
+
+    // Installs a ROM of the user. Files are added to the library.
+    installRom(source: File | RomInfo, ext: boolean) {
+        return this.perform(async () => {
+
+            const isFile = source instanceof File;
+            if (isFile && source.size > maxRomSize) throw new Error(`${source.name} is not a ROM.`);
+            const [data] = await Promise.all([isFile ? source.arrayBuffer().then((data) => new Uint8Array(data)) : romLibrary.read(source), this.keepRoms()]);
+            const { core } = this;
+            if (!core) return;
+
+            this.pass(data, (ptr, size) => ext ? core._loadExt(ptr, size) : core._loadRom(ptr, size));
+            this.updateSettings();
+            const info = ext ? this.ext : this.rom;
+            if (isFile && info && !isBundled(info.crc)) await romLibrary.add(info, this.readRom(ext));
+        });
+    }
+
+    deleteRom(ext: boolean) {
+        return this.perform(async () => {
+            await this.keepRoms();
+            if (!this.core) return;
+            this.check(this.core._deleteRom(ext ? 1 : 0));
+            this.updateSettings();
+        });
+    }
+
+    //
+    // Disks
+    //
+
+    async insertDisk(nr: number, disk: Disk) {
+
+        let file: Disk;
+        try { file = await unpack(disk.name, disk.data); } catch (e) {
+            this.error = (e as Error).message;
+            return;
+        }
+        return this.perform(() => {
+
+            this.passText(file.name, (name) => this.pass(file.data, (ptr, size) => this.core._insertDisk(nr, name, ptr, size)));
+            this.drives[nr].name = disk.name;
+            this.diskChanged(nr);
+        });
+    }
+
+    ejectDisk(nr: number) {
+        return this.perform(() => {
+            this.check(this.core._ejectDisk(nr));
+            this.diskChanged(nr);
+        });
+    }
+
+    // Don't replace the disk the machine starts with by a different one
+    private diskChanged(nr: number) {
+        if (drivesWithDisk(this.script).has(`df${nr}`)) this.kept.delete(`df${nr}`);
+    }
 
     toggleWriteProtection(nr: number) {
         return this.perform(() => this.check(this.core._protectDisk(nr, this.drives[nr].protected ? 0 : 1)));
@@ -309,18 +487,97 @@ class Amiga {
     exportDisk(nr: number) {
         return this.perform(() => {
 
-            const { core } = this;
-            const size = core._malloc(4);
-            const ptr = core._exportDisk(nr, size);
-            this.check(ptr);
-            const start = core.HEAP32[size >> 2];
-            const data = core.HEAPU8.slice(ptr, ptr + start);
-            core._free(ptr);
-            core._free(size);
-
+            const data = this.readDisk(`df${nr}`);
             const name = this.drives[nr].name.replace(/\.[^.]*$/, '') || 'disk';
             saveFile(name + '.adf', new Blob([data], { type: 'application/octet-stream' }));
         });
+    }
+
+    // Returns the contents of a floppy disk or a hard drive
+    private readDisk(drive: string) {
+        const nr = Number(drive[2]);
+        return this.readFile((size) => drive.startsWith('hd') ? this.core._exportHardDrive(nr, size) : this.core._exportDisk(nr, size));
+    }
+
+    // Copies a file out of the emulator's memory. The function returns its address and stores the size.
+    private readFile(fn: (size: number) => number) {
+
+        const { core } = this;
+        const size = core._malloc(4);
+        const ptr = fn(size);
+        const length = core.HEAP32[size >> 2];
+        core._free(size);
+        this.check(ptr);
+        const data = core.HEAPU8.slice(ptr, ptr + length);
+        core._free(ptr);
+        return data;
+    }
+
+    // Changes are only saved for the user's own machines
+    get keepsChanges() { return !!this.machine && isWritable(this.machine); }
+    get isReadOnly() { return !!this.machine && !isWritable(this.machine); }
+
+    // The drives with modified disks
+    get modified() {
+        return [...this.drives.flatMap((drive, nr) => drive.hasDisk && drive.modified ? [`df${nr}`] : []),
+                ...this.modifiedHardDrives.map((nr) => `hd${nr}`)];
+    }
+
+    // The modified disks that are saved when the machine is closed, and the ones that are lost
+    get savable() { return this.modified.filter((drive) => this.kept.has(drive)); }
+    get unsavable() { return this.modified.filter((drive) => !this.kept.has(drive)); }
+
+    // The settings that have to be saved when the machine is closed
+    private get settings() {
+        const { original } = this;
+        if (!original || !this.loaded) return { lines: [], romsChanged: false };
+        return { lines: changedSettings(original.config, this.exportConfig()), romsChanged: this.romKey !== original.roms };
+    }
+
+    // Checks if there is something to save
+    get isModified() {
+        const { lines, romsChanged } = this.settings;
+        return this.savable.length > 0 || lines.length > 0 || romsChanged;
+    }
+
+    // Writes the modified disks and settings into the library. Throws an exception if this fails.
+    async save() {
+
+        const running = this.poweredOn && !this.paused;
+        const { session, machine } = this;
+        this.saving = true;
+        try {
+
+            // Don't interrupt a write access
+            for (let i = 0; i < 30 && this.drives.some((drive) => drive.writing); i++) await new Promise((r) => setTimeout(r, 100));
+            if (session !== this.session) return;
+
+            // Another tab may have changed the machine, so read the files again
+            if (running) this.check(this.core._pause());
+            this.updateStatus();
+            const disks: ModifiedDisk[] = this.savable.map((drive) => ({ drive, data: this.readDisk(drive) }));
+            const { lines, romsChanged } = this.settings;
+            const { rom, ext } = this;
+            const roms = romsChanged ? {
+                rom: rom ? { crc: rom.crc, data: this.readRom(false) } : undefined,
+                ext: ext ? { crc: ext.crc, data: this.readRom(true) } : undefined
+            } : undefined;
+
+            const { script, paths } = await library.describe(machine!, scriptFile);
+            const first = storeSettings(script, paths, lines, roms);
+            const second = storeDisks(first.script, paths, disks);
+
+            // The script comes after the files it needs
+            const files = [...first.files, ...second.files];
+            if (second.script !== script) files.push({ path: scriptFile, data: encode(second.script) });
+            await library.update(machine!, files, [...first.removed, ...second.removed]);
+
+        } catch (e) {
+            if (running && session === this.session) this.core._run();
+            throw e;
+        } finally {
+            if (session === this.session) this.saving = false;
+        }
     }
 
     //

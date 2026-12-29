@@ -20,7 +20,7 @@ export type Section = { platform: Platform, title: string, machines: Machine[] }
 // The platforms with an emulator that runs in the browser
 const supported: Platform[] = ['AMIGA'];
 export const canStart = (machine: Machine) => supported.includes(machine.manifest.platform);
-export const canRename = (machine: Machine) => !machine.isShowcase && !machine.manifest.readOnly;
+export const isWritable = (machine: Machine) => !machine.isShowcase && !machine.manifest.readOnly;
 
 const titles: [Platform, string][] = [['C64', 'COMMODORE 64'], ['AMIGA', 'COMMODORE AMIGA'], ['ATARI2600', 'ATARI 2600']];
 
@@ -154,6 +154,18 @@ class Library {
         });
     }
 
+    // Returns the setup script of a machine and the paths of all files
+    async describe(machine: Machine, script: string) {
+        const [file, paths] = await Promise.all([storage.readMachineFile(machine.id, script), storage.listFiles(machine.id)]);
+        return { script: await file.text(), paths };
+    }
+
+    // Updates files of a machine. Throws an exception if this fails.
+    async update(machine: Machine, files: RVMFile[], removed: string[]) {
+        await storage.updateMachine(machine.id, files, removed);
+        await this.changed();
+    }
+
     // A clone of a showcase is an ordinary machine
     clone(machine: Machine) {
         return this.perform(async () => {
@@ -167,7 +179,7 @@ class Library {
     rename(machine: Machine, name: string) {
         return this.perform(async () => {
             name = name.trim();
-            if (!canRename(machine) || !name || name === machine.manifest.name) return;
+            if (!isWritable(machine) || !name || name === machine.manifest.name) return;
             const { manifest } = machine;
             await storage.saveManifest(machine.id, { ...manifest, name, modified: now(), generation: (manifest.generation ?? 0) + 1 });
             await this.changed();

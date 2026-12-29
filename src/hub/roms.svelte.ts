@@ -1,0 +1,63 @@
+// The ROMs of the user. They are stored by the browser and never leave the computer.
+//
+// Each ROM consists of two files: <checksum>.rom and <checksum>.json, which describes it.
+
+import { readFile, requestPersistence, romsFolder, writeFile } from './storage';
+import { encode, type Platform } from './rvm';
+
+export type RomInfo = {
+    crc: string,
+    platform: Platform,
+    ext: boolean,               // An extension ROM
+    title: string,
+    revision: string,
+    released: string,
+    vendor: string,
+    type: string
+};
+
+class RomLibrary {
+
+    roms = $state.raw<RomInfo[]>([]);
+
+    private readonly channel = new BroadcastChannel('roms');
+
+    constructor() {
+
+        this.refresh();
+
+        // Another tab has added a ROM
+        this.channel.onmessage = () => this.refresh();
+    }
+
+    private async refresh() {
+
+        const roms: RomInfo[] = [];
+        try {
+            const folder = await romsFolder();
+            for await (const name of folder.keys()) {
+                if (name.endsWith('.json')) roms.push(JSON.parse(await (await readFile(folder, name)).text()));
+            }
+        } catch (e) { console.warn(e); }
+
+        this.roms = roms.sort((a, b) => romName(a).localeCompare(romName(b), undefined, { numeric: true }));
+    }
+
+    async read(info: RomInfo) {
+        return new Uint8Array(await (await readFile(await romsFolder(), `${info.crc}.rom`)).arrayBuffer());
+    }
+
+    async add(info: RomInfo, data: Uint8Array) {
+
+        if (this.roms.some(({ crc }) => crc === info.crc)) return;
+        const folder = await romsFolder();
+        await writeFile(folder, `${info.crc}.rom`, data);
+        await writeFile(folder, `${info.crc}.json`, encode(JSON.stringify(info)));      // Makes the ROM visible
+        requestPersistence().catch(() => { });
+        this.channel.postMessage('changed');
+        await this.refresh();
+    }
+}
+
+export const romName = ({ title, revision }: RomInfo) => revision ? `${title} (${revision})` : title;
+export const romLibrary = new RomLibrary();

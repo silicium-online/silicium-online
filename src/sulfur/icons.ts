@@ -26,6 +26,13 @@ export const icons = {
     'plus': '\ue3d4',
     'house': '\ue2c2',
     'sidebar-simple': '\uec24',
+    'gear': '\ue270',
+    'memory': '\ue9c4',
+    'circuitry': '\ue9c2',
+    'stack': '\ue466',
+    'trash': '\ue4a6',
+    'warning': '\ue4e0',
+    'x-circle': '\ue4f8',
 };
 
 export type Icon = keyof typeof icons;

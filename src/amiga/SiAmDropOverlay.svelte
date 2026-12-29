@@ -11,6 +11,7 @@
     function ondragover(e: DragEvent) {
         if (!e.dataTransfer?.types.includes('Files')) return;
         e.preventDefault();
+        if (actions.showSettings) return;       // Only accepts ROMs
         active = true;
         const target = (e.target as Element).closest?.<HTMLElement>('[data-drive]');
         zone = target ? Number(target.dataset.drive) : -1;
@@ -22,8 +23,8 @@
 
     // A file that misses the zones goes to the first drive
     function ondrop(e: DragEvent) {
+        e.preventDefault();                     // Otherwise, the browser opens the file
         if (!active) return;
-        e.preventDefault();
         active = false;
         actions.insertFiles(Math.max(zone, 0), [...e.dataTransfer?.files ?? []]);
     }

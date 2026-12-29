@@ -40,11 +40,11 @@ base = {
     'light': {
         'accent': '#00309F', 'backdrop': '#cccccc', 'background': '#ececec', 'surface': '#e2e2e2',
         'accent-text': '#FFFFFF', 'primary': '#000000', 'secondary': '#c0000000', 'tertiary': '#80000000',
-        'disabled': '#40000000', 'status-error': '#ff0000', 'widget': '#dcdcdc'},
+        'disabled': '#40000000', 'status-error': '#ff0000', 'status-warning': '#cccc00', 'widget': '#dcdcdc'},
     'dark': {
         'accent': '#0080FF', 'backdrop': '#161414', 'background': '#262424', 'surface': '#3c3c3e',
         'accent-text': '#FFFFFF', 'primary': '#ffffff', 'secondary': '#c0ffffff', 'tertiary': '#80ffffff',
-        'disabled': '#40ffffff', 'status-error': '#ff6666', 'widget': '#363434'}}
+        'disabled': '#40ffffff', 'status-error': '#ff6666', 'status-warning': '#ffff66', 'widget': '#363434'}}
 
 tables = {}
 for mode, colors in base.items():
@@ -53,10 +53,15 @@ for mode, colors in base.items():
     t['toolbar'] = t['surface']
     t['accent-elevated'] = elevate(t['accent'])
     t['widget-elevated'] = elevate(t['widget'])
+    t['surface-elevated'] = elevate(t['surface'])
     t['widget-border'] = darker(t['widget'])
     t['background-border'] = border(t['background'])
     t['surface-border'] = border(t['surface'])
     t['toolbar-border'] = border(t['toolbar'])
+
+    # The recessed area of a field (SuInset)
+    t['inset'] = parse('#ffffff') if mode == 'light' else lighter(t['surface'], 120)
+    t['inset-border'] = darker(t['inset'])
 
     # The gradient of SuFill
     for name in ('widget', 'widget-elevated', 'accent', 'accent-elevated'):

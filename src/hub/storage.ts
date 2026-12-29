@@ -1,20 +1,23 @@
-// Stores the user's machines in the private file system of the browser. Each machine is a
+// Stores the user's machines and ROMs in the private file system of the browser. Each machine is a
 // folder named *.rvm, with the same contents as in the desktop app.
 
-import { manifestFile, parseManifest, stripIllegalCharacters, writeManifest, type Manifest, type RVMFile } from './rvm';
+import { manifestFile, now, parseManifest, stripIllegalCharacters, writeManifest, type Manifest, type RVMFile } from './rvm';
 
 const suffix = '.rvm';
 
 export type StoredMachine = { id: string, manifest: Manifest };
 
-async function machinesFolder() {
+async function topFolder(name: string) {
     try {
         const root = await navigator.storage.getDirectory();
-        return await root.getDirectoryHandle('machines', { create: true });
+        return await root.getDirectoryHandle(name, { create: true });
     } catch {
         throw new Error('This browser does not allow the page to store files. This is often the case in private windows.');
     }
 }
+
+const machinesFolder = () => topFolder('machines');
+export const romsFolder = () => topFolder('roms');
 
 const machineFolder = async (id: string) => (await machinesFolder()).getDirectoryHandle(id + suffix);
 
@@ -32,13 +35,22 @@ async function readFolder(folder: FileSystemDirectoryHandle, prefix = ''): Promi
     return files;
 }
 
-async function readFile(folder: FileSystemDirectoryHandle, path: string) {
+async function listFolder(folder: FileSystemDirectoryHandle, prefix = ''): Promise<string[]> {
+    const paths: string[] = [];
+    for await (const [name, handle] of folder.entries()) {
+        if (handle.kind === 'directory') paths.push(...await listFolder(handle as FileSystemDirectoryHandle, `${prefix}${name}/`));
+        else paths.push(prefix + name);
+    }
+    return paths;
+}
+
+export async function readFile(folder: FileSystemDirectoryHandle, path: string) {
     const parts = path.split('/');
     for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part);
     return (await folder.getFileHandle(parts.at(-1)!)).getFile();
 }
 
-async function writeFile(folder: FileSystemDirectoryHandle, path: string, data: Uint8Array) {
+export async function writeFile(folder: FileSystemDirectoryHandle, path: string, data: Uint8Array) {
 
     const parts = path.split('/');
     for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part, { create: true });
@@ -70,6 +82,7 @@ export async function listMachines(): Promise<StoredMachine[]> {
 }
 
 export const readMachine = async (id: string) => readFolder(await machineFolder(id));
+export const listFiles = async (id: string) => listFolder(await machineFolder(id));
 export const readMachineFile = async (id: string, path: string) => readFile(await machineFolder(id), path);
 
 // Creates a machine. The folder is named after the machine and gets a number if the name is taken.
@@ -99,6 +112,26 @@ export async function createMachine(manifest: Manifest, files: Iterable<RVMFile>
 
 export async function saveManifest(id: string, manifest: Manifest) {
     await writeFile(await machineFolder(id), manifestFile, writeManifest(manifest));
+}
+
+// Writes and removes files. The files must not contain the manifest.
+export async function updateMachine(id: string, files: RVMFile[], removed: string[]) {
+
+    const folder = await machineFolder(id);
+
+    // Another tab may have changed the manifest
+    const manifest = parseManifest(await (await readFile(folder, manifestFile)).text());
+
+    for (const file of files) await writeFile(folder, file.path, file.data);
+    await writeFile(folder, manifestFile, writeManifest({ ...manifest, modified: now(), generation: (manifest.generation ?? 0) + 1 }));
+
+    // Nothing refers to these files any more, so a failure does no harm
+    for (const path of removed) {
+        const parts = path.split('/');
+        let parent = folder;
+        for (const part of parts.slice(0, -1)) parent = await parent.getDirectoryHandle(part);
+        await parent.removeEntry(parts.at(-1)!).catch(() => { });
+    }
 }
 
 export async function deleteMachine(id: string) {

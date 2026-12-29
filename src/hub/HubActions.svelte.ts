@@ -4,7 +4,7 @@ import { router } from '../router.svelte';
 import { amiga } from '../amiga/amiga.svelte';
 import { chooseFiles } from '../emulator/files';
 import { isMachine, type Item } from './transfer';
-import { canRename, canStart, library, type Machine } from './library.svelte';
+import { isWritable, canStart, library, type Machine } from './library.svelte';
 
 class Actions {
 
@@ -54,7 +54,7 @@ class Actions {
     }
 
     rename(machine: Machine) {
-        if (!canRename(machine)) return;
+        if (!isWritable(machine)) return;
         this.showSidebar = true;
         library.selected = machine.key;
         this.editing = machine.key;

@@ -12,6 +12,7 @@ class Actions {
 
     showToolbar = $state(true);
     showStatusBar = $state(true);
+    showSettings = $state(false);
     showAbout = $state(false);
     fullscreen = $state(false);
     request = $state<Request | null>(null);         // The question the user has to answer
@@ -75,10 +76,36 @@ class Actions {
 
     // Called before the machine is closed. Returns false if the user has to answer a question first.
     mayClose(proceed: () => void) {
+
+        if (amiga.saving) return false;
         this.request = null;
-        this.proceedWithUnsavedDisk([0, 1], () => { });
-        if (this.request) (this.request as Request).accept = proceed;
-        return !this.request;
+
+        const [lost] = amiga.unsavable;
+        if (lost) {
+            this.request = {
+                title: `Drive ${lost} contains an unsaved disk.`,
+                text: amiga.isReadOnly ? 'This machine is read-only. Your changes will be lost if you proceed.'
+                    : 'Only the disks the machine starts with are saved. Your changes will be lost if you proceed.',
+                okLabel: 'Proceed', accept: () => this.saveAndClose(proceed)
+            };
+            return false;
+        }
+        if (!amiga.isModified) return true;
+        this.saveAndClose(proceed);
+        return false;
+    }
+
+    private async saveAndClose(proceed: () => void) {
+        try {
+            if (amiga.isModified) await amiga.save();
+            proceed();
+        } catch (e) {
+            this.request = {
+                title: 'The machine can\'t be saved.',
+                text: `${(e as Error).message}\n\nYour changes will be lost if you proceed.`,
+                okLabel: 'Proceed', accept: proceed
+            };
+        }
     }
 
     toggleFullscreen() {

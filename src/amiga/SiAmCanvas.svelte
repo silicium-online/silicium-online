@@ -1,7 +1,7 @@
 <!-- The screen of the Amiga, always with a ratio of 4:3 -->
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { library, type Machine } from '../hub/library.svelte';
+    import type { Machine } from '../hub/library.svelte';
     import { amiga } from './amiga.svelte';
 
     let { machine }: { machine?: Machine } = $props();
@@ -13,7 +13,7 @@
 
     onMount(() => {
 
-        amiga.open(canvas, machine?.manifest.name, machine && library.read(machine));
+        amiga.open(canvas, machine);
 
         const observer = new ResizeObserver(() => {
             width = Math.floor(Math.min(area.clientWidth, area.clientHeight * 4 / 3));

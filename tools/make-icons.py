@@ -10,7 +10,8 @@ from fontTools.ttLib import TTFont
 
 names = ['list', 'power', 'arrows-clockwise', 'play-circle', 'pause-circle', 'check', 'mouse-simple', 'joystick',
          'prohibit', 'corners-out', 'corners-in', 'floppy-disk', 'folder-open', 'speaker-slash', 'warning-circle',
-         'caret-up-down', 'caret-left', 'caret-right', 'caret-down', 'info', 'lock', 'plus', 'house', 'sidebar-simple']
+         'caret-up-down', 'caret-left', 'caret-right', 'caret-down', 'info', 'lock', 'plus', 'house', 'sidebar-simple',
+         'gear', 'memory', 'circuitry', 'stack', 'trash', 'warning', 'x-circle']
 
 here = pathlib.Path(__file__).resolve().parent.parent
 source = pathlib.Path(sys.argv[1]) / 'Sulfur/resources/fonts/Phosphor.ttf'

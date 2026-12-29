@@ -7,11 +7,21 @@ export interface AmigaCore extends Core {
     _loadExt(ptr: number, size: number): number;
     _setMemory(chip: number, slow: number, fast: number): number;
 
+    _getOption(name: number, id: number): number;
+    _setOption(name: number, value: number, id: number): number;
+    _setModel(model: number): number;
+    _exportConfig(): number;
+    _getRomInfo(ext: number): number;
+    _deleteRom(ext: number): number;
+    _exportRom(ext: number, size: number): number;
+    _scanRoms(folder: number): number;
+
     _connectDrive(nr: number): number;
     _insertDisk(nr: number, name: number, ptr: number, size: number): number;
     _ejectDisk(nr: number): number;
     _protectDisk(nr: number, on: number): number;
     _exportDisk(nr: number, size: number): number;
+    _exportHardDrive(nr: number, size: number): number;
 
     _key(code: number, down: number): void;
     _releaseKeys(): void;
