@@ -7,10 +7,10 @@
 
 <div class="absolute inset-0 flex flex-col items-center justify-center gap-6 p-6 text-center text-white">
     <img src={logo} alt="Silicium" class="max-h-1/2 w-1/2 max-w-120 object-contain">
-    <p class="text-large text-white/80">Choose a machine, or drop an Amiga disk or a virtual machine here.</p>
+    <p class="text-large text-white/80">Choose a machine, or drop a disk, program, tape, cartridge, or virtual machine here.</p>
     <div class="text-primary flex flex-wrap justify-center gap-3">
         <SuButton onclick={() => actions.createMachine()}>New Virtual Machine...</SuButton>
-        <SuButton onclick={() => actions.chooseDisks()}>Choose a Disk...</SuButton>
+        <SuButton onclick={() => actions.chooseMedia()}>Choose a File...</SuButton>
     </div>
-    <p class="text-small text-white/60">Your disks stay on this computer.</p>
+    <p class="text-small text-white/60">Your files stay on this computer.</p>
 </div>

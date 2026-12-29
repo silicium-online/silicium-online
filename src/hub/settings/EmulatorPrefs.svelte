@@ -1,4 +1,4 @@
-<!-- The machine that is created for a dropped disk, and the ROMs of the user (see EmulatorPrefs.qml) -->
+<!-- The machine that is created for a dropped file, and the ROMs of the user (see EmulatorPrefs.qml) -->
 <script lang="ts">
     import SuSettingsSection from '../../sulfur/SuSettingsSection.svelte';
     import SuComboBox from '../../sulfur/SuComboBox.svelte';
@@ -8,6 +8,8 @@
     import PrefPage from './PrefPage.svelte';
     import { preferences } from '../../preferences.svelte';
     import { floppyModels, originalRom } from '../../amiga/models';
+    import { models as c64Models } from '../../c64/models';
+    import { originalRom as originalC64Rom, originalRoms } from '../../c64/roms';
     import { library } from '../library.svelte';
     import { romLibrary, romName, type RomInfo } from '../roms.svelte';
     import help from '../../assets/help.png';
@@ -24,6 +26,13 @@
         }
     });
 
+    const c64Status = $derived.by(() => {
+        if (values.c64Rom === 'native') {
+            return originalRoms(romLibrary.roms) ? 'Commodore ROMs from your ROMs' : 'Your ROMs are not complete. The Open ROMs are used instead.';
+        }
+        return originalC64Rom('C64_VC1541', romLibrary.roms) ? 'Free replacement. The drives use your VC1541 ROM.' : 'Free replacement. The drives need the VC1541 ROM.';
+    });
+
     let removing = $state.raw<RomInfo | null>(null);
 
     const remove = (rom: RomInfo) => romLibrary.remove(rom).catch((e: Error) => library.error = e.message);
@@ -31,19 +40,33 @@
 
 <PrefPage heading="Emulator Settings" group="emulator">
     <div class="grid md:grid-cols-2">
-        <SuSettingsSection header="COMMODORE AMIGA">
-            <SuHelp text="The machine that is created when a disk is dropped onto the hub. If the original ROM of the model is missing, the free replacement AROS is installed instead. Existing machines don't change.">
-                <SuComboBox label="Quickstart" name="Quickstart model" class="flex-1" value={values.amigaModel}
-                            onselect={(amigaModel) => preferences.set('emulator', { amigaModel })}
-                            items={floppyModels.map(({ name, preset }) => ({ text: name, value: preset }))} />
-            </SuHelp>
-            <div class="mr-5.5 ml-21 -mt-2">
-                <SuComboBox name="Quickstart ROM" value={values.amigaRom} onselect={(amigaRom) => preferences.set('emulator', { amigaRom })}
-                            items={[{ text: model.rom, value: 'native' }, { text: 'AROS', value: 'aros' }, { text: 'KickSlopStart', value: 'kickslopstart' },
-                                    { text: 'DiagROM', value: 'diag' }]} />
-                <p class="text-small text-tertiary mt-1">{status}</p>
-            </div>
-        </SuSettingsSection>
+        <div>
+            <SuSettingsSection header="COMMODORE 64">
+                <SuHelp text="The machine that is created when a disk, program, tape, or cartridge is dropped onto the hub. The original ROMs are only used if you own all four of them. Otherwise, the free Open ROMs are installed instead. Existing machines don't change.">
+                    <SuComboBox label="Quickstart" name="Quickstart C64 model" class="flex-1" value={values.c64Model}
+                                onselect={(c64Model) => preferences.set('emulator', { c64Model })}
+                                items={c64Models.map(({ name, preset }) => ({ text: name, value: preset }))} />
+                </SuHelp>
+                <div class="mr-5.5 ml-21 -mt-2">
+                    <SuComboBox name="Quickstart C64 ROMs" value={values.c64Rom} onselect={(c64Rom) => preferences.set('emulator', { c64Rom })}
+                                items={[{ text: 'Original ROMs', value: 'native' }, { text: 'Open ROMs', value: 'openroms' }]} />
+                    <p class="text-small text-tertiary mt-1">{c64Status}</p>
+                </div>
+            </SuSettingsSection>
+            <SuSettingsSection header="COMMODORE AMIGA">
+                <SuHelp text="The machine that is created when a disk is dropped onto the hub. If the original ROM of the model is missing, the free replacement AROS is installed instead. Existing machines don't change.">
+                    <SuComboBox label="Quickstart" name="Quickstart model" class="flex-1" value={values.amigaModel}
+                                onselect={(amigaModel) => preferences.set('emulator', { amigaModel })}
+                                items={floppyModels.map(({ name, preset }) => ({ text: name, value: preset }))} />
+                </SuHelp>
+                <div class="mr-5.5 ml-21 -mt-2">
+                    <SuComboBox name="Quickstart ROM" value={values.amigaRom} onselect={(amigaRom) => preferences.set('emulator', { amigaRom })}
+                                items={[{ text: model.rom, value: 'native' }, { text: 'AROS', value: 'aros' }, { text: 'KickSlopStart', value: 'kickslopstart' },
+                                        { text: 'DiagROM', value: 'diag' }]} />
+                    <p class="text-small text-tertiary mt-1">{status}</p>
+                </div>
+            </SuSettingsSection>
+        </div>
         <SuSettingsSection header="YOUR ROMS">
             <div>
                 {#each romLibrary.roms as rom (rom.crc)}

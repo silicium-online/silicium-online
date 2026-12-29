@@ -17,7 +17,7 @@
         ] },
         { title: 'File', items: [
             { text: 'New Virtual Machine...', action: () => actions.createMachine() },
-            { text: 'New from Disk...', action: () => actions.chooseDisks() },
+            { text: 'New from File...', action: () => actions.chooseMedia() },
             separator,
             { text: 'Import...', action: () => actions.chooseMachines() }
         ] },

@@ -3,7 +3,8 @@
 import { fetchBytes } from '../emulator/core';
 import { aros, diagRom, kickSlopStart, type BundledRom } from '../amiga/roms';
 import { floppyModels, originalRom } from '../amiga/models';
-import { originalRoms } from '../c64/roms';
+import { programCartridge } from '../c64/cartridge';
+import { originalRom as originalC64Rom, originalRoms } from '../c64/roms';
 import { preferences } from '../preferences.svelte';
 import { romLibrary, type RomInfo } from './roms.svelte';
 import { romFile, scriptFile, type Rom } from '../emulator/script';
@@ -13,11 +14,16 @@ import { encode, now, stripIllegalCharacters, type Manifest, type Platform, type
 export type Spec = { platform: 'AMIGA' | 'C64', model: string, rom: string, name: string };
 export type NewMachine = { manifest: Manifest, files: RVMFile[] };
 
-const amigaDisks = ['adf', 'adz', 'dms'];
-const c64Media = ['d64', 'g64', 't64', 'prg', 'p00', 'crt', 'tap'];
+type NewPlatform = Spec['platform'];
+type Medium = { name: string, data: Uint8Array<ArrayBuffer> };
 
-// Larger files are no floppy disks
-const maxDiskSize = 8 * 1024 * 1024;
+const suffixes: Record<NewPlatform, string[]> = {
+    AMIGA: ['adf', 'adz', 'dms'],
+    C64: ['d64', 'g64', 't64', 'prg', 'p00', 'crt', 'tap']
+};
+
+// Larger files are something else
+const maxSize: Record<NewPlatform, number> = { AMIGA: 8 * 1024 * 1024, C64: 16 * 1024 * 1024 };
 
 const suffixOf = (name: string) => name.match(/\.([^.]*)$/)?.[1].toLowerCase() ?? '';
 
@@ -28,15 +34,19 @@ export function machineName(file: string) {
     return stripIllegalCharacters(name) || 'Untitled';
 }
 
-// Checks if files can be used for a new machine. Throws an exception with the reason if they can't.
-function checkFiles(files: File[]) {
-    for (const { name, size } of files) {
+// Finds the computer the files are made for. Throws an exception with the reason if they can't be used.
+function platformOf(files: File[]): NewPlatform {
+
+    const platforms = files.map(({ name, size }) => {
         const suffix = suffixOf(name);
-        if (c64Media.includes(suffix)) throw new Error(`${name} is made for the C64. Start a C64 first, and drop the file there.`);
         if (suffix === 'a26') throw new Error(`${name} is made for the Atari 2600, which is not supported yet.`);
-        if (!amigaDisks.includes(suffix)) throw new Error(`${name} can't be used. Please choose an Amiga disk (ADF, ADZ, or DMS).`);
-        if (size > maxDiskSize) throw new Error(`${name} is not a floppy disk.`);
-    }
+        const platform = (['AMIGA', 'C64'] as const).find((platform) => suffixes[platform].includes(suffix));
+        if (!platform) throw new Error(`${name} can't be used. Please choose an Amiga disk (ADF, ADZ, or DMS), or a disk, program, tape, or cartridge of the C64 (D64, G64, T64, PRG, P00, TAP, or CRT).`);
+        if (size > maxSize[platform]) throw new Error(`${name} is too large.`);
+        return platform;
+    });
+    if (new Set(platforms).size > 1) throw new Error('These files are made for different computers. Please choose the files of one computer.');
+    return platforms[0];
 }
 
 const bundled = async ({ rom, ext }: BundledRom) =>
@@ -65,16 +75,20 @@ async function amigaSetup(preset: string, rom: string) {
 }
 
 // Returns the ROMs of a new C64, and the beginning of its setup script. The Open ROMs are a part of the emulator.
+// There is no free replacement for the ROM of the drives, so the original one is always used if the user owns it.
 async function c64Setup(preset: string, rom: string) {
 
     await romLibrary.ready;
     const originals = rom === 'native' && originalRoms(romLibrary.roms);
-    const roms = originals ? await readRoms(originals) : [];
+    const driveRom = originalC64Rom('C64_VC1541', romLibrary.roms);
+    const roms = await readRoms(originals || (driveRom ? [driveRom] : []));
 
     return { roms, lines: [
         '# Created with Silicium Online', '',
-        ...originals ? roms.map(({ crc }) => `mem load rom crc=${crc}`) : ['mem load openroms'], '',
-        `c64 init ${preset}`, ''
+        ...originals ? [] : ['mem load openroms'],
+        ...roms.map(({ crc }) => `mem load rom crc=${crc}`), '',
+        `c64 init ${preset}`, '',
+        ...driveRom ? ['drive8 set CONNECT true', ''] : []
     ] };
 }
 
@@ -89,33 +103,73 @@ export async function emptyMachine({ platform, model, rom, name }: Spec): Promis
     return { manifest: newManifest(platform, name), files: [...romFiles(roms), { path: scriptFile, data: encode(lines.join('\n')) }] };
 }
 
-// Creates an Amiga with all disks. The first one is inserted.
+// Inserts the first disk of an Amiga
+function amigaMedia([disk]: Medium[]) {
+    const df0 = 'df0.' + suffixOf(disk.name);
+    return { files: [{ path: `workspace/${df0}`, data: disk.data }], lines: [`df0 insert ${df0}`] };
+}
+
+// Inserts the first disk, tape, and cartridge of a C64. Only cartridges start on their own, so a program becomes
+// a cartridge, unless there is one already. If that isn't possible, it is put on a disk.
+function c64Media(media: Medium[]) {
+
+    const files: RVMFile[] = [];
+    const lines: string[] = [];
+    const used = new Set<string>();
+
+    function insert(device: string, command: string, suffix: string, data: Uint8Array<ArrayBuffer>) {
+        if (used.has(device)) return;
+        used.add(device);
+        files.push({ path: `workspace/${device}.${suffix}`, data });
+        lines.push(`${device} ${command} ${device}.${suffix}`);
+    }
+
+    const isProgram = ({ name }: Medium) => ['prg', 'p00'].includes(suffixOf(name));
+    for (const { name, data } of media.filter((medium) => !isProgram(medium))) {
+        switch (suffixOf(name)) {
+            case 'tap': insert('datasette', 'insert', 'tap', data); break;
+            case 'crt': insert('expansion', 'attach', 'crt', data); break;
+            default:    insert('drive8', 'insert', suffixOf(name), data);
+        }
+    }
+
+    // Real disks and cartridges take precedence
+    for (const { name, data } of media.filter(isProgram)) {
+        const cartridge = used.has('expansion') ? undefined : programCartridge(name.replace(/\.[^.]*$/, ''), data);
+        if (cartridge) insert('expansion', 'attach', 'crt', cartridge); else insert('drive8', 'insert', suffixOf(name), data);
+    }
+    return { files, lines };
+}
+
+// Creates a machine for the files of the user
 export async function machineFromFiles(files: File[]): Promise<NewMachine> {
 
-    checkFiles(files);
+    const platform = platformOf(files);
 
     // Sort them naturally, so that "disk2" comes before "disk10"
     const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
     const sorted = [...files].sort((a, b) => collator.compare(a.name, b.name));
-    const disks = await Promise.all(sorted.map(async (file) => ({ name: file.name, data: new Uint8Array(await file.arrayBuffer()) })));
-    const { roms, lines } = await amigaSetup(preferences.emulator.amigaModel, preferences.emulator.amigaRom);
-    const df0 = 'df0.' + suffixOf(disks[0].name);
+    const media = await Promise.all(sorted.map(async (file) => ({ name: file.name, data: new Uint8Array(await file.arrayBuffer()) })));
+
+    const { amigaModel, amigaRom, c64Model, c64Rom } = preferences.emulator;
+    const { roms, lines } = await (platform === 'AMIGA' ? amigaSetup(amigaModel, amigaRom) : c64Setup(c64Model, c64Rom));
+    const inserted = platform === 'AMIGA' ? amigaMedia(media) : c64Media(media);
 
     const result: RVMFile[] = [
         ...romFiles(roms),
-        { path: `workspace/${df0}`, data: disks[0].data },
-        { path: scriptFile, data: encode([...lines, `df0 insert ${df0}`, ''].join('\n')) }
+        ...inserted.files,
+        { path: scriptFile, data: encode([...lines, ...inserted.lines, ''].join('\n')) }
     ];
 
-    // Keep all disks in the media folder. Two files may have the same name.
+    // Keep all files in the media folder. Two of them may have the same name.
     const taken = new Set<string>();
-    for (const { name, data } of disks) {
-        const [, base, suffix] = (stripIllegalCharacters(name).replace(/^\.+/, '') || 'disk.adf').match(/^(.*?)(\.[^.]*)?$/)!;
+    for (const { name, data } of media) {
+        const [, base, suffix] = (stripIllegalCharacters(name).replace(/^\.+/, '') || 'disk').match(/^(.*?)(\.[^.]*)?$/)!;
         let path = base + (suffix ?? '');
         for (let nr = 2; taken.has(path.toLowerCase()); nr++) path = `${base} ${nr}${suffix ?? ''}`;
         taken.add(path.toLowerCase());
         result.push({ path: `media/${path}`, data });
     }
 
-    return { manifest: newManifest('AMIGA', machineName(disks[0].name)), files: result };
+    return { manifest: newManifest(platform, machineName(media[0].name)), files: result };
 }

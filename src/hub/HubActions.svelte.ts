@@ -38,23 +38,23 @@ class Actions {
 
     toggleAssistant() { this.showAssistant ? this.showAssistant = false : this.createMachine(); }
 
-    // Asks for the disks of a new machine
-    chooseDisks() { chooseFiles((files) => this.open(files)); }
+    // Asks for the disks and other media of a new machine
+    chooseMedia() { chooseFiles((files) => this.open(files)); }
 
     // Asks for machines. Folders can't be chosen, they have to be dropped.
     chooseMachines() { chooseFiles((files) => this.open(files), { accept: '.zip,.rvm' }); }
 
-    // Imports machines, and starts disks in a new machine
+    // Imports machines, and creates a new machine for all other files
     async open(items: Item[]) {
 
         if (this.busy) return;
         const machines = items.filter(isMachine);
-        const disks = items.filter((item): item is File => !isMachine(item));
+        const media = items.filter((item): item is File => !isMachine(item));
 
-        if (disks.length > 0) audio.prepare();
+        if (media.length > 0) audio.prepare();
         if (machines.length > 0) await this.perform('Importing...', library.import(machines));
-        if (disks.length > 0) {
-            const key = await this.perform('Creating the machine...', library.create(disks));
+        if (media.length > 0) {
+            const key = await this.perform('Creating the machine...', library.create(media));
             if (key) router.open(key);
         }
     }

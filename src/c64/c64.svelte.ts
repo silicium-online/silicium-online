@@ -454,7 +454,13 @@ class C64 {
             if (!this.core) return;
 
             let nr = 0;
+            const hadDriveRom = this.drives[0].hasRom;
             this.pass(data, (ptr, size) => nr = this.core._loadRom(ptr, size));
+
+            // Disks that have been waiting for the ROM can be used now
+            if (!hadDriveRom && romSlots.find((slot) => slot.nr === nr)?.type === 'C64_VC1541') {
+                for (const drive of [0, 1] as const) if (this.drives[drive].hasDisk) this.writeOption(`DRV.CONNECT:${drive}`, 1);
+            }
             this.updateSettings();
             const info = this.roms[romSlots.find((slot) => slot.nr === nr)!.type];
             if (isFile && info && !this.isOpenRom(info)) await romLibrary.add(info, this.readRom(info));

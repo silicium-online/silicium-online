@@ -100,7 +100,7 @@ class Actions {
     }
 
     // A drive doesn't work without a ROM
-    private checkDrive(nr: number) {
+    checkDrive(nr: number) {
         if (c64.drives[nr].hasRom) return true;
         this.request = {
             title: `Drive ${8 + nr} needs a ROM.`,

@@ -1,6 +1,6 @@
 <!-- The window of SiC64 (see SiC64Window.qml) -->
 <script lang="ts">
-    import { onMount } from 'svelte';
+    import { onMount, untrack } from 'svelte';
     import { fade } from 'svelte/transition';
     import { router } from '../router.svelte';
     import type { Machine } from '../hub/library.svelte';
@@ -28,6 +28,12 @@
         c64.error = '';
         router.guard = (proceed) => actions.mayClose(proceed);
         return () => router.guard = undefined;
+    });
+
+    // Tell the user if the machine starts with a disk that can't be used
+    const uselessDisk = $derived(c64.keepsChanges ? c64.drives.findIndex(({ hasDisk, hasRom }) => hasDisk && !hasRom) : -1);
+    $effect(() => {
+        if (uselessDisk >= 0 && !untrack(() => actions.showSettings)) untrack(() => actions.checkDrive(uselessDisk));
     });
 
     const dialogOpen = $derived(!!actions.request || !!c64.error || actions.showAbout || actions.showSettings);
