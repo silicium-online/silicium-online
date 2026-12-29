@@ -20,7 +20,7 @@
     <div class="flex gap-1">
         <SuBarGroup><SuBarButton symbol="house" text="Back to the Hub" onclick={() => router.open('#/')} /></SuBarGroup>
         <SuBarGroup><SuBarButton symbol="gear" text="Settings" enabled={amiga.loaded && !amiga.starting} onclick={() => actions.showSettings = true} /></SuBarGroup>
-        <!-- In compact mode, the row is too narrow for all buttons on a phone. The disk menu offers the same. -->
+        <!-- On a small phone, the row is too narrow for all buttons. The disk menu offers the same. -->
         <div class="@max-[360px]:hidden"><SuBarGroup><SuBarButton symbol="folder-open" text="Insert Disk" onclick={() => actions.chooseDisk(0)} /></SuBarGroup></div>
     </div>
     <SuBarGroup>

@@ -62,7 +62,10 @@
             { text: 'Soft Reset', enabled: on, action: () => c64.softReset() },
             { text: on ? 'Power Off' : 'Power On', action: () => c64.powerOnOrOff() },
             separator,
-            { text: 'Toggle Warp Mode', enabled: on && !c64.paused, action: () => c64.toggleWarp() }
+            { text: 'Toggle Warp Mode', enabled: on && !c64.paused, action: () => c64.toggleWarp() },
+            separator,
+            { text: 'Take Snapshot', enabled: c64.canTakeSnapshot, action: () => actions.takeSnapshot() },
+            { text: 'Restore Latest Snapshot', enabled: c64.canRestoreSnapshot, action: () => c64.restoreLatestSnapshot() }
         ] },
         { title: 'View', items: [
             { text: 'Toolbar', checked: actions.showToolbar, action: () => actions.showToolbar = !actions.showToolbar },

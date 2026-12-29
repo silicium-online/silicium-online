@@ -19,6 +19,6 @@
         </div>
     {:else}
         {@render menu()}
-        {#if showToolbar}{@render toolbar()}{/if}
+        {#if showToolbar}<div class="@container">{@render toolbar()}</div>{/if}
     {/if}
 </header>

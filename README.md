@@ -33,8 +33,7 @@ list all stored ROMs, and choose the model and the ROM that are used when you dr
 
 The C64 starts with the free [Open ROMs](https://github.com/MEGA65/open-roms). You can
 replace them by the original ones in the settings. The disk drives always need the
-original ROM of the VC1541. The support for the C64 is not complete yet. Snapshots
-can't be saved.
+original ROM of the VC1541.
 
 ## Building from source
 

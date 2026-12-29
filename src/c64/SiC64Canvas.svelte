@@ -2,13 +2,14 @@
 <script lang="ts">
     import SiCanvas from '../emulator/SiCanvas.svelte';
     import type { Machine } from '../hub/library.svelte';
+    import type { Snapshot } from '../hub/rvm';
     import { c64 } from './c64.svelte';
 
-    let { machine }: { machine?: Machine } = $props();
+    let { machine, snapshot }: { machine?: Machine, snapshot?: Snapshot } = $props();
 </script>
 
 <SiCanvas mouseCaptured={c64.mouseCaptured}
-          onopen={(canvas) => c64.open(canvas, machine)}
+          onopen={(canvas) => c64.open(canvas, machine, snapshot)}
           onclose={() => c64.close()}
           onresize={(w, h) => c64.resize(w, h)}
           oncapture={() => c64.captureMouse()}

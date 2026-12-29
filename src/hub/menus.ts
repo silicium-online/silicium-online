@@ -23,7 +23,7 @@ export function snapshotItems(machine: Machine | undefined, snapshot: Snapshot |
 
     const writable = !!machine && !!snapshot && isWritable(machine);
     return [
-        { text: 'Restore', enabled: !!machine && !!snapshot && canStart(machine, snapshot), action: () => actions.start(machine, snapshot) },
+        { text: 'Restore', enabled: !!machine && !!snapshot && canStart(machine), action: () => actions.start(machine, snapshot) },
         separator,
         { text: 'Rename', enabled: writable, action: () => actions.rename(machine!, snapshot) },
         separator,

@@ -48,7 +48,7 @@
             <SuSymbol symbol="speaker-slash" size={18} /><span class="text-small">Click for sound</span>
         </button>
     {/if}
-    <div class="flex-1"></div>
+    <div class="text-secondary text-small min-w-0 flex-1 truncate" role="status">{c64.message}</div>
     {#if running}
         <span class="text-secondary text-tiny text-right tabular-nums">{c64.mhz.toFixed(2)} MHz</span>
         <button aria-label="Toggle Warp Mode" class="flex" onclick={() => c64.toggleWarp()}>{@render icon(c64.warping ? warpOn : hourglass)}</button>

@@ -60,6 +60,15 @@ static std::atomic<int> loadJobs = 0;
 // The reason why loadVm() has failed. Written before the state is set.
 static std::string loadError;
 
+// Progress of takeSnapshot() and restoreSnapshot() (0 = busy, 1 = done, -1 = failed)
+static std::atomic<int> snapshotState = 0;
+
+// The reason why the snapshot has failed. Written before the state is set.
+static std::string snapshotError;
+
+// Set if the CPU clock has been replaced by the one of a snapshot
+static std::atomic<bool> clockHasJumped = false;
+
 // Set if a setup script has been executed, which may have changed the texture format
 static std::atomic<bool> updateFormat = false;
 
@@ -88,6 +97,24 @@ static void onMessage(const void *, Message msg, std::exception_ptr exception)
             catch (std::exception &e) { loadError = e.what(); }
             catch (...) { }
             loadState = -1;
+            break;
+
+        case Msg::SNAPSHOT_SAVED:
+        case Msg::SNAPSHOT_RESTORED:
+
+            if (exception) {
+                snapshotError = "Unknown error";
+                try { std::rethrow_exception(exception); }
+                catch (utl::Error &e) { snapshotError = e.what(); }
+                catch (std::exception &) {
+
+                    // Snapshots are small, so the size in the file must be wrong if restoring fails
+                    snapshotError = msg.type == Msg::SNAPSHOT_SAVED ? "There is not enough memory." : "The snapshot is damaged.";
+                }
+                catch (...) { }
+            }
+            if (msg.type == Msg::SNAPSHOT_RESTORED) clockHasJumped = true;
+            snapshotState = exception ? -1 : 1;
             break;
 
         default:
@@ -220,13 +247,26 @@ EMSCRIPTEN_KEEPALIVE bool softReset() { return guarded([] { emu->softReset(); })
 EMSCRIPTEN_KEEPALIVE const double *getStatus()
 {
     static double status[14 + 2 * 10];
+    static double mhz = 0, then = 0;
+    static i64 clock = 0;
+
+    // Update the frequency every 16 frames of a 60 Hz display. The core would include the jump of the clock
+    // that is caused by a snapshot.
+    if (auto now = emscripten_get_now(); now - then >= 16 * 1000 / 60.0) {
+
+        auto cycles = emu->cpu.getInfo().cycle;
+        bool restored = clockHasJumped.exchange(false);
+        if (!restored && cycles >= clock) mhz = 0.5 * mhz + 0.5 * double(cycles - clock) / (1000 * (now - then));
+        then = now;
+        clock = cycles;
+    }
 
     auto metrics = emu->getMetrics();
     double *p = status;
     *p++ = emu->isPoweredOn();
     *p++ = emu->isPaused();
     *p++ = emu->isWarping();
-    *p++ = metrics.mhz;
+    *p++ = mhz;
     *p++ = metrics.fps;
     *p++ = metrics.cpuLoad;
     *p++ = emu->audioPort.getMetrics().fillLevel;
@@ -316,6 +356,33 @@ EMSCRIPTEN_KEEPALIVE bool flash(const char *name, const u8 *data, int size)
 {
     return withFile(name, data, size, [](auto &path) { emu->c64.flash(path); });
 }
+
+
+//
+// Snapshots
+//
+
+// Saves a snapshot and a screenshot into the RVM, where the page can fetch them with
+// readFile(). The emulator thread does the work. The progress is returned by getSnapshotState().
+EMSCRIPTEN_KEEPALIVE bool takeSnapshot()
+{
+    return guarded([] {
+        snapshotState = 0;
+        emu->c64.saveSnapshotAsync(utl::Compressor::LZ4);
+    });
+}
+
+// Restores a snapshot that has been stored with writeFile() (see takeSnapshot)
+EMSCRIPTEN_KEEPALIVE bool restoreSnapshot(const char *path)
+{
+    return guarded([&] {
+        snapshotState = 0;
+        emu->c64.loadSnapshotAsync(std::filesystem::path(path));
+    });
+}
+
+EMSCRIPTEN_KEEPALIVE int getSnapshotState() { return snapshotState; }
+EMSCRIPTEN_KEEPALIVE const char *getSnapshotError() { return snapshotError.c_str(); }
 
 
 //

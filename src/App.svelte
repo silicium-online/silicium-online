@@ -24,10 +24,7 @@
     });
 
     // The snapshot that is restored when the machine starts
-    const snapshot = $derived.by(() => {
-        const result = machine && router.parts[2] ? untrack(() => library.findSnapshot(machine, key)) : undefined;
-        return result && canStart(machine!, result) ? result : undefined;
-    });
+    const snapshot = $derived(machine && router.parts[2] ? untrack(() => library.findSnapshot(machine, key)) : undefined);
     const missing = $derived(isMachine && (!machine || !!router.parts[2] && !snapshot));
 
     // Go to the hub if the machine or the snapshot doesn't exist
@@ -52,6 +49,6 @@
     <HubWindow />
 {:else if machine && !missing}
     {#key key}
-        {#if machine.manifest.platform === 'C64'}<SiC64Window {machine} />{:else}<SiAmWindow {machine} {snapshot} />{/if}
+        {#if machine.manifest.platform === 'C64'}<SiC64Window {machine} {snapshot} />{:else}<SiAmWindow {machine} {snapshot} />{/if}
     {/key}
 {/if}

@@ -20,11 +20,16 @@
     <div class="flex gap-1">
         <SuBarGroup><SuBarButton symbol="house" text="Back to the Hub" onclick={() => router.open('#/')} /></SuBarGroup>
         <SuBarGroup><SuBarButton symbol="gear" text="Settings" enabled={c64.loaded && !c64.starting} onclick={() => actions.showSettings = true} /></SuBarGroup>
-        <SuBarGroup><SuBarButton symbol="folder-open" text="Insert Medium" onclick={() => actions.choose()} /></SuBarGroup>
+        <!-- On a small phone, the row is too narrow for all buttons. The menus offer the same. -->
+        <div class="@max-[360px]:hidden"><SuBarGroup><SuBarButton symbol="folder-open" text="Insert Medium" onclick={() => actions.choose()} /></SuBarGroup></div>
     </div>
     <SuBarGroup>
         <SuBarButton symbol={deviceIcon(0)} text="Control Port 1" items={deviceItems(0)} />
         <SuBarButton symbol={deviceIcon(1)} text="Control Port 2" items={deviceItems(1)} />
+    </SuBarGroup>
+    <SuBarGroup>
+        <SuBarButton symbol="download-simple" text="Take Snapshot" enabled={c64.canTakeSnapshot} onclick={() => actions.takeSnapshot()} />
+        <SuBarButton symbol="upload-simple" text="Restore Latest Snapshot" enabled={c64.canRestoreSnapshot} onclick={() => c64.restoreLatestSnapshot()} />
     </SuBarGroup>
     <div class="flex gap-1">
         <SuBarGroup>

@@ -23,7 +23,7 @@ class Actions {
 
     // Opens a machine, and restores a snapshot if one is given
     start(machine: Machine | undefined, snapshot?: Snapshot) {
-        if (!machine || !canStart(machine, snapshot)) return;
+        if (!machine || !canStart(machine)) return;
 
         // Browsers only allow sound if it is requested right after the click
         audio.prepare();

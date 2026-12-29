@@ -56,7 +56,7 @@
 {/snippet}
 
 <div class="absolute inset-x-[7.5%] bottom-4 flex h-20 gap-2 text-white max-sm:inset-x-3">
-    {#if canStart(machine, snapshot)}
+    {#if canStart(machine)}
         <button aria-label={startText} title={startText} class="overlay-box group flex w-20 shrink-0 items-center justify-center" onclick={() => actions.start(machine, snapshot)}>
             <span class="flex transition-transform group-hover:scale-105"><SuSymbol symbol={snapshot ? 'play-circle' : 'power'} size={64} /></span>
         </button>

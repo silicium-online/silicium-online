@@ -17,7 +17,7 @@ export type Snapshot = {
     binary: string,             // Files in the snapshots folder
     screenshot: string,
 
-    // The floppy disks in the drives ('df0'). 'kept' tells if the disk belongs to the workspace.
+    // The floppy disks in the drives ('df0' or 'drive8'). 'kept' tells if the disk belongs to the workspace.
     // Only known to this page. The desktop app ignores this entry and doesn't write it.
     disks?: Record<string, { name: string, kept: boolean }>
 };

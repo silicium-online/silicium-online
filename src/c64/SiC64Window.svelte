@@ -4,6 +4,7 @@
     import { fade } from 'svelte/transition';
     import { router } from '../router.svelte';
     import type { Machine } from '../hub/library.svelte';
+    import type { Snapshot } from '../hub/rvm';
     import SuDialog from '../sulfur/SuDialog.svelte';
     import { audio } from '../emulator/audio.svelte';
     import SiWindow from '../emulator/SiWindow.svelte';
@@ -18,9 +19,9 @@
     import help from '../assets/help.png';
     import icon from '../assets/app-vc.png';
 
-    let { machine }: { machine?: Machine } = $props();
+    let { machine, snapshot }: { machine?: Machine, snapshot?: Snapshot } = $props();
 
-    // Save the settings before the machine is closed, or ask before changes are lost
+    // Save the changes before the machine is closed, or ask before changes are lost
     onMount(() => {
         actions.showSettings = false;
         actions.request = null;
@@ -68,7 +69,7 @@
     {#snippet menu()}<SiC64Menu />{/snippet}
     {#snippet toolbar()}<SiC64Toolbar />{/snippet}
     {#snippet statusBar()}<SiC64Statusbar />{/snippet}
-    <SiC64Canvas {machine} />
+    <SiC64Canvas {machine} {snapshot} />
     {#if !c64.poweredOn && !c64.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
     <SiC64DropOverlay />
     {#if c64.saving}
@@ -83,8 +84,8 @@
 {#if c64.error}
     <SuDialog title="Something went wrong" text={c64.error} image={help} onclose={() => c64.error = ''} />
 {:else if actions.request}
-    <SuDialog title={actions.request.title} text={actions.request.text} image={help} okLabel={actions.request.okLabel} cancelable
-              onaccept={actions.request.accept} onclose={() => actions.request = null} />
+    <SuDialog title={actions.request.title} text={actions.request.text} image={help} okLabel={actions.request.okLabel} otherLabel={actions.request.otherLabel} cancelable
+              onaccept={actions.request.accept} onother={actions.request.other} onclose={() => actions.request = null} />
 {:else if actions.showAbout}
     <SuDialog title="Silicium Online" text={'An early version.\n\nCopyright (C) Dirk W. Hoffmann'} image={icon} onclose={() => actions.showAbout = false} />
 {/if}

@@ -5,9 +5,9 @@ import { loadCore } from '../emulator/core';
 import { saveFile } from '../emulator/files';
 import { Video } from '../emulator/video';
 import { changedSettings, scriptFile, type ModifiedDisk } from '../emulator/script';
-import { isWritable, library, type Machine } from '../hub/library.svelte';
+import { isWritable, library, snapshotsOf, type Machine } from '../hub/library.svelte';
 import { romLibrary, type RomInfo } from '../hub/roms.svelte';
-import { encode, type RVMFile } from '../hub/rvm';
+import { encode, manifestFile, snapshotFiles, snapshotFolder, type RVMFile, type Snapshot } from '../hub/rvm';
 import type { C64Core } from './core';
 import { visibleArea } from './cutout';
 import { c64Keys, joystickKeys, mouseButtons, specialKeys } from './keys';
@@ -74,6 +74,9 @@ class C64 {
     loaded = $state(false);
     starting = $state(false);               // The machine is being set up
     saving = $state(false);                 // The settings are being saved
+    busy = $state(false);                   // A snapshot is being saved or restored
+    restored = $state(false);               // The disks and settings come from a snapshot
+    message = $state('');                   // Shown in the status bar for a moment
     media = $state.raw<Medium[]>([]);       // All media that belong to the machine
     mouseCaptured = $state(false);
     ports = $state<[Device, Device]>(['none', 'keys']);
@@ -97,14 +100,17 @@ class C64 {
     private pal?: boolean;
     private refreshRate = 0;
     private frameTimes: number[] = [];
+    private pending?: Snapshot;             // Restored as soon as the machine runs
+    private messageTimer = 0;
     private session = 0;                    // Changes when the machine is closed
 
     // Loads the emulator in the background. All other functions wait for it. Each machine gets an
     // emulator of its own, so nothing is left over from the previous one.
-    open(canvas: HTMLCanvasElement, machine?: Machine) {
+    open(canvas: HTMLCanvasElement, machine?: Machine, snapshot?: Snapshot) {
         const session = ++this.session;
         this.machine = machine;
         const files = machine && library.read(machine, { snapshots: false });
+        this.pending = snapshot;
         this.canvas = canvas;
         this.starting = !!files;
         this.ready = this.load(session, files);
@@ -141,7 +147,7 @@ class C64 {
                 this.kept = [true, true];
             }
             this.media = rvm.filter((file) => file.path.startsWith('media/')).map(({ path, data }) => ({ name: path.slice(6), data }));
-            this.drives.forEach((drive, i) => drive.name = `${this.machine!.manifest.name}${i ? ' (Drive 9)' : ''}`);
+            this.drives.forEach((drive, i) => drive.name = this.defaultName(i));
             for (const { path, data } of loadRomsFirst(rvm)) {
                 this.passText(folder + path, (name) => this.pass(data, (ptr, size) => core._writeFile(name, ptr, size)));
             }
@@ -172,7 +178,9 @@ class C64 {
         this.ready = Promise.resolve();
 
         this.poweredOn = this.paused = this.warping = this.loaded = this.starting = this.mouseCaptured = false;
-        this.hasCartridge = this.saving = false;
+        this.hasCartridge = this.saving = this.busy = this.restored = false;
+        this.pending = undefined;
+        this.showMessage('');
         this.mhz = this.lastTick = this.refreshRate = 0;
         this.drives = [emptyDrive(), emptyDrive()];
         this.tape = emptyTape();
@@ -228,7 +236,7 @@ class C64 {
         this.frame = requestAnimationFrame(this.tick);
         this.measureRefreshRate(now - this.lastTick);
         this.lastTick = now;
-        if (this.poweredOn || this.showsNoise) this.video.draw();
+        if (this.poweredOn && !this.pending || this.showsNoise) this.video.draw();
         if (this.poweredOn || this.starting) this.core._wakeUp();
     };
 
@@ -279,6 +287,7 @@ class C64 {
             if (progress === 2) this.perform(() => this.check(this.core._run()));
             this.updateSettings();
             if (this.keepsChanges) this.original = { config: this.exportConfig(), roms: this.romKey };
+            if (this.pending) this.restoreSnapshot(this.pending);
         }
         this.hasCartridge = !!next();
         this.tape.connected = !!next();
@@ -538,12 +547,159 @@ class C64 {
             for (const nr of numbers) this.check(this.core._markAsSaved(nr - 8));
             this.script = second.script;
             this.original = original;
+            this.restored = false;
+            this.updateStatus();
 
         } finally {
             if (session === this.session) {
                 if (running) this.core._run();
                 this.saving = false;
             }
+        }
+    }
+
+    //
+    // Snapshots
+    //
+
+    // The machine as it is stored in the library, including the latest snapshots
+    get stored() { return this.machine && library.find(this.machine.key); }
+
+    // Snapshots are a part of the machine, so the user has to own it
+    get canTakeSnapshot() { return this.poweredOn && this.keepsChanges && !this.starting && !this.busy && !this.saving; }
+    get canRestoreSnapshot() { return this.loaded && !this.starting && !this.busy && !this.saving && snapshotsOf(this.stored).length > 0; }
+
+    private defaultName(nr: number) { return `${this.machine?.manifest.name ?? ''}${nr ? ` (Drive ${8 + nr})` : ''}`; }
+
+    private showMessage(text: string) {
+        clearTimeout(this.messageTimer);
+        this.message = text;
+        if (text) this.messageTimer = window.setTimeout(() => this.message = '', 3000);
+    }
+
+    // Waits until the emulator has saved or restored a snapshot. Returns false if the machine has been closed.
+    private async snapshotDone() {
+        const { session } = this;
+        for (;;) {
+            const state = this.core._getSnapshotState();
+            if (state < 0) throw new Error(this.core.UTF8ToString(this.core._getSnapshotError()));
+            if (state > 0) return true;
+            await new Promise((r) => setTimeout(r, 10));
+            if (session !== this.session) return false;
+        }
+    }
+
+    // Waits until no snapshot is being saved or restored. Returns false if the machine has been closed.
+    async idle() {
+        const { session } = this;
+        while (session === this.session && this.busy) await new Promise((r) => setTimeout(r, 20));
+        return session === this.session;
+    }
+
+    takeSnapshot(capacity: number) {
+        if (!this.canTakeSnapshot) return;
+        this.busy = true;
+        return this.perform(async () => {
+            this.showMessage('Saving snapshot...');
+            try {
+                await this.saveSnapshot(capacity);
+                this.showMessage('Snapshot saved');
+            } catch (e) {
+                this.showMessage('');
+                throw e;
+            }
+        });
+    }
+
+    // Adds a snapshot to the machine. Throws an exception if this fails.
+    async saveSnapshot(capacity: number) {
+
+        const { core, session, stored } = this;
+        if (!stored) throw new Error('The machine has been deleted.');
+        this.busy = true;
+        try {
+
+            // The snapshot contains the warp mode of the settings, not the temporary one
+            const warpMode = this.readOption('C64.WARP_MODE');
+            if (this.savedWarpLine) this.writeOption('C64.WARP_MODE', this.config['C64.WARP_MODE']);
+            try {
+                this.check(core._takeSnapshot());
+                if (!await this.snapshotDone()) return;
+            } finally {
+                if (session === this.session && this.savedWarpLine) this.writeOption('C64.WARP_MODE', warpMode);
+            }
+
+            // The emulator has added the snapshot to its own copy of the machine, which contains no others
+            const read = (path: string) => {
+                let data!: Uint8Array;
+                this.passText(folder + path, (ptr) => data = this.readFile((size) => core._readFile(ptr, size)));
+                return data;
+            };
+            const [info]: Snapshot[] = JSON.parse(new TextDecoder().decode(read(manifestFile))).snapshots;
+            const files = snapshotFiles(info).map((path) => ({ path, data: read(path) }));
+            for (const { path } of files) this.passText(folder + path, (ptr) => core._deleteFile(ptr));
+
+            // Remember which disks are inserted
+            info.disks = Object.fromEntries(this.drives.flatMap(({ hasDisk, name }, i) =>
+                hasDisk ? [[`drive${8 + i}`, { name, kept: this.kept[i] }]] : []));
+            await library.addSnapshot(stored, info, files, capacity);
+
+        } finally {
+            if (session === this.session) this.busy = false;
+        }
+    }
+
+    restoreLatestSnapshot() {
+        if (this.canRestoreSnapshot) return this.restoreSnapshot(snapshotsOf(this.stored)[0]);
+    }
+
+    // Returns to a snapshot. Afterwards, the machine is running, even if it was paused or switched off.
+    private restoreSnapshot(snapshot: Snapshot) {
+        return this.perform(async () => {
+
+            const { core, session, stored } = this;
+            if (!stored) throw new Error('The machine has been deleted.');
+            const path = snapshotFolder + snapshot.binary;
+            this.busy = true;
+            try {
+                const data = await library.readFile(stored, path);
+                if (session !== this.session) return;
+                this.updateStatus();
+                if (!this.poweredOn) this.check(core._run());
+                this.releaseKeys();
+                this.passText(folder + path, (name) => {
+                    this.pass(data, (ptr, size) => core._writeFile(name, ptr, size));
+                    this.check(core._restoreSnapshot(name));
+                });
+                if (!await this.snapshotDone()) return;
+
+                this.passText(folder + path, (ptr) => core._deleteFile(ptr));
+
+                // A paused machine would still show the previous picture
+                if (this.paused) this.check(core._run());
+                this.restored = true;
+                this.savedWarpLine = '';
+                this.updateStatus();
+                this.updateSettings();
+                this.identifyDisks(snapshot);
+                this.showMessage('Snapshot restored');
+
+            } finally {
+                if (session === this.session) {
+                    this.busy = false;
+                    this.pending = undefined;
+                }
+            }
+        });
+    }
+
+    // Finds out which of the restored disks belong to the workspace. Others must not replace them.
+    private identifyDisks({ disks }: Snapshot) {
+        const startDisks = drivesWithDisk(this.script);
+        for (const [i, drive] of this.drives.entries()) {
+            const id = `drive${8 + i}`, disk = disks?.[id];
+            drive.name = disk?.name ?? this.defaultName(i);
+            this.kept[i] = this.keepsChanges && (drive.hasDisk ? !!disk?.kept : !startDisks.has(id));
         }
     }
 
