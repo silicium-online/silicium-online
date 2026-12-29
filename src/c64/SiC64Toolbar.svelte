@@ -1,0 +1,41 @@
+<script lang="ts">
+    import SuBarGroup from '../sulfur/SuBarGroup.svelte';
+    import SuBarButton from '../sulfur/SuBarButton.svelte';
+    import type { Icon } from '../sulfur/icons';
+    import { router } from '../router.svelte';
+    import { c64, type Device } from './c64.svelte';
+    import { actions } from './SiC64Actions.svelte';
+
+    const devices: { device: Device, name: string, icon: Icon }[] = [
+        { device: 'none', name: 'None', icon: 'prohibit' },
+        { device: 'mouse', name: 'Mouse', icon: 'mouse-simple' },
+        { device: 'keys', name: 'Cursor Keys and Space Bar', icon: 'joystick' }
+    ];
+    const deviceItems = (port: 0 | 1) => devices.map(({ device, name, icon }) =>
+        ({ text: name, icon, checked: c64.ports[port] === device, action: () => c64.connect(port, device) }));
+    const deviceIcon = (port: 0 | 1) => devices.find((d) => d.device === c64.ports[port])!.icon;
+</script>
+
+<div class="flex items-center justify-between">
+    <div class="flex gap-1">
+        <SuBarGroup><SuBarButton symbol="house" text="Back to the Hub" onclick={() => router.open('#/')} /></SuBarGroup>
+        <SuBarGroup><SuBarButton symbol="folder-open" text="Insert Medium" onclick={() => actions.choose()} /></SuBarGroup>
+    </div>
+    <SuBarGroup>
+        <SuBarButton symbol={deviceIcon(0)} text="Control Port 1" items={deviceItems(0)} />
+        <SuBarButton symbol={deviceIcon(1)} text="Control Port 2" items={deviceItems(1)} />
+    </SuBarGroup>
+    <div class="flex gap-1">
+        <SuBarGroup>
+            <SuBarButton symbol={actions.fullscreen ? 'corners-in' : 'corners-out'} text="Full Screen" right onclick={() => actions.toggleFullscreen()} />
+        </SuBarGroup>
+        <SuBarGroup>
+            <SuBarButton symbol={c64.paused && c64.poweredOn ? 'play-circle' : 'pause-circle'} text={c64.paused && c64.poweredOn ? 'Run' : 'Pause'} right
+                         enabled={c64.poweredOn} onclick={() => c64.runOrPause()} />
+        </SuBarGroup>
+        <SuBarGroup>
+            <SuBarButton symbol="arrows-clockwise" text="Reset" right enabled={c64.poweredOn} onclick={() => c64.hardReset()} />
+            <SuBarButton symbol="power" text={c64.poweredOn ? 'Power Off' : 'Power On'} right onclick={() => c64.powerOnOrOff()} />
+        </SuBarGroup>
+    </div>
+</div>

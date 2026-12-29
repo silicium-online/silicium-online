@@ -1,7 +1,7 @@
 // Central definition of all actions of the hub (see HubActions.qml)
 
 import { router } from '../router.svelte';
-import { amiga } from '../amiga/amiga.svelte';
+import { audio } from '../emulator/audio.svelte';
 import { chooseFiles } from '../emulator/files';
 import { isMachine, type Item } from './transfer';
 import { isWritable, canStart, library, snapshotKey, type Machine } from './library.svelte';
@@ -21,10 +21,10 @@ class Actions {
 
     // Opens a machine, and restores a snapshot if one is given
     start(machine: Machine | undefined, snapshot?: Snapshot) {
-        if (!machine || !canStart(machine)) return;
+        if (!machine || !canStart(machine, snapshot)) return;
 
         // Browsers only allow sound if it is requested right after the click
-        amiga.prepareAudio();
+        audio.prepare();
         router.open(snapshot ? snapshotKey(machine, snapshot) : machine.key);
     }
 
@@ -41,7 +41,7 @@ class Actions {
         const machines = items.filter(isMachine);
         const disks = items.filter((item): item is File => !isMachine(item));
 
-        if (disks.length > 0) amiga.prepareAudio();
+        if (disks.length > 0) audio.prepare();
         if (machines.length > 0) await this.perform('Importing...', library.import(machines));
         if (disks.length > 0) {
             const key = await this.perform('Creating the machine...', library.create(disks));

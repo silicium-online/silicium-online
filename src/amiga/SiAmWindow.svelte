@@ -6,6 +6,7 @@
     import type { Machine } from '../hub/library.svelte';
     import type { Snapshot } from '../hub/rvm';
     import SuDialog from '../sulfur/SuDialog.svelte';
+    import { audio } from '../emulator/audio.svelte';
     import SiWindow from '../emulator/SiWindow.svelte';
     import SiAmMenu from './SiAmMenu.svelte';
     import SiAmToolbar from './SiAmToolbar.svelte';
@@ -35,7 +36,7 @@
 
     function onkey(e: KeyboardEvent, down: boolean) {
 
-        amiga.unblockAudio();
+        audio.unblock();
         if (dialogOpen) return;
 
         // Leave the shortcuts of the browser alone, such as Command+R
@@ -56,7 +57,7 @@
 
 <svelte:head><title>{machine ? `${machine.manifest.name} - ` : ''}Silicium Online</title></svelte:head>
 <svelte:window onkeydown={(e) => onkey(e, true)} onkeyup={(e) => onkey(e, false)} {onbeforeunload}
-               onblur={() => amiga.releaseKeys()} onpointerup={() => amiga.unblockAudio()} />
+               onblur={() => amiga.releaseKeys()} onpointerup={() => audio.unblock()} />
 <svelte:document onfullscreenchange={() => actions.updateFullscreen()} />
 
 <SiWindow showToolbar={actions.showToolbar} showStatusBar={actions.showStatusBar}>

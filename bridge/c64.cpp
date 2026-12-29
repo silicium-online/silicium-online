@@ -28,8 +28,8 @@ static VirtualC64 *emu = nullptr;
 static constexpr int audioChunk = 1024;
 static float audio[2 * audioChunk];
 
-// The number of the texture returned by lockTexture()
-static int textureInfo[1];
+// The number of the texture returned by lockTexture(). There are no half pictures (see src/emulator/video.ts).
+static int textureInfo[3] = { 0, 1, 1 };
 
 // The reason why the latest function has failed
 static std::string lastError;
@@ -214,13 +214,13 @@ EMSCRIPTEN_KEEPALIVE bool softReset() { return guarded([] { emu->softReset(); })
 // Describes the state of the machine. The first numbers are the power state, the pause
 // state, the warp state, the frequency in MHz, the refresh rate, the CPU load, the fill
 // level of the audio buffer, and the progress of loadVm(). They are followed by the presence
-// of a cartridge, the presence of a tape, the play key, the motor, and the tape counter. For
-// each drive, the rest contains the connection state, the presence of a Rom and a disk, the
-// modification flag, the write protection flag, both LEDs, the motor, the write state, and the
-// halftrack.
+// of a cartridge, the connection state of the datasette, the presence of a tape, the play key,
+// the motor, and the tape counter. For each drive, the rest contains the connection state, the
+// presence of a Rom and a disk, the modification flag, the write protection flag, both LEDs, the
+// motor, the write state, and the halftrack.
 EMSCRIPTEN_KEEPALIVE const double *getStatus()
 {
-    static double status[13 + 2 * 10];
+    static double status[14 + 2 * 10];
 
     auto metrics = emu->getMetrics();
     double *p = status;
@@ -236,6 +236,7 @@ EMSCRIPTEN_KEEPALIVE const double *getStatus()
     *p++ = emu->expansionPort.getCartridgeTraits().type != CartridgeType::NONE;
 
     auto tape = emu->datasette.getInfo();
+    *p++ = double(emu->get(Opt::DAT_CONNECT));
     *p++ = tape.hasTape;
     *p++ = tape.playKey;
     *p++ = tape.motor;
@@ -270,6 +271,23 @@ EMSCRIPTEN_KEEPALIVE bool insertDisk(int nr, const char *name, const u8 *data, i
 }
 
 EMSCRIPTEN_KEEPALIVE bool ejectDisk(int nr) { return guarded([&] { drive(nr).ejectDisk(); }); }
+EMSCRIPTEN_KEEPALIVE bool toggleProtection(int nr) { return guarded([&] { emu->put(Cmd::DSK_TOGGLE_WP, nr); }); }
+
+// Returns the disk as a D64 file
+EMSCRIPTEN_KEEPALIVE u8 *exportDisk(int nr, int *size)
+{
+    u8 *result = nullptr;
+    const std::filesystem::path path = "/tmp/export.d64";
+    guarded([&] {
+
+        drive(nr).save(path);
+        result = fileToBuffer(path, size);
+    });
+
+    std::error_code ignored;
+    std::filesystem::remove(path, ignored);
+    return result;
+}
 
 // Inserts a cartridge and resets the machine
 EMSCRIPTEN_KEEPALIVE bool attachCartridge(const char *name, const u8 *data, int size)
@@ -286,6 +304,7 @@ EMSCRIPTEN_KEEPALIVE bool insertTape(const char *name, const u8 *data, int size)
 
 EMSCRIPTEN_KEEPALIVE bool playTape() { return guarded([] { emu->put(Cmd::DATASETTE_PLAY); }); }
 EMSCRIPTEN_KEEPALIVE bool stopTape() { return guarded([] { emu->put(Cmd::DATASETTE_STOP); }); }
+EMSCRIPTEN_KEEPALIVE bool rewindTape() { return guarded([] { emu->put(Cmd::DATASETTE_REWIND); }); }
 EMSCRIPTEN_KEEPALIVE bool ejectTape() { return guarded([] { emu->datasette.ejectTape(); }); }
 
 // Copies a program (PRG, P00, or T64) into the memory
@@ -331,6 +350,24 @@ EMSCRIPTEN_KEEPALIVE void key(int code, bool down)
 EMSCRIPTEN_KEEPALIVE void releaseKeys()
 {
     guarded([] { emu->keyboard.releaseAll(); });
+}
+
+// Presses all keys that are needed for a character. Returns false if the C64 doesn't have it.
+EMSCRIPTEN_KEEPALIVE bool pressCharacter(int c)
+{
+    bool result = false;
+    guarded([&] {
+
+        if (c < 0 || c > 127) return;
+        for (auto &key : C64Key::translate(char(c))) { emu->keyboard.press(key); result = true; }
+    });
+    return result;
+}
+
+// Presses a key for a moment
+EMSCRIPTEN_KEEPALIVE void typeKey(int code)
+{
+    guarded([&] { emu->keyboard.press(C64Key(isize(code)), 0.0, 0.2); });
 }
 
 // Types a text, such as "run\n"

@@ -3,7 +3,7 @@
 import { fetchBytes, loadCore } from '../emulator/core';
 import { saveFile } from '../emulator/files';
 import { Video } from '../emulator/video';
-import audioPlayer from '../emulator/audio-player.js?url&no-inline';
+import { audio } from '../emulator/audio.svelte';
 import type { AmigaCore } from './core';
 import { isWritable, library, snapshotsOf, type Machine } from '../hub/library.svelte';
 import { manifestFile, snapshotFiles, snapshotFolder, type RVMFile, type Snapshot } from '../hub/rvm';
@@ -73,7 +73,6 @@ class Amiga {
     busy = $state(false);                   // A snapshot is being saved or restored
     restored = $state(false);               // The disks and settings come from a snapshot
     message = $state('');                   // Shown in the status bar for a moment
-    silent = $state(false);                 // The browser still blocks the sound
     mouseCaptured = $state(false);
     ports = $state<[Device, Device]>(['mouse', 'keys']);
     error = $state('');
@@ -83,8 +82,6 @@ class Amiga {
     private core!: AmigaCore;
     private video!: Video;
     private canvas!: HTMLCanvasElement;
-    private audio?: AudioContext;            // Shared by all machines
-    private player?: Promise<AudioWorkletNode>;
     private script = '';                    // The setup script of the machine
     private original?: { config: string, roms: string };     // The settings that are stored in the machine
     private hardDriveMask = 0;
@@ -167,7 +164,7 @@ class Amiga {
 
         this.frame = requestAnimationFrame(this.tick);
         this.timer = window.setInterval(() => this.updateStatus(), 100);
-        this.connectAudio(session).catch((e: Error) => console.error(e));
+        audio.connect(core, () => performance.now() - this.lastTick <= 100).catch((e: Error) => console.error(e));
     }
 
     // Stops the emulator and frees its memory
@@ -177,7 +174,7 @@ class Amiga {
         cancelAnimationFrame(this.frame);
         clearInterval(this.timer);
         if (document.pointerLockElement) document.exitPointerLock();
-        this.audio?.suspend().catch(() => { });
+        audio.disconnect();
         if (this.loaded) {
             this.video.release();
             this.core._closeEmulator();
@@ -185,7 +182,7 @@ class Amiga {
         this.core = this.video = undefined!;
         this.ready = Promise.resolve();
 
-        this.poweredOn = this.paused = this.warping = this.loaded = this.starting = this.silent = this.mouseCaptured = false;
+        this.poweredOn = this.paused = this.warping = this.loaded = this.starting = this.mouseCaptured = false;
         this.powerLed = this.mhz = this.lastTick = this.hardDriveMask = 0;
         this.drives = [0, 1, 2, 3].map(emptyDrive);
         this.savedWarpLine = this.viewport = '';
@@ -331,69 +328,11 @@ class Amiga {
     }
 
     //
-    // Audio
-    //
-
-    // Browsers only allow sound after a click or a key press. Has to be called from there.
-    prepareAudio() {
-
-        if (!this.audio) {
-            const audio = this.audio = new AudioContext();
-            audio.onstatechange = () => this.silent = audio.state !== 'running';
-            this.silent = audio.state !== 'running';
-        }
-
-        // The promise stays open for as long as the browser blocks the sound
-        if (this.audio.state !== 'running') this.audio.resume().catch(() => { });
-    }
-
-    // Connects the emulator with the speakers
-    private async connectAudio(session: number) {
-
-        this.prepareAudio();
-        this.player ??= this.createPlayer(this.audio!);
-        const player = await this.player;
-        if (session !== this.session) return;
-
-        // Drop the last samples of the previous machine
-        player.port.postMessage(null);
-        this.core._setSampleRate(this.audio!.sampleRate);
-    }
-
-    private async createPlayer(audio: AudioContext) {
-
-        await audio.audioWorklet.addModule(new URL(audioPlayer, document.baseURI));
-
-        // The player asks for the next samples
-        const player = new AudioWorkletNode(audio, 'audio-player', { outputChannelCount: [2] });
-        player.port.onmessage = () => {
-
-            let chunk = new Float32Array(2048);
-            if (this.loaded) {
-                const pos = this.core._readAudio() >> 2;
-                chunk = this.core.HEAPF32.slice(pos, pos + 2048);
-
-                // Keep the emulator running in a background tab, where no pictures are drawn. A second
-                // wake-up in a visible tab would make the emulator skip pictures on a 60 Hz screen.
-                if (performance.now() - this.lastTick > 100) this.core._wakeUp();
-            }
-            player.port.postMessage(chunk, [chunk.buffer]);
-        };
-        player.connect(audio.destination);
-        return player;
-    }
-
-    // Called on all clicks and key presses. Starts the sound if the browser has blocked it.
-    unblockAudio() {
-        if (this.silent) this.prepareAudio();
-    }
-
-    //
     // Machine
     //
 
     run() {
-        this.prepareAudio();
+        audio.prepare();
         return this.perform(() => this.check(this.core._run()));
     }
 

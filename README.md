@@ -1,8 +1,8 @@
 # Silicium Online
 
 Silicium Online brings [Silicium](https://github.com/dirkwhoffmann/silicium) to
-the web. It emulates the Commodore Amiga right in your browser, without any
-installation. The Commodore 64 is in the works, and the Atari 2600 is planned to follow.
+the web. It emulates the Commodore Amiga and the Commodore 64 right in your
+browser, without any installation. The Atari 2600 is planned to follow.
 
 The project is the successor to [vAmiga.net](https://vamiganet.github.io) and is
 still in an early stage. Once it is ready, it will be available at
@@ -29,6 +29,11 @@ doesn't run all programs. If you own a Kickstart ROM, you can add it in the sett
 of a machine. The browser keeps it for your other machines, too. The settings of the hub
 list all stored ROMs, and choose the model and the ROM of new machines.
 
+The support for the C64 is not complete yet. Changed settings, modified disks, and
+snapshots can't be saved, and ROMs can't be added. The C64 starts with the free
+[Open ROMs](https://github.com/MEGA65/open-roms). Disk drives need the original ROM of
+the VC1541, so they only work in imported machines that contain it.
+
 ## Building from source
 
 You need [Node.js](https://nodejs.org) 22.12 or later, CMake, Ninja, and
@@ -52,9 +57,6 @@ npm run dev
 
 `npm run check` looks for mistakes in the types, `npm run build` writes the
 finished page to `dist`, and `npm run preview` shows it.
-
-The Commodore 64 is not a part of the page yet, but it can be tried on a test page. Start
-the development server and open http://localhost:5173/tests/c64.html.
 
 ## Publishing
 
@@ -90,9 +92,9 @@ python3 -m http.server 8000 --directory dist
 | `src/hub` | The library of virtual machines, and the format they are stored in |
 | `src/emulator` | Everything the emulators have in common |
 | `src/amiga` | The parts of the Amiga |
+| `src/c64` | The parts of the C64 |
 | `src/sulfur` | The controls, modeled on Sulfur, the toolkit of Silicium |
 | `tools` | Scripts that create the colors, icons, and fonts from Silicium's sources, and publish the page |
-| `tests` | A page that runs the C64 without the user interface (see above) |
 
 Run `tools/make-showcases.py` after adding or changing a showcase. It updates the
 list that is read by the page.

@@ -84,6 +84,6 @@
               okLabel="Delete" cancelable onaccept={library.removeSnapshot.bind(library, actions.deletingSnapshot.machine, actions.deletingSnapshot.snapshot)}
               onclose={() => actions.deletingSnapshot = null} />
 {:else if actions.showAbout}
-    <SuDialog title="Silicium Online" text={'C64, Amiga, and Atari 2600 Virtual Machines\nAn early version, which only runs the Amiga.\n\nCopyright (C) Dirk W. Hoffmann'}
+    <SuDialog title="Silicium Online" text={'C64, Amiga, and Atari 2600 Virtual Machines\nAn early version, which runs the C64 and the Amiga.\n\nCopyright (C) Dirk W. Hoffmann'}
               image={icon} onclose={() => actions.showAbout = false} />
 {/if}

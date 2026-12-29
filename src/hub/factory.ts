@@ -8,9 +8,7 @@ import { romLibrary } from './roms.svelte';
 import { encode, now, stripIllegalCharacters, type Manifest, type RVMFile } from './rvm';
 
 const amigaDisks = ['adf', 'adz', 'dms'];
-const otherMedia: Record<string, string> = {
-    d64: 'the C64', g64: 'the C64', t64: 'the C64', prg: 'the C64', p00: 'the C64', crt: 'the C64', tap: 'the C64', a26: 'the Atari 2600'
-};
+const c64Media = ['d64', 'g64', 't64', 'prg', 'p00', 'crt', 'tap'];
 
 // Larger files are no floppy disks
 const maxDiskSize = 8 * 1024 * 1024;
@@ -28,7 +26,8 @@ export function machineName(file: string) {
 function checkFiles(files: File[]) {
     for (const { name, size } of files) {
         const suffix = suffixOf(name);
-        if (otherMedia[suffix]) throw new Error(`${name} is made for ${otherMedia[suffix]}, which is not supported yet.`);
+        if (c64Media.includes(suffix)) throw new Error(`${name} is made for the C64. Start a C64 first, and drop the file there.`);
+        if (suffix === 'a26') throw new Error(`${name} is made for the Atari 2600, which is not supported yet.`);
         if (!amigaDisks.includes(suffix)) throw new Error(`${name} can't be used. Please choose an Amiga disk (ADF, ADZ, or DMS).`);
         if (size > maxDiskSize) throw new Error(`${name} is not a floppy disk.`);
     }

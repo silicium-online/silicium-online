@@ -20,15 +20,22 @@ const fragmentShader = `#version 300 es
     uniform sampler2D longField, shortField;
     uniform int mode;
     uniform vec2 brightness;        // Long field, short field
+    uniform bool sharp;             // Don't blur the columns either
     in vec2 uv;
     out vec4 color;
+    float sharpen(float x) {
+        float center = floor(x - 0.5) + 0.5;
+        return center + clamp((x - center - 0.5) / max(fwidth(x), 0.0001) + 0.5, 0.0, 1.0);
+    }
     void main() {
         float height = float(textureSize(longField, 0).y);
         float line = uv.y * height;
         bool useLong = mode == 1 || (mode == 2 && fract(line) < 0.5);
-        float center = floor(line - 0.5) + 0.5;
-        float blend = clamp((line - center - 0.5) / max(fwidth(line), 0.0001) + 0.5, 0.0, 1.0);
-        vec2 pos = vec2(uv.x, (mode == 2 ? floor(line) + 0.5 : center + blend) / height);
+        vec2 pos = vec2(uv.x, (mode == 2 ? floor(line) + 0.5 : sharpen(line)) / height);
+        if (sharp) {
+            float width = float(textureSize(longField, 0).x);
+            pos.x = sharpen(uv.x * width) / width;
+        }
         vec3 texel = useLong ? texture(longField, pos).rgb * brightness.x : texture(shortField, pos).rgb * brightness.y;
         color = vec4(texel, 1.0);
     }`;
@@ -46,7 +53,7 @@ export class Video {
     // The loss of brightness of the two half pictures, which take turns (0 ... 1)
     jitter = 0;
 
-    constructor(private core: Core, canvas: HTMLCanvasElement) {
+    constructor(private core: Core, canvas: HTMLCanvasElement, { sharp = false } = {}) {
 
         const gl = canvas.getContext('webgl2', { alpha: false, antialias: false });
         if (!gl) throw new Error('This browser does not support WebGL 2.');
@@ -76,6 +83,7 @@ export class Video {
         const location = (name: string) => gl.getUniformLocation(program, name)!;
         gl.uniform1i(location('longField'), 0);
         gl.uniform1i(location('shortField'), 1);
+        gl.uniform1i(location('sharp'), sharp ? 1 : 0);
         this.cutout = location('cutout');
         this.brightness = location('brightness');
         this.mode = location('mode');

@@ -6,6 +6,7 @@
 //     #/machine/<id>/<s>   One of its snapshots
 //     #/showcase/<id>      A showcase
 //     #/amiga              An empty Amiga
+//     #/c64                An empty C64
 
 class Router {
 

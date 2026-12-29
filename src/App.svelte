@@ -5,6 +5,7 @@
     import { canStart, library } from './hub/library.svelte';
     import HubWindow from './hub/HubWindow.svelte';
     import SiAmWindow from './amiga/SiAmWindow.svelte';
+    import SiC64Window from './c64/SiC64Window.svelte';
 
     let ready = $state(false);
     library.ready.then(() => ready = true);
@@ -23,7 +24,10 @@
     });
 
     // The snapshot that is restored when the machine starts
-    const snapshot = $derived(machine && router.parts[2] ? untrack(() => library.findSnapshot(machine, key)) : undefined);
+    const snapshot = $derived.by(() => {
+        const result = machine && router.parts[2] ? untrack(() => library.findSnapshot(machine, key)) : undefined;
+        return result && canStart(machine!, result) ? result : undefined;
+    });
     const missing = $derived(isMachine && (!machine || !!router.parts[2] && !snapshot));
 
     // Go to the hub if the machine or the snapshot doesn't exist
@@ -42,8 +46,12 @@
 
 {#if view === 'amiga'}
     <SiAmWindow />
+{:else if view === 'c64'}
+    <SiC64Window />
 {:else if !isMachine}
     <HubWindow />
 {:else if machine && !missing}
-    {#key key}<SiAmWindow {machine} {snapshot} />{/key}
+    {#key key}
+        {#if machine.manifest.platform === 'C64'}<SiC64Window {machine} />{:else}<SiAmWindow {machine} {snapshot} />{/if}
+    {/key}
 {/if}

@@ -1,6 +1,7 @@
 <script lang="ts">
     import SuBarGauge from '../sulfur/SuBarGauge.svelte';
     import SuSymbol from '../sulfur/SuSymbol.svelte';
+    import { audio } from '../emulator/audio.svelte';
     import { amiga, type Drive } from './amiga.svelte';
     import ledRed from '../assets/led-red.png';
     import ledGreen from '../assets/led-green.png';
@@ -29,8 +30,8 @@
             {#if drive.hasDisk}{@render icon(drive.protected ? disk35wp : disk35)}{/if}
         </div>{/if}
     {/each}
-    {#if amiga.silent && amiga.poweredOn}
-        <button class="text-secondary flex items-center gap-1" onclick={() => amiga.unblockAudio()}>
+    {#if audio.silent && amiga.poweredOn}
+        <button class="text-secondary flex items-center gap-1" onclick={() => audio.unblock()}>
             <SuSymbol symbol="speaker-slash" size={18} /><span class="text-small">Click for sound</span>
         </button>
     {/if}

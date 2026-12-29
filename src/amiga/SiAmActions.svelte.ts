@@ -1,5 +1,6 @@
 // Central definition of all actions of the window (see SiAmActions.qml)
 
+import { audio } from '../emulator/audio.svelte';
 import { chooseFiles } from '../emulator/files';
 import { preferences } from '../preferences.svelte';
 import { snapshotsOf } from '../hub/library.svelte';
@@ -60,7 +61,7 @@ class Actions {
         }
 
         const start = !amiga.poweredOn;
-        if (start) amiga.prepareAudio();
+        if (start) audio.prepare();
 
         this.proceedWithUnsavedDisk(chosen.map((_, i) => targets[i]), async () => {
 
