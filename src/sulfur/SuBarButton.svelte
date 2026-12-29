@@ -17,8 +17,9 @@
 
 <div class="group relative" bind:this={root}>
     <button aria-label={text} aria-haspopup={items ? 'menu' : undefined} disabled={!enabled}
-            class="active:su-fill-down flex h-5.5 w-7.5 items-center justify-center rounded-[3px]
-                   {!enabled ? 'text-disabled' : checked || open ? 'su-fill-accent text-accent-text' : ''}"
+            class="active:su-fill-down small:bg-none small:enabled:hover:bg-accent small:enabled:hover:text-accent-text small:enabled:active:bg-accent
+                   small:h-7 small:w-8 flex h-5.5 w-7.5 items-center justify-center rounded-[3px]
+                   {!enabled ? 'text-disabled' : checked || open ? 'su-fill-accent text-accent-text small:bg-accent' : 'small:text-secondary'}"
             onclick={() => items ? open = !open : onclick?.()}>
         <SuSymbol {symbol} />
     </button>

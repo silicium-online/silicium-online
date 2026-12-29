@@ -6,9 +6,7 @@
     import SiAmConfigBox from './SiAmConfigBox.svelte';
     import SiAmOption from './SiAmOption.svelte';
     import { amiga } from '../amiga.svelte';
-
-    // In the order of ModelPreset
-    const models = ['Amiga 500', 'Amiga 1000', 'Amiga 2000', 'Amiga 500+', 'Amiga 600', 'Amiga 1200', 'Amiga 3000', 'Amiga 4000', 'CDTV', 'CD32'];
+    import { models } from '../models';
 
     type Info = [title: string, subtitle: string];
     const cpus: Info[] = [
@@ -27,7 +25,7 @@
 
     const config = $derived(amiga.config);
     const locked = $derived(amiga.poweredOn);
-    const items = $derived(models.map((text, model) => ({ text, enabled: !locked, action: () => amiga.setModel(model) })));
+    const items = $derived(models.map(({ name }, model) => ({ text: name, enabled: !locked, action: () => amiga.setModel(model) })));
 </script>
 
 <SuSettingsPage heading="Hardware Settings" {items}>

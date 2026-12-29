@@ -1,6 +1,7 @@
 // Central definition of all actions of the window (see SiAmActions.qml)
 
 import { chooseFiles } from '../emulator/files';
+import { preferences } from '../preferences.svelte';
 import { amiga, type Disk } from './amiga.svelte';
 
 export type Request = { title: string, text: string, okLabel: string, accept: () => void };
@@ -11,11 +12,24 @@ const maxDiskSize = 8 * 1024 * 1024;
 class Actions {
 
     showToolbar = $state(true);
-    showStatusBar = $state(true);
     showSettings = $state(false);
     showAbout = $state(false);
     fullscreen = $state(false);
+    private statusBar = $state<boolean>();          // Set if the user has shown or hidden the status bar
     request = $state<Request | null>(null);         // The question the user has to answer
+
+    get showStatusBar() {
+        const { statusBar } = preferences.appearance;
+        return this.statusBar ?? (statusBar === 'always' || statusBar === 'windows' && !this.fullscreen);
+    }
+
+    toggleStatusBar() { this.statusBar = !this.showStatusBar; }
+
+    // Called when the machine is opened, and when the browser has entered or left the full screen mode
+    updateFullscreen() {
+        this.fullscreen = !!document.fullscreenElement;
+        this.statusBar = undefined;
+    }
 
     // Runs 'proceed', after asking first if one of the drives holds an unsaved disk
     private proceedWithUnsavedDisk(drives: number[], proceed: () => void) {

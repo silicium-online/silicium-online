@@ -29,7 +29,9 @@ not apply to them.
 
 | Component | Copyright | License | Remarks |
 |---|---|---|---|
+| [DejaVu](https://dejavu-fonts.github.io) | Copyright (c) 2003 by Bitstream, Inc.<br>Copyright (c) 2006 by Tavmjong Bah | [Bitstream Vera license](licenses/DejaVu.txt) | Only contains the Latin characters. |
 | [Phosphor Icons](https://phosphoricons.com) | Copyright (c) 2020-2021 Phosphor Icons | [MIT](licenses/MIT.txt) | Only contains the icons used by the page. |
+| [Saira Stencil](https://github.com/Omnibus-Type/Saira) | Copyright 2020 The Saira Project Authors | [OFL-1.1](licenses/OFL-1.1.txt) | Only contains the Latin characters. |
 | [Sofia Sans](https://github.com/lettersoup/Sofia-Sans) | Copyright 2019 The Sofia Sans Project Authors | [OFL-1.1](licenses/OFL-1.1.txt) | Only contains the Latin characters. |
 
 ## ROMs

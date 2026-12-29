@@ -6,6 +6,10 @@
     src: url('./assets/icons.woff') format('woff');
 }
 
+/* The fonts the user can choose from (see Fonts.qml). They are only loaded when they are used. */
+@font-face { font-family: 'Classic'; src: url('./assets/dejavu.woff') format('woff'); }
+@font-face { font-family: 'Futuristic'; src: url('./assets/saira.woff') format('woff'); font-weight: 100 900; }
+
 /* The fonts of the showcases */
 @font-face { font-family: 'Sofia Extra'; src: url('./assets/sofia-extra.woff') format('woff'); font-weight: 100 900; }
 @font-face { font-family: 'Sofia Semi'; src: url('./assets/sofia-semi.woff') format('woff'); font-weight: 100 900; }
@@ -23,6 +27,20 @@
     --text-huge: 20px;
     --radius-su: 4px;
 }
+
+/* The appearance settings (see preferences.svelte.ts) */
+[data-color-scheme=light] { color-scheme: light; }
+[data-color-scheme=dark] { color-scheme: dark; }
+[data-font=classic] { --font-sans: 'Classic', system-ui, sans-serif; }
+[data-font=futuristic] { --font-sans: 'Futuristic', system-ui, sans-serif; }
+
+@custom-variant dark {
+    [data-color-scheme=dark] & { @slot; }
+    @media (prefers-color-scheme: dark) { [data-color-scheme=system] & { @slot; } }
+}
+
+/* Applies to toolbars with small icons */
+@custom-variant small ([data-toolbar=small] &);
 
 @layer base {
     html, body, #app { height: 100%; overflow: hidden; }

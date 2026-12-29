@@ -57,13 +57,13 @@
 
 <div class="bg-surface flex h-full min-h-0 flex-col">
     <div role="listbox" aria-label="Virtual Machines" tabindex="0" class="min-h-0 flex-1 overflow-y-auto p-1 outline-none" bind:this={list} {onkeydown}>
-        {#each library.sections as section (section.platform)}
-            <button class="text-secondary flex h-6.5 w-full items-center gap-1 text-[12px] font-bold" aria-expanded={!collapsed[section.platform]}
-                    onclick={() => collapsed[section.platform] = !collapsed[section.platform]}>
-                <span class="flex w-4.5 translate-y-px justify-center"><SuSymbol symbol={collapsed[section.platform] ? 'caret-right' : 'caret-down'} size={16} /></span>
+        {#each library.sections as section (section.id)}
+            <button class="text-secondary flex h-6.5 w-full items-center gap-1 text-[12px] font-bold" aria-expanded={!collapsed[section.id]}
+                    onclick={() => collapsed[section.id] = !collapsed[section.id]}>
+                <span class="flex w-4.5 translate-y-px justify-center"><SuSymbol symbol={collapsed[section.id] ? 'caret-right' : 'caret-down'} size={16} /></span>
                 {section.title}
             </button>
-            {#if !collapsed[section.platform]}
+            {#if !collapsed[section.id]}
                 {#each section.machines as machine (machine.key)}
                     <!-- svelte-ignore a11y_click_events_have_key_events (handled by the list) -->
                     <div role="option" aria-selected={isSelected(machine)} tabindex="-1"

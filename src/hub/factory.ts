@@ -1,7 +1,10 @@
 // Creates machines from the files of the user (see MachineFactory.cpp)
 
 import { fetchBytes } from '../emulator/core';
-import { aros } from '../amiga/roms';
+import { aros, diagRom, kickSlopStart, type BundledRom } from '../amiga/roms';
+import { floppyModels, originalRom } from '../amiga/models';
+import { preferences } from '../preferences.svelte';
+import { romLibrary } from './roms.svelte';
 import { encode, now, stripIllegalCharacters, type Manifest, type RVMFile } from './rvm';
 
 const amigaDisks = ['adf', 'adz', 'dms'];
@@ -31,6 +34,25 @@ function checkFiles(files: File[]) {
     }
 }
 
+const bundled = async ({ rom, ext }: BundledRom) =>
+    Promise.all([rom, ...ext ? [ext] : []].map(async ({ path, crc }) => ({ crc, data: await fetchBytes(path) })));
+
+// Returns the model and the ROMs the user has chosen for new machines. AROS replaces a missing original ROM.
+async function quickStart() {
+
+    const { amigaModel, amigaRom } = preferences.emulator;
+    const model = floppyModels.find(({ preset }) => preset === amigaModel)!;
+
+    if (amigaRom === 'kickslopstart') return { model, roms: await bundled(kickSlopStart), usesAros: false };
+    if (amigaRom === 'diag') return { model, roms: await bundled(diagRom), usesAros: false };
+    if (amigaRom === 'native') {
+        await romLibrary.ready;
+        const rom = originalRom(model, romLibrary.roms);
+        if (rom) return { model, roms: [{ crc: rom.crc, data: await romLibrary.read(rom) }], usesAros: false };
+    }
+    return { model, roms: await bundled(aros), usesAros: true };
+}
+
 // Creates an Amiga with all disks. The first one is inserted.
 export async function machineFromFiles(files: File[]): Promise<{ manifest: Manifest, files: RVMFile[] }> {
 
@@ -40,20 +62,20 @@ export async function machineFromFiles(files: File[]): Promise<{ manifest: Manif
     const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
     const sorted = [...files].sort((a, b) => collator.compare(a.name, b.name));
     const disks = await Promise.all(sorted.map(async (file) => ({ name: file.name, data: new Uint8Array(await file.arrayBuffer()) })));
-    const [rom, ext] = await Promise.all([fetchBytes(aros.rom.path), fetchBytes(aros.ext.path)]);
+    const { model: { preset }, roms, usesAros } = await quickStart();
     const df0 = 'df0.' + suffixOf(disks[0].name);
 
     const result: RVMFile[] = [
-        { path: `workspace/roms/${aros.rom.crc.toLowerCase()}.rom`, data: rom },
-        { path: `workspace/roms/${aros.ext.crc.toLowerCase()}.rom`, data: ext },
+        ...roms.map(({ crc, data }) => ({ path: `workspace/roms/${crc.toLowerCase()}.rom`, data })),
         { path: `workspace/${df0}`, data: disks[0].data },
         { path: 'workspace/config.retrosh', data: encode([
             '# Created with Silicium Online', '',
-            'amiga init A500', '',
+            `amiga init ${preset}`, '',
 
-            // AROS needs more memory than the original Kickstart
-            'mem set CHIP_RAM 1024', 'mem set SLOW_RAM 512', '',
-            `mem load rom crc=${aros.rom.crc}`, `mem load ext crc=${aros.ext.crc}`, '',
+            // AROS needs more memory than the original Kickstart. The early models can't use it without the ECS Agnus.
+            ...usesAros && ['A500', 'A1000', 'A2000'].includes(preset)
+                ? ['agnus set REVISION ECS_1MB', 'mem set CHIP_RAM 1024', 'mem set SLOW_RAM 512', ''] : [],
+            ...roms.map(({ crc }, i) => `mem load ${i ? 'ext' : 'rom'} crc=${crc}`), '',
             `df0 insert ${df0}`, ''].join('\n')) }
     ];
 

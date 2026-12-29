@@ -1,25 +1,28 @@
-<!-- The screen of the Amiga, always with a ratio of 4:3 -->
+<!-- The screen of the Amiga. It has a ratio of 4:3, unless it is stretched (see CanvasWrapper.qml). -->
 <script lang="ts">
-    import { onMount } from 'svelte';
+    import { onMount, untrack } from 'svelte';
     import type { Machine } from '../hub/library.svelte';
+    import { preferences } from '../preferences.svelte';
     import { amiga } from './amiga.svelte';
 
     let { machine }: { machine?: Machine } = $props();
 
     let area: HTMLElement;
     let canvas: HTMLCanvasElement;
-    let width = $state(0);
-    let height = $state(0);
+    let available = $state.raw([0, 0]);
+
+    const [width, height] = $derived.by(() => {
+        const [w, h] = available;
+        if (preferences.appearance.resizing === 'stretch') return [w, h];
+        const width = Math.floor((preferences.appearance.resizing === 'crop' ? Math.max : Math.min)(w, h * 4 / 3));
+        return [width, Math.floor(width * 3 / 4)];
+    });
 
     onMount(() => {
 
         amiga.open(canvas, machine);
 
-        const observer = new ResizeObserver(() => {
-            width = Math.floor(Math.min(area.clientWidth, area.clientHeight * 4 / 3));
-            height = Math.floor(width * 3 / 4);
-            amiga.resize(Math.round(width * devicePixelRatio), Math.round(height * devicePixelRatio));
-        });
+        const observer = new ResizeObserver(() => available = [area.clientWidth, area.clientHeight]);
         observer.observe(area);
         document.addEventListener('pointerlockchange', onpointerlockchange);
 
@@ -28,6 +31,12 @@
             observer.disconnect();
             document.removeEventListener('pointerlockchange', onpointerlockchange);
         };
+    });
+
+    // Comes after onMount, which hands the canvas over
+    $effect(() => {
+        const [w, h] = [Math.round(width * devicePixelRatio), Math.round(height * devicePixelRatio)];
+        if (w > 0 && h > 0) untrack(() => amiga.resize(w, h));
     });
 
     function onpointerlockchange() {
@@ -42,8 +51,8 @@
     }
 </script>
 
-<div class="absolute inset-0 flex items-center justify-center bg-black" bind:this={area}>
-    <canvas bind:this={canvas} style:width="{width}px" style:height="{height}px" {onmousedown}
+<div class="absolute inset-0 flex items-center justify-center overflow-hidden bg-black" bind:this={area}>
+    <canvas bind:this={canvas} class="shrink-0" style:width="{width}px" style:height="{height}px" {onmousedown}
             onmouseup={(e) => amiga.mouseButton(e.button, false)}
             onmousemove={(e) => amiga.moveMouse(e.movementX, e.movementY)}
             oncontextmenu={(e) => e.preventDefault()}></canvas>

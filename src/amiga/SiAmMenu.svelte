@@ -44,7 +44,7 @@
         ] },
         { title: 'View', items: [
             { text: 'Toolbar', checked: actions.showToolbar, action: () => actions.showToolbar = !actions.showToolbar },
-            { text: 'Status Bar', checked: actions.showStatusBar, action: () => actions.showStatusBar = !actions.showStatusBar },
+            { text: 'Status Bar', checked: actions.showStatusBar, action: () => actions.toggleStatusBar() },
             separator,
             { text: 'Full Screen', checked: actions.fullscreen, action: () => actions.toggleFullscreen() }
         ] },

@@ -11,6 +11,7 @@ class Actions {
     showToolbar = $state(true);
     showSidebar = $state(true);
     showAbout = $state(false);
+    showSettings = $state(false);
     editing = $state('');                                   // The machine whose name is being edited
     deleting = $state.raw<Machine | null>(null);            // The machine the user is asked about
     busy = $state('');                                      // Describes a task that is in progress

@@ -10,10 +10,8 @@ export const aros = {
     ext: { path: 'roms/aros-20260820-ext.bin', crc: '6F9A4AD2' }
 } satisfies BundledRom;
 
-export const bundledRoms: BundledRom[] = [
-    aros,
-    { name: 'DiagROM', rom: { path: 'roms/diagrom-20.bin', crc: '157CE67A' } },
-    { name: 'KickSlopStart', rom: { path: 'roms/kickslopstart-00-02-72.rom', crc: 'FD127C3F' } }
-];
+export const diagRom: BundledRom = { name: 'DiagROM', rom: { path: 'roms/diagrom-20.bin', crc: '157CE67A' } };
+export const kickSlopStart: BundledRom = { name: 'KickSlopStart', rom: { path: 'roms/kickslopstart-00-02-72.rom', crc: 'FD127C3F' } };
+export const bundledRoms: BundledRom[] = [aros, diagRom, kickSlopStart];
 
 export const isBundled = (crc: string) => bundledRoms.some(({ rom, ext }) => rom.crc === crc || ext?.crc === crc);

@@ -134,6 +134,10 @@ export async function updateMachine(id: string, files: RVMFile[], removed: strin
     }
 }
 
+export async function deleteFile(folder: FileSystemDirectoryHandle, name: string) {
+    await folder.removeEntry(name);
+}
+
 export async function deleteMachine(id: string) {
     await (await machinesFolder()).removeEntry(id + suffix, { recursive: true });
 }

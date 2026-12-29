@@ -24,7 +24,8 @@ https://silicium-online.github.io.
 The original ROMs of the Amiga are not included. The free
 [AROS](https://github.com/aros-development-team/AROS) ROM is used instead, which
 doesn't run all programs. If you own a Kickstart ROM, you can add it in the settings
-of a machine. The browser keeps it for your other machines, too.
+of a machine. The browser keeps it for your other machines, too. The settings of the hub
+list all stored ROMs, and choose the model and the ROM of new machines.
 
 ## Building from source
 

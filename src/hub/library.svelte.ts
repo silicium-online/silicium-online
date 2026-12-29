@@ -5,6 +5,7 @@ import * as storage from './storage';
 import { machineFromFiles } from './factory';
 import { exportMachine, readMachines, type Item } from './transfer';
 import { saveFile } from '../emulator/files';
+import { preferences } from '../preferences.svelte';
 import { manifestFile, now, type Manifest, type Platform, type RVMFile } from './rvm';
 
 export type Machine = {
@@ -15,7 +16,7 @@ export type Machine = {
     files?: string[]            // Only known for showcases
 };
 
-export type Section = { platform: Platform, title: string, machines: Machine[] };
+export type Section = { id: Platform | 'ALL', title: string, machines: Machine[] };
 
 // The platforms with an emulator that runs in the browser
 const supported: Platform[] = ['AMIGA'];
@@ -35,14 +36,22 @@ class Library {
     private showcases: Machine[] = [];
     private readonly channel = new BroadcastChannel('library');
 
-    // Grouped by platform and sorted by name, as in the desktop app
-    readonly sections: Section[] = $derived(titles
-        .map(([platform, title]) => ({ platform, title, machines: this.machines
-            .filter((m) => m.manifest.platform === platform)
-            .sort((a, b) => a.manifest.name.localeCompare(b.manifest.name, undefined, { sensitivity: 'base' })) }))
+    // The machines that appear in the sidebar. The latest ones come first if they are sorted by time.
+    private readonly sorted = $derived.by(() => {
+        const { sortMode, showcases } = preferences.general;
+        const visible = this.machines.filter((m) => !m.isShowcase || showcases === 'show');
+        const byName = (a: Machine, b: Machine) => a.manifest.name.localeCompare(b.manifest.name, undefined, { sensitivity: 'base' });
+        if (sortMode.endsWith('created')) return visible.sort((a, b) => b.manifest.created - a.manifest.created || byName(a, b));
+        if (sortMode.endsWith('modified')) return visible.sort((a, b) => b.manifest.modified - a.manifest.modified || byName(a, b));
+        return visible.sort(byName);
+    });
+
+    readonly sections: Section[] = $derived((preferences.general.sortMode.startsWith('platform')
+        ? titles.map(([id, title]) => ({ id, title, machines: this.sorted.filter((m) => m.manifest.platform === id) }))
+        : [{ id: 'ALL' as const, title: 'VIRTUAL MACHINES', machines: this.sorted }])
         .filter((section) => section.machines.length > 0));
 
-    readonly current = $derived(this.machines.find((m) => m.key === this.selected));
+    readonly current = $derived(this.sorted.find((m) => m.key === this.selected));
 
     // Resolved as soon as the list is complete
     readonly ready: Promise<void>;

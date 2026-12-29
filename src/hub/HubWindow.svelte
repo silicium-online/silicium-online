@@ -8,6 +8,7 @@
     import HubSidebar from './HubSidebar.svelte';
     import HubPreview from './HubPreview.svelte';
     import HubSplash from './HubSplash.svelte';
+    import PrefWindow from './settings/PrefWindow.svelte';
     import { library } from './library.svelte';
     import { actions } from './HubActions.svelte';
     import { droppedItems } from './transfer';
@@ -21,12 +22,12 @@
     function ondragover(e: DragEvent) {
         if (!e.dataTransfer?.types.includes('Files')) return;
         e.preventDefault();
-        dragging = true;
+        dragging = !actions.showSettings;
     }
 
     function ondrop(e: DragEvent) {
+        e.preventDefault();                     // Otherwise, the browser opens the file
         if (!dragging) return;
-        e.preventDefault();
         dragging = false;
         actions.open(droppedItems(e.dataTransfer));
     }
@@ -41,6 +42,7 @@
         {#if actions.showToolbar}
             <div class="flex gap-1">
                 <SuBarGroup><SuBarButton symbol="sidebar-simple" text="Sidebar" onclick={() => actions.showSidebar = !actions.showSidebar} /></SuBarGroup>
+                <SuBarGroup><SuBarButton symbol="gear" text="Settings" onclick={() => actions.showSettings = true} /></SuBarGroup>
                 <SuBarGroup><SuBarButton symbol="plus" text="New Virtual Machine" onclick={() => actions.chooseDisks()} /></SuBarGroup>
             </div>
         {/if}
@@ -64,6 +66,10 @@
         </main>
     </div>
 </div>
+
+{#if actions.showSettings}
+    <PrefWindow />
+{/if}
 
 {#if library.error}
     <SuDialog title="Something went wrong" text={library.error} image={help} onclose={() => library.error = ''} />

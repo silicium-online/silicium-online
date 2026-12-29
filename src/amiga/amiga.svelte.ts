@@ -131,6 +131,8 @@ class Amiga {
 
         } else {
 
+            // The ECS Agnus is needed for more than 512 KB of Chip RAM
+            this.passText('AGNUS.REVISION', (ptr) => this.check(core._setOption(ptr, 2, -1)));
             this.check(core._setMemory(1024, 512, 0));
             this.check(core._connectDrive(1));
             this.updateSettings();

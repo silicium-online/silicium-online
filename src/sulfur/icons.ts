@@ -33,6 +33,8 @@ export const icons = {
     'trash': '\ue4a6',
     'warning': '\ue4e0',
     'x-circle': '\ue4f8',
+    'app-window': '\ue5da',
+    'question': '\ue3e8',
 };
 
 export type Icon = keyof typeof icons;

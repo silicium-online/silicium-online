@@ -9,7 +9,9 @@
 
     const menus = $derived([
         { title: 'Hub', items: [
-            { text: 'About Silicium Online', action: () => actions.showAbout = true }
+            { text: 'About Silicium Online', action: () => actions.showAbout = true },
+            separator,
+            { text: 'Settings...', action: () => actions.showSettings = true }
         ] },
         { title: 'File', items: [
             { text: 'New Virtual Machine...', action: () => actions.chooseDisks() },

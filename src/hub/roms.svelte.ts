@@ -2,7 +2,7 @@
 //
 // Each ROM consists of two files: <checksum>.rom and <checksum>.json, which describes it.
 
-import { readFile, requestPersistence, romsFolder, writeFile } from './storage';
+import { deleteFile, readFile, requestPersistence, romsFolder, writeFile } from './storage';
 import { encode, type Platform } from './rvm';
 
 export type RomInfo = {
@@ -22,11 +22,14 @@ class RomLibrary {
 
     private readonly channel = new BroadcastChannel('roms');
 
+    // Resolved as soon as the list is complete
+    readonly ready: Promise<void>;
+
     constructor() {
 
-        this.refresh();
+        this.ready = this.refresh();
 
-        // Another tab has added a ROM
+        // Another tab has added or removed a ROM
         this.channel.onmessage = () => this.refresh();
     }
 
@@ -54,6 +57,18 @@ class RomLibrary {
         await writeFile(folder, `${info.crc}.rom`, data);
         await writeFile(folder, `${info.crc}.json`, encode(JSON.stringify(info)));      // Makes the ROM visible
         requestPersistence().catch(() => { });
+        await this.changed();
+    }
+
+    // Machines keep their ROMs, because each one has a copy of its own
+    async remove(info: RomInfo) {
+        const folder = await romsFolder();
+        await deleteFile(folder, `${info.crc}.json`);
+        await deleteFile(folder, `${info.crc}.rom`);
+        await this.changed();
+    }
+
+    private async changed() {
         this.channel.postMessage('changed');
         await this.refresh();
     }

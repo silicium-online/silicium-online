@@ -24,6 +24,7 @@
     onMount(() => {
         actions.request = null;
         actions.showSettings = false;
+        actions.updateFullscreen();
         amiga.error = '';
         router.guard = (proceed) => actions.mayClose(proceed);
         return () => router.guard = undefined;
@@ -55,7 +56,7 @@
 <svelte:head><title>{machine ? `${machine.manifest.name} - ` : ''}Silicium Online</title></svelte:head>
 <svelte:window onkeydown={(e) => onkey(e, true)} onkeyup={(e) => onkey(e, false)} {onbeforeunload}
                onblur={() => amiga.releaseKeys()} onpointerup={() => amiga.unblockAudio()} />
-<svelte:document onfullscreenchange={() => actions.fullscreen = !!document.fullscreenElement} />
+<svelte:document onfullscreenchange={() => actions.updateFullscreen()} />
 
 <SiWindow showToolbar={actions.showToolbar} showStatusBar={actions.showStatusBar}>
     {#snippet menu()}<SiAmMenu />{/snippet}
