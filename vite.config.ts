@@ -1,4 +1,7 @@
-import { defineConfig } from 'vite';
+import { createHash } from 'node:crypto';
+import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 
@@ -8,9 +11,40 @@ const headers = {
     'Cross-Origin-Embedder-Policy': 'require-corp'
 };
 
+// Adds the licenses and the service worker to the finished page
+function finish(): Plugin {
+    let folder = '';
+    return {
+        name: 'finish',
+        apply: 'build',
+        configResolved(config) { folder = join(config.root, config.build.outDir); },
+        closeBundle(error) {
+            if (error) return;
+
+            for (const name of ['LICENSE', 'THIRD-PARTY.md', 'licenses']) cpSync(name, join(folder, name), { recursive: true });
+
+            // GitHub Pages must not process the files
+            writeFileSync(join(folder, '.nojekyll'), '');
+
+            const files: Record<string, string> = {};
+            for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {
+                const path = join(entry.parentPath, entry.name);
+                if (entry.name === '.DS_Store') rmSync(path);
+                if (!entry.isFile() || entry.name.startsWith('.')) continue;
+                const name = path.slice(folder.length + 1).replaceAll('\\', '/');
+                if (/^(LICENSE|THIRD-PARTY|licenses)/.test(name)) continue;
+                files[name] = createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 16);
+            }
+            const list = Object.fromEntries(Object.entries(files).sort(([a], [b]) => a < b ? -1 : 1));
+            const code = readFileSync('src/service-worker.js', 'utf8').replace('__FILES__', () => JSON.stringify(list, null, 4));
+            writeFileSync(join(folder, 'service-worker.js'), code);
+        }
+    };
+}
+
 // The finished page is written to 'dist', together with everything in 'public'
 export default defineConfig({
-    plugins: [svelte(), tailwindcss()],
+    plugins: [svelte(), tailwindcss(), finish()],
     base: './',
     build: { target: 'es2023' },
     server: { headers },

@@ -53,9 +53,29 @@ npm run dev
 `npm run check` looks for mistakes in the types, `npm run build` writes the
 finished page to `dist`, and `npm run preview` shows it.
 
-Any other web server has to send the headers `Cross-Origin-Opener-Policy:
-same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. Otherwise,
-browsers don't allow threads, and the emulator doesn't start.
+## Publishing
+
+The page is published by GitHub Pages from the repository
+[silicium-online.github.io](https://github.com/silicium-online/silicium-online.github.io).
+Clone it next to this folder. The following script builds the page and copies it
+into the clone, where it can be checked, committed, and pushed:
+
+```bash
+tools/deploy.sh
+```
+
+`dist` works on any web server that supports HTTPS. Browsers only allow threads if
+two special headers are sent (see `vite.config.ts`). GitHub Pages can't do this, so
+a service worker adds them (`src/service-worker.js`). It also stores the page in the
+browser, so it works without a connection. A new version is downloaded in the
+background and used the next time the page is loaded.
+
+The development server and `npm run preview` send the headers themselves and don't
+use the service worker. To try it, use a server that doesn't send them:
+
+```bash
+python3 -m http.server 8000 --directory dist
+```
 
 ## Folders
 
@@ -68,7 +88,7 @@ browsers don't allow threads, and the emulator doesn't start.
 | `src/emulator` | Everything the emulators have in common |
 | `src/amiga` | The parts of the Amiga |
 | `src/sulfur` | The controls, modeled on Sulfur, the toolkit of Silicium |
-| `tools` | Scripts that create the colors, icons, and fonts from Silicium's sources |
+| `tools` | Scripts that create the colors, icons, and fonts from Silicium's sources, and publish the page |
 
 Run `tools/make-showcases.py` after adding or changing a showcase. It updates the
 list that is read by the page.

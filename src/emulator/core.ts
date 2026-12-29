@@ -44,15 +44,19 @@ export interface Core {
     _readAudio(): number;
 }
 
+// Files are missing without a connection, or if a new version of the page has been published
+const advice = 'Check your connection and reload the page.';
+
 // Loads a file from the folder 'public'
 export async function fetchBytes(path: string) {
-    const response = await fetch(new URL(path, document.baseURI));
-    if (!response.ok) throw new Error(`Can't load ${path}.`);
+    const response = await fetch(new URL(path, document.baseURI)).catch(() => null);
+    if (!response?.ok) throw new Error(`Can't load ${path}. ${advice}`);
     return new Uint8Array(await response.arrayBuffer());
 }
 
 // Loads an emulator. They are not a part of the page, so only the ones that are used are downloaded.
 export async function loadCore<T extends Core>(name: string): Promise<T> {
     const url = new URL(`core/${name}.js`, document.baseURI).href;
-    return (await import(/* @vite-ignore */ url)).default();
+    const module = await import(/* @vite-ignore */ url).catch(() => { throw new Error(`Can't load the emulator. ${advice}`); });
+    return module.default();
 }
