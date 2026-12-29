@@ -1,0 +1,406 @@
+// -----------------------------------------------------------------------------
+// This file is part of Silicium Online
+//
+// Copyright (C) Dirk W. Hoffmann. www.dirkwhoffmann.de
+// Licensed under the GNU General Public License v3
+//
+// See https://www.gnu.org for license information
+// -----------------------------------------------------------------------------
+
+// The functions called by the web page. They all run in the page's main thread,
+// the emulator has its own thread.
+
+#include "VirtualC64.h"
+#include "utl/io/Parser.h"
+#include <emscripten.h>
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+using namespace vc64;
+
+static VirtualC64 *emu = nullptr;
+
+// Audio samples on their way to the browser (the left channel comes first)
+static constexpr int audioChunk = 1024;
+static float audio[2 * audioChunk];
+
+// The number of the texture returned by lockTexture()
+static int textureInfo[1];
+
+// The reason why the latest function has failed
+static std::string lastError;
+
+// Calls a function and returns false if it has thrown an exception
+template <class F> static bool guarded(F &&fn)
+{
+    try { fn(); return true; }
+    catch (std::bad_alloc &) { lastError = "There is not enough memory."; }
+    catch (std::exception &e) { lastError = e.what(); }
+    catch (...) { lastError = "Unknown error"; }
+    fprintf(stderr, "%s\n", lastError.c_str());
+    return false;
+}
+
+// Progress of loadVm() (0 = loading, 1 = done, 2 = done, but the machine didn't start, -1 = failed)
+static std::atomic<int> loadState = 0;
+
+// The number of jobs loadVm() has started in the shell: the first one selects the console,
+// the second one runs the setup script
+static std::atomic<int> loadJobs = 0;
+
+// The reason why loadVm() has failed. Written before the state is set.
+static std::string loadError;
+
+// Set if a setup script has been executed, which may have changed the texture format
+static std::atomic<bool> updateFormat = false;
+
+// Called by the emulator thread
+static void onMessage(const void *, Message msg, std::exception_ptr exception)
+{
+    switch (msg.type) {
+
+        case Msg::WORKSPACE_LOADED:
+
+            updateFormat = true;
+            loadState = 1;
+            break;
+
+        case Msg::RSH_DONE:
+
+            // The script ignores errors that occur while the machine is switched on
+            if (loadState == 0 && --loadJobs == 0) loadState = 2;
+            break;
+
+        case Msg::RSH_ERROR:
+
+            if (loadState != 0) break;
+            loadError = "The setup script of the virtual machine contains an error.";
+            try { if (exception) std::rethrow_exception(exception); }
+            catch (std::exception &e) { loadError = e.what(); }
+            catch (...) { }
+            loadState = -1;
+            break;
+
+        default:
+            break;
+    }
+}
+
+static DriveAPI &drive(int nr) { return nr == 0 ? emu->drive8 : emu->drive9; }
+static ControlPortAPI &port(int nr) { return nr == 0 ? emu->controlPort1 : emu->controlPort2; }
+
+// Copies a file into a buffer the page has to free
+static u8 *fileToBuffer(const std::filesystem::path &path, int *size)
+{
+    auto length = std::filesystem::file_size(path);
+    auto *buffer = (u8 *)malloc(length);
+    if (!buffer) throw std::runtime_error("There is not enough memory.");
+
+    std::ifstream(path, std::ios::binary).read((char *)buffer, std::streamsize(length));
+    *size = int(length);
+    return buffer;
+}
+
+// Stores a file in the browser's memory while a function uses it. Only the last part of the name is used.
+template <class F> static bool withFile(const char *name, const u8 *data, int size, F &&fn)
+{
+    auto path = std::filesystem::path("/tmp") / std::filesystem::path(name).filename();
+    bool ok = guarded([&] {
+
+        std::ofstream(path, std::ios::binary).write((const char *)data, size);
+        fn(path);
+    });
+
+    std::error_code ignored;
+    std::filesystem::remove(path, ignored);
+    return ok;
+}
+
+/* Stops all threads and lets the browser free the memory. Afterwards, no other function
+ * may be called. Emscripten has no such function. Its main thread waits forever for
+ * messages from other threads, which keeps the entire memory alive. The wait ends if it
+ * is woken up while pthread_self() returns 0, which means that there is no runtime.
+ */
+EM_JS(void, stopRuntime, (), {
+    const self = _pthread_self();
+    PThread.terminateAllThreads();
+    ABORT = true;
+    _pthread_self = () => 0;
+    Atomics.notify(HEAP32, self >> 2);
+});
+
+extern "C" {
+
+EMSCRIPTEN_KEEPALIVE void closeEmulator() { stopRuntime(); }
+
+EMSCRIPTEN_KEEPALIVE int texWidth() { return int(Tex::width); }
+EMSCRIPTEN_KEEPALIVE int texHeight() { return int(Tex::height); }
+
+EMSCRIPTEN_KEEPALIVE bool launch()
+{
+    return guarded([] {
+
+        emu = new VirtualC64();
+        emu->launch(emu, onMessage);     // Without a listener, no messages are sent
+
+        updateFormat = true;
+
+        // The free replacements for the original Roms. There is none for the Rom of the disk drive.
+        emu->c64.installOpenRoms();
+    });
+}
+
+EMSCRIPTEN_KEEPALIVE const char *getLastError() { return lastError.c_str(); }
+
+
+//
+// Machine
+//
+
+// Installs a Rom. The type is derived from the contents.
+EMSCRIPTEN_KEEPALIVE bool loadRom(const u8 *data, int size)
+{
+    return withFile("import.rom", data, size, [](auto &path) { emu->c64.loadRom(path); });
+}
+
+// Stores a file in the browser's memory, where the emulator can access it
+EMSCRIPTEN_KEEPALIVE bool writeFile(const char *path, const u8 *data, int size)
+{
+    return guarded([&] {
+
+        std::filesystem::create_directories(std::filesystem::path(path).parent_path());
+        std::ofstream file(path, std::ios::binary);
+        file.write((const char *)data, size);
+        if (!file) throw std::runtime_error(std::string("Can't write ") + path);
+    });
+}
+
+// Returns the contents of a file
+EMSCRIPTEN_KEEPALIVE u8 *readFile(const char *path, int *size)
+{
+    u8 *result = nullptr;
+    guarded([&] { result = fileToBuffer(path, size); });
+    return result;
+}
+
+EMSCRIPTEN_KEEPALIVE void deleteFile(const char *path)
+{
+    std::error_code ignored;
+    std::filesystem::remove(path, ignored);
+}
+
+// Opens an RVM that has been stored with writeFile(). The emulator thread runs the
+// setup script and switches the machine on. The progress is part of getStatus().
+EMSCRIPTEN_KEEPALIVE bool loadVm(const char *path)
+{
+    loadState = 0;
+    loadJobs = 2;
+    return guarded([&] { emu->c64.loadVm(path); });
+}
+
+EMSCRIPTEN_KEEPALIVE const char *getLoadError() { return loadError.c_str(); }
+
+EMSCRIPTEN_KEEPALIVE bool run() { return guarded([] { emu->run(); }); }
+EMSCRIPTEN_KEEPALIVE bool pause() { return guarded([] { emu->pause(); }); }
+EMSCRIPTEN_KEEPALIVE void wakeUp() { emu->wakeUp(); }
+EMSCRIPTEN_KEEPALIVE bool powerOff() { return guarded([] { emu->powerOff(); }); }
+EMSCRIPTEN_KEEPALIVE bool hardReset() { return guarded([] { emu->hardReset(); }); }
+EMSCRIPTEN_KEEPALIVE bool softReset() { return guarded([] { emu->softReset(); }); }
+
+// Describes the state of the machine. The first numbers are the power state, the pause
+// state, the warp state, the frequency in MHz, the refresh rate, the CPU load, the fill
+// level of the audio buffer, and the progress of loadVm(). They are followed by the presence
+// of a cartridge, the presence of a tape, the play key, the motor, and the tape counter. For
+// each drive, the rest contains the connection state, the presence of a Rom and a disk, the
+// modification flag, the write protection flag, both LEDs, the motor, the write state, and the
+// halftrack.
+EMSCRIPTEN_KEEPALIVE const double *getStatus()
+{
+    static double status[13 + 2 * 10];
+
+    auto metrics = emu->getMetrics();
+    double *p = status;
+    *p++ = emu->isPoweredOn();
+    *p++ = emu->isPaused();
+    *p++ = emu->isWarping();
+    *p++ = metrics.mhz;
+    *p++ = metrics.fps;
+    *p++ = metrics.cpuLoad;
+    *p++ = emu->audioPort.getMetrics().fillLevel;
+    *p++ = loadState;
+
+    *p++ = emu->expansionPort.getCartridgeTraits().type != CartridgeType::NONE;
+
+    auto tape = emu->datasette.getInfo();
+    *p++ = tape.hasTape;
+    *p++ = tape.playKey;
+    *p++ = tape.motor;
+    *p++ = double(tape.counter);
+
+    for (int i = 0; i < 2; i++) {
+
+        auto info = drive(i).getInfo();
+        *p++ = drive(i).getConfig().connected;
+        *p++ = info.hasRom;
+        *p++ = info.hasDisk;
+        *p++ = info.hasModifiedDisk;
+        *p++ = info.hasProtectedDisk;
+        *p++ = info.redLED;
+        *p++ = info.greenLED;
+        *p++ = info.spinning;
+        *p++ = info.writing;
+        *p++ = double(info.halftrack);
+    }
+    return status;
+}
+
+
+//
+// Media
+//
+
+// Inserts a disk. The type is derived from the name and the contents of the file.
+EMSCRIPTEN_KEEPALIVE bool insertDisk(int nr, const char *name, const u8 *data, int size)
+{
+    return withFile(name, data, size, [&](auto &path) { drive(nr).insert(path, false); });
+}
+
+EMSCRIPTEN_KEEPALIVE bool ejectDisk(int nr) { return guarded([&] { drive(nr).ejectDisk(); }); }
+
+// Inserts a cartridge and resets the machine
+EMSCRIPTEN_KEEPALIVE bool attachCartridge(const char *name, const u8 *data, int size)
+{
+    return withFile(name, data, size, [](auto &path) { emu->expansionPort.attachCartridge(path); });
+}
+
+EMSCRIPTEN_KEEPALIVE bool detachCartridge() { return guarded([] { emu->expansionPort.detachCartridge(); }); }
+
+EMSCRIPTEN_KEEPALIVE bool insertTape(const char *name, const u8 *data, int size)
+{
+    return withFile(name, data, size, [](auto &path) { emu->datasette.insertTape(path); });
+}
+
+EMSCRIPTEN_KEEPALIVE bool playTape() { return guarded([] { emu->put(Cmd::DATASETTE_PLAY); }); }
+EMSCRIPTEN_KEEPALIVE bool stopTape() { return guarded([] { emu->put(Cmd::DATASETTE_STOP); }); }
+EMSCRIPTEN_KEEPALIVE bool ejectTape() { return guarded([] { emu->datasette.ejectTape(); }); }
+
+// Copies a program (PRG, P00, or T64) into the memory
+EMSCRIPTEN_KEEPALIVE bool flash(const char *name, const u8 *data, int size)
+{
+    return withFile(name, data, size, [](auto &path) { emu->c64.flash(path); });
+}
+
+
+//
+// Settings
+//
+
+// Returns the value of an option, such as "VICII.REVISION"
+EMSCRIPTEN_KEEPALIVE double getOption(const char *name, int id)
+{
+    double result = 0;
+    guarded([&] { result = double(emu->get(utl::parseEnum<Opt, OptEnum>(name), id)); });
+    return result;
+}
+
+// Sets an option of a single component, or of all components if the id is negative
+EMSCRIPTEN_KEEPALIVE bool setOption(const char *name, double value, int id)
+{
+    return guarded([&] {
+
+        auto opt = utl::parseEnum<Opt, OptEnum>(name);
+        id < 0 ? emu->set(opt, i64(value)) : emu->set(opt, i64(value), id);
+    });
+}
+
+
+//
+// Keyboard, mouse, and joystick (nr is 0 or 1)
+//
+
+// The keys are numbered as in C64Key.cpp
+EMSCRIPTEN_KEEPALIVE void key(int code, bool down)
+{
+    guarded([&] { down ? emu->keyboard.press(C64Key(isize(code))) : emu->keyboard.release(C64Key(isize(code))); });
+}
+
+EMSCRIPTEN_KEEPALIVE void releaseKeys()
+{
+    guarded([] { emu->keyboard.releaseAll(); });
+}
+
+// Types a text, such as "run\n"
+EMSCRIPTEN_KEEPALIVE void typeText(const char *text)
+{
+    guarded([&] { emu->keyboard.autoType(text); });
+}
+
+EMSCRIPTEN_KEEPALIVE void moveMouse(int nr, double dx, double dy)
+{
+    guarded([&] { port(nr).mouse.setDxDy(dx, dy); });
+}
+
+EMSCRIPTEN_KEEPALIVE void triggerMouse(int nr, int action)
+{
+    guarded([&] { port(nr).mouse.trigger(GamePadAction(action)); });
+}
+
+EMSCRIPTEN_KEEPALIVE void triggerJoystick(int nr, int action)
+{
+    guarded([&] { port(nr).joystick.trigger(GamePadAction(action)); });
+}
+
+
+//
+// Video
+//
+
+EMSCRIPTEN_KEEPALIVE void setRefreshRate(int hz)
+{
+    guarded([&] { emu->set(Opt::HOST_REFRESH_RATE, hz); });
+}
+
+// Protects the latest picture until unlockTexture() is called
+EMSCRIPTEN_KEEPALIVE const u32 *lockTexture()
+{
+    isize nr;
+
+    // The byte order expected by WebGL
+    if (updateFormat.exchange(false)) guarded([] { emu->set(Opt::HOST_TEX_FORMAT, i64(TexFormat::ABGR)); });
+
+    emu->videoPort.lockTexture();
+    auto *result = emu->videoPort.getTexture(&nr);
+    textureInfo[0] = int(nr);
+    return result;
+}
+
+EMSCRIPTEN_KEEPALIVE void unlockTexture() { emu->videoPort.unlockTexture(); }
+EMSCRIPTEN_KEEPALIVE const int *getTextureInfo() { return textureInfo; }
+
+// Returns 1 for PAL and 0 for NTSC
+EMSCRIPTEN_KEEPALIVE int isPal() { return emu->vicii.getTraits().pal; }
+
+
+//
+// Audio
+//
+
+EMSCRIPTEN_KEEPALIVE void setSampleRate(int hz)
+{
+    guarded([&] { emu->set(Opt::HOST_SAMPLE_RATE, hz); });
+}
+
+// Fetches the next samples. All samples that are missing are silent.
+EMSCRIPTEN_KEEPALIVE const float *readAudio()
+{
+    emu->audioPort.copyStereo(audio, audio + audioChunk, audioChunk);
+    return audio;
+}
+
+EMSCRIPTEN_KEEPALIVE int audioUnderflows() { return int(emu->audioPort.getMetrics().bufferUnderflows); }
+
+}

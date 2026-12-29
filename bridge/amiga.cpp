@@ -177,7 +177,7 @@ EM_JS(void, stopRuntime, (), {
 
 extern "C" {
 
-EMSCRIPTEN_KEEPALIVE void shutdown() { stopRuntime(); }
+EMSCRIPTEN_KEEPALIVE void closeEmulator() { stopRuntime(); }
 
 EMSCRIPTEN_KEEPALIVE int texWidth() { return int(Tex::width); }
 EMSCRIPTEN_KEEPALIVE int texHeight() { return int(Tex::height); }

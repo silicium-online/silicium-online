@@ -2,7 +2,7 @@
 
 Silicium Online brings [Silicium](https://github.com/dirkwhoffmann/silicium) to
 the web. It emulates the Commodore Amiga right in your browser, without any
-installation. The Commodore 64 and the Atari 2600 are planned to follow.
+installation. The Commodore 64 is in the works, and the Atari 2600 is planned to follow.
 
 The project is the successor to [vAmiga.net](https://vamiganet.github.io) and is
 still in an early stage. Once it is ready, it will be available at
@@ -53,6 +53,9 @@ npm run dev
 `npm run check` looks for mistakes in the types, `npm run build` writes the
 finished page to `dist`, and `npm run preview` shows it.
 
+The Commodore 64 is not a part of the page yet, but it can be tried on a test page. Start
+the development server and open http://localhost:5173/tests/c64.html.
+
 ## Publishing
 
 The page is published by GitHub Pages from the repository
@@ -89,6 +92,7 @@ python3 -m http.server 8000 --directory dist
 | `src/amiga` | The parts of the Amiga |
 | `src/sulfur` | The controls, modeled on Sulfur, the toolkit of Silicium |
 | `tools` | Scripts that create the colors, icons, and fonts from Silicium's sources, and publish the page |
+| `tests` | A page that runs the C64 without the user interface (see above) |
 
 Run `tools/make-showcases.py` after adding or changing a showcase. It updates the
 list that is read by the page.

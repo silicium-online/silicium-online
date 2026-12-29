@@ -1,0 +1,439 @@
+// -----------------------------------------------------------------------------
+// This file is part of VirtualC64
+//
+// Copyright (C) Dirk W. Hoffmann. www.dirkwhoffmann.de
+// This FILE is dual-licensed. You are free to choose between:
+//
+//     - The GNU General Public License v3 (or any later version)
+//     - The Mozilla Public License v2
+//
+// SPDX-License-Identifier: GPL-3.0-or-later OR MPL-2.0
+// -----------------------------------------------------------------------------
+
+#include "vcconfig.h"
+#include "PeddleConfig.h"
+#include "CPU.h"
+#include "Emulator.h"
+
+namespace vc64 {
+
+CPU::CPU(C64& ref) : SubComponent(ref)
+{
+
+}
+
+CPU::CPU(CPUModel cpuModel, C64& ref) : CPU(ref)
+{
+    setModel(cpuModel);
+}
+
+void
+CPU::writePort(u8 val)
+{
+    Peddle::writePort(val);
+
+    // Check the motor bit of the datasette
+    if (reg.pport.direction & 0x20) {
+        datasette.setMotor((val & 0x20) == 0);
+    }
+
+    // When writing to the port register, the last VICII byte appears
+    mem.ram[0x0001] = vic.getDataBusPhi1();
+
+    // Switch memory banks
+    mem.updatePeekPokeLookupTables();
+}
+
+void
+CPU::writePortDir(u8 val)
+{
+    updateDischargeCycles(val);
+
+    // Update the port register
+    Peddle::writePortDir(val);
+
+    // When writing to the direction register, the last VICII byte appears
+    mem.ram[0x0000] = vic.getDataBusPhi1();
+
+    // Switch memory banks
+    mem.updatePeekPokeLookupTables();
+}
+
+void
+CPU::updateDischargeCycles(u8 val)
+{
+    auto port = reg.pport.data;
+    auto direction = reg.pport.direction;
+
+    // If bits 3, 6, or 7 are configured as outputs, they are not floating
+    if (GET_BIT(val, 3)) dischargeCycleBit3 = 0;
+    if (GET_BIT(val, 6)) dischargeCycleBit6 = 0;
+    if (GET_BIT(val, 7)) dischargeCycleBit7 = 0;
+
+    // If bits 3, 6, or 7 change from output to input, they become floating
+    if (FALLING_EDGE_BIT(direction, val, 3) && GET_BIT(port, 3) != 0)
+        dischargeCycleBit3 = UINT64_MAX;
+    if (FALLING_EDGE_BIT(direction, val, 6) && GET_BIT(port, 6) != 0)
+        dischargeCycleBit6 = cpu.clock + dischargeCyclesVICE;
+    if (FALLING_EDGE_BIT(direction, val, 7) && GET_BIT(port, 7) != 0)
+        dischargeCycleBit7 = cpu.clock + dischargeCyclesVICE;
+}
+
+u8
+CPU::externalPortBits() const
+{
+    /* If the port bits are configured as inputs and no datasette is attached,
+     * the following values are returned:
+     *
+     *     Bit 0:  1 (bit is driven by a pull-up resistor)
+     *     Bit 1:  1 (bit is driven by a pull-up resistor)
+     *     Bit 2:  1 (bit is driven by a pull-up resistor)
+     * ??? Bit 3:  Eventually 0 (acts a a capacitor)
+     * ??? Bit 3:  0 (bit is driven by a pull-down resistor)
+     *     Bit 4:  1 (bit is driven by a pull-up resistor)
+     *     Bit 5:  0 (bit is driven by a pull-down resistor)
+     *     Bit 6:  Eventually 0 (acts a a capacitor)
+     *     Bit 7:  Eventually 0 (acts a a capacitor)
+     */
+    u8 bit3 = (dischargeCycleBit3 > cpu.clock) ? 0x08 : 0x00;
+    u8 bit6 = (dischargeCycleBit6 > cpu.clock) ? 0x40 : 0x00;
+    u8 bit7 = (dischargeCycleBit7 > cpu.clock) ? 0x80 : 0x00;
+    u8 bit4 = datasette.getPlayKey() ? 0x00 : 0x10;
+
+    return bit7 | bit6 | bit4 | bit3 | 0x07;
+}
+
+void
+CPU::didResetCPU()
+{
+    // The C64 CPU uses a fallback vector if no Kernal ROM is installed
+    if (isC64CPU()) {
+
+        auto vector = mem.resetVector();
+        setPC(vector);
+        setPC0(vector);
+    }
+}
+
+void
+CPU::didHaltCPU()
+{
+    c64.signalJammed();
+}
+
+void
+CPU::willInterrupt(IntSource source)
+{
+    if (source == IntSource::NMI && isC64CPU()) {
+        expansionPort.nmiWillTrigger();
+    }
+}
+
+void
+CPU::didJumpToVector(u16 vector, u16 addr)
+{
+    if (vector == 0xFFFA && isC64CPU()) {
+        expansionPort.nmiDidTrigger();
+    }
+}
+
+void
+CPU::didReachBreakpoint(u16 addr)
+{
+    breakpointPC = addr;
+    c64.signalBreakpoint();
+}
+
+void
+CPU::didReachWatchpoint(u16 addr)
+{
+    watchpointPC = reg.pc0;
+    c64.signalWatchpoint();
+}
+
+void
+CPU::didReachSoftstop(u16 addr)
+{
+    c64.signalBreakpoint();
+}
+
+void
+CPU::jump(u16 addr)
+{
+    Peddle::jump(addr);
+    msgQueue.put(Msg::CPU_JUMPED, CpuMsg { .pc = addr } );
+}
+
+void
+CPU::processGuardCommand(const Command &cmd)
+{
+    auto &g = cmd.guard;
+    bool wp = g.list == GuardType::WATCHPOINT;
+
+    switch (cmd.type) {
+
+        case Cmd::GUARD_SET_AT:      wp ? setWatchpoint(g.addr, g.ignores) : setBreakpoint(g.addr, g.ignores); break;
+        case Cmd::GUARD_MOVE_NR:     wp ? moveWatchpoint(g.nr, g.addr) : moveBreakpoint(g.nr, g.addr); break;
+        case Cmd::GUARD_REMOVE_NR:   wp ? deleteWatchpoint(g.nr) : deleteBreakpoint(g.nr); break;
+        case Cmd::GUARD_REMOVE_AT:   wp ? deleteWatchpointAt(g.addr) : deleteBreakpointAt(g.addr); break;
+        case Cmd::GUARD_REMOVE_ALL:  wp ? deleteAllWatchpoints() : deleteAllBreakpoints(); break;
+        case Cmd::GUARD_ENABLE_NR:   wp ? enableWatchpoint(g.nr) : enableBreakpoint(g.nr); break;
+        case Cmd::GUARD_ENABLE_AT:   wp ? enableWatchpointAt(g.addr) : enableBreakpointAt(g.addr); break;
+        case Cmd::GUARD_ENABLE_ALL:  wp ? enableAllWatchpoints() : enableAllBreakpoints(); break;
+        case Cmd::GUARD_DISABLE_NR:  wp ? disableWatchpoint(g.nr) : disableBreakpoint(g.nr); break;
+        case Cmd::GUARD_DISABLE_AT:  wp ? disableWatchpointAt(g.addr) : disableBreakpointAt(g.addr); break;
+        case Cmd::GUARD_DISABLE_ALL: wp ? disableAllWatchpoints() : disableAllBreakpoints(); break;
+        case Cmd::GUARD_TOGGLE_NR:   wp ? toggleWatchpoint(g.nr) : toggleBreakpoint(g.nr); break;
+
+        default:
+            fatalError;
+    }
+}
+
+void 
+CPU::processCommand(const Command &cmd)
+{
+    switch (cmd.type) {
+            
+        case Cmd::CPU_BRK:
+            
+            cpu.next = BRK;
+            cpu.reg.pc0 = cpu.reg.pc - 1;
+            break;
+            
+        case Cmd::CPU_NMI:
+            
+            if (cmd.value) {
+                cpu.pullDownNmiLine(INTSRC_EXP);
+            } else {
+                cpu.releaseNmiLine(INTSRC_EXP);
+            }
+            break;
+            
+        case Cmd::GUARD_SET_AT:
+        case Cmd::GUARD_MOVE_NR:
+        case Cmd::GUARD_REMOVE_NR:
+        case Cmd::GUARD_REMOVE_AT:
+        case Cmd::GUARD_REMOVE_ALL:
+        case Cmd::GUARD_ENABLE_NR:
+        case Cmd::GUARD_ENABLE_AT:
+        case Cmd::GUARD_ENABLE_ALL:
+        case Cmd::GUARD_DISABLE_NR:
+        case Cmd::GUARD_DISABLE_AT:
+        case Cmd::GUARD_DISABLE_ALL:
+        case Cmd::GUARD_TOGGLE_NR:
+
+            processGuardCommand(cmd);
+            break;
+
+        default:
+            fatalError;
+    }
+}
+
+void
+CPU::setBreakpoint(u32 addr, isize ignores)
+{
+    if (debugger.breakpoints.isSetAt(addr)) throw CoreError(CoreError::BP_ALREADY_SET, addr);
+
+    debugger.breakpoints.setAt(addr, ignores);
+    msgQueue.put(Msg::GUARD_UPDATED, i64(GuardType::BREAKPOINT));
+}
+
+void 
+CPU::moveBreakpoint(isize nr, u32 newAddr)
+{
+    if (!debugger.breakpoints.guardNr(nr)) throw CoreError(CoreError::BP_NOT_FOUND, nr);
+
+    debugger.breakpoints.replace(nr, newAddr);
+    msgQueue.put(Msg::GUARD_UPDATED, i64(GuardType::BREAKPOINT));
+}
+
+void
+CPU::deleteBreakpoint(isize nr)
+{
+    if (!debugger.breakpoints.guardNr(nr)) throw CoreError(CoreError::BP_NOT_FOUND, nr);
+
+    debugger.breakpoints.remove(nr);
+    msgQueue.put(Msg::GUARD_UPDATED, i64(GuardType::BREAKPOINT));
+}
+
+void
+CPU::deleteBreakpointAt(u32 addr)
+{
+    if (!debugger.breakpoints.guardAt(addr)) throw CoreError(CoreError::BP_NOT_FOUND, addr);
+
+    debugger.breakpoints.removeAt(addr);
+    msgQueue.put(Msg::GUARD_UPDATED, i64(GuardType::BREAKPOINT));
+}
+
+void
+CPU::deleteAllBreakpoints()
+{
+    debugger.breakpoints.removeAll();
+    msgQueue.put(Msg::GUARD_UPDATED, i64(GuardType::BREAKPOINT));
+}
+
+void
+CPU::toggleBreakpoint(isize nr)
+{
+    debugger.breakpoints.isEnabled(nr) ? disableBreakpoint(nr) : enableBreakpoint(nr);
+}
+
+void 
+CPU::setEnableBreakpoint(isize nr, bool value)
+{
+    if (!debugger.breakpoints.guardNr(nr)) throw CoreError(CoreError::BP_NOT_FOUND, nr);
+
+    debugger.breakpoints.setEnable(nr, value);
+    msgQueue.put(Msg::GUARD_UPDATED, i64(GuardType::BREAKPOINT));
+}
+
+void 
+CPU::setEnableBreakpointAt(u32 addr, bool value)
+{
+    if (!debugger.breakpoints.guardAt(addr)) throw CoreError(CoreError::BP_NOT_FOUND, addr);
+
+    debugger.breakpoints.setEnableAt(addr, value);
+    msgQueue.put(Msg::GUARD_UPDATED, i64(GuardType::BREAKPOINT));
+}
+
+void
+CPU::setEnableAllBreakpoints(bool value)
+{
+    debugger.breakpoints.setEnableAll(value);
+    msgQueue.put(Msg::GUARD_UPDATED, i64(GuardType::BREAKPOINT));
+}
+
+void
+CPU::setWatchpoint(u32 addr, isize ignores)
+{
+    if (debugger.watchpoints.isSetAt(addr)) throw CoreError(CoreError::WP_ALREADY_SET, addr);
+
+    debugger.watchpoints.setAt(addr, ignores);
+    msgQueue.put(Msg::GUARD_UPDATED, i64(GuardType::WATCHPOINT));
+}
+
+void
+CPU::moveWatchpoint(isize nr, u32 newAddr)
+{
+    if (!debugger.watchpoints.guardNr(nr)) throw CoreError(CoreError::WP_NOT_FOUND, nr);
+
+    debugger.watchpoints.replace(nr, newAddr);
+    msgQueue.put(Msg::GUARD_UPDATED, i64(GuardType::WATCHPOINT));
+}
+
+void
+CPU::deleteWatchpoint(isize nr)
+{
+    if (!debugger.watchpoints.guardNr(nr)) throw CoreError(CoreError::WP_NOT_FOUND, nr);
+
+    debugger.watchpoints.remove(nr);
+    msgQueue.put(Msg::GUARD_UPDATED, i64(GuardType::WATCHPOINT));
+}
+
+void
+CPU::deleteWatchpointAt(u32 addr)
+{
+    if (!debugger.watchpoints.guardAt(addr)) throw CoreError(CoreError::WP_NOT_FOUND, addr);
+
+    debugger.watchpoints.removeAt(addr);
+    msgQueue.put(Msg::GUARD_UPDATED, i64(GuardType::WATCHPOINT));
+}
+
+void
+CPU::deleteAllWatchpoints()
+{
+    debugger.watchpoints.removeAll();
+    msgQueue.put(Msg::GUARD_UPDATED, i64(GuardType::WATCHPOINT));
+}
+
+void
+CPU::toggleWatchpoint(isize nr)
+{
+    debugger.watchpoints.isEnabled(nr) ? disableWatchpoint(nr) : enableWatchpoint(nr);
+}
+
+void
+CPU::setEnableWatchpoint(isize nr, bool value)
+{
+    if (!debugger.watchpoints.guardNr(nr)) throw CoreError(CoreError::WP_NOT_FOUND, nr);
+
+    debugger.watchpoints.setEnable(nr, value);
+    msgQueue.put(Msg::GUARD_UPDATED, i64(GuardType::WATCHPOINT));
+}
+
+void
+CPU::setEnableWatchpointAt(u32 addr, bool value)
+{
+    if (!debugger.watchpoints.guardAt(addr)) throw CoreError(CoreError::WP_NOT_FOUND, addr);
+
+    debugger.watchpoints.setEnableAt(addr, value);
+    msgQueue.put(Msg::GUARD_UPDATED, i64(GuardType::WATCHPOINT));
+}
+
+void
+CPU::setEnableAllWatchpoints(bool value)
+{
+    debugger.watchpoints.setEnableAll(value);
+    msgQueue.put(Msg::GUARD_UPDATED, i64(GuardType::WATCHPOINT));
+}
+
+
+//
+// Memory API
+//
+
+u8
+CPU::read(u16 addr)
+{
+    switch (id) {
+
+        case 0:
+        {
+            auto result = mem.peek(addr);
+            busAddr = addr; busData = result; busRead = true; busCycle = clock;
+            return result;
+        }
+        case 1: return drive8.mem.peek(addr);
+        case 2: return drive9.mem.peek(addr);
+
+        default:
+            fatalError;
+    }
+}
+
+void
+CPU::write(u16 addr, u8 val)
+{
+    switch (id) {
+
+        case 0:
+
+            mem.poke(addr, val);
+            busAddr = addr; busData = val; busRead = false; busCycle = clock;
+            break;
+
+        case 1: drive8.mem.poke(addr, val); break;
+        case 2: drive9.mem.poke(addr, val); break;
+
+        default:
+            fatalError;
+    }
+}
+
+u8
+CPU::readDasm(u16 addr) const
+{
+    switch (id) {
+
+        case 0: return mem.spypeek(addr);
+        case 1: return drive8.mem.spypeek(addr);
+        case 2: return drive9.mem.spypeek(addr);
+
+        default:
+            fatalError;
+    }
+}
+
+}

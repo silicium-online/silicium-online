@@ -30,6 +30,7 @@ add_subdirectory(cores/utlib)
 add_subdirectory(cores/corelib)
 add_subdirectory(cores/rvlib)
 add_subdirectory(cores/VACore)
-set_target_properties(VAHeadless PROPERTIES EXCLUDE_FROM_ALL TRUE)
+add_subdirectory(cores/VCCore)
+set_target_properties(VAHeadless VC64Headless PROPERTIES EXCLUDE_FROM_ALL TRUE)
 
 add_subdirectory(bridge)

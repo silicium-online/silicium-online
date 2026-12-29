@@ -10,6 +10,7 @@ import type { Snapshot } from './rvm';
 class Actions {
 
     showToolbar = $state(true);
+    menuSelected = $state(false);               // Selects the visible row in compact mode
     showSidebar = $state(true);
     showAbout = $state(false);
     showSettings = $state(false);

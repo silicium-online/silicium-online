@@ -18,6 +18,7 @@ not apply to them.
 | [LLVM](https://llvm.org) | The LLVM Project authors | [Apache-2.0](licenses/Apache-2.0.txt) with LLVM Exceptions | The C++ standard library, included by Emscripten. |
 | [musl](https://musl.libc.org) | Copyright (c) 2005-2020 Rich Felker, et al. | [MIT](licenses/MIT.txt) | The C standard library, included by Emscripten. |
 | [Berkeley SoftFloat](http://www.jhauser.us/arithmetic/SoftFloat.html) | Copyright 2011-2018 The Regents of the University of California | [BSD-3-Clause](licenses/SoftFloat.txt) | The library is not a part of the app. The FPU emulation follows its rules for propagating NaNs and for converting numbers that do not fit into an integer. |
+| [reSID](http://www.zimmers.net/anonftp/pub/cbm/crossplatform/emulators/resid/) | Copyright (C) 2010 Dag Lem | [GPL-2.0-or-later](licenses/GPL-2.0.txt) | The emulator of the SID sound chip. |
 | xDMS | Andre Rodrigues de la Rocha | Public domain | Unpacks DMS disk images. |
 | [JSON for Modern C++](https://github.com/nlohmann/json) | Copyright (c) 2013-2025 Niels Lohmann | [MIT](licenses/MIT.txt) |  |
 | [cpp-httplib](https://github.com/yhirose/cpp-httplib) | Copyright (c) 2024 Yuji Hirose | [MIT](licenses/MIT.txt) |  |
@@ -41,6 +42,7 @@ not apply to them.
 | [AROS](https://github.com/aros-development-team/AROS) | Copyright (C) The AROS Development Team | [AROS Public License 1.1](licenses/APL-1.1.txt) | A free replacement for the Kickstart ROM. The source code is available under the terms of the AROS Public License at the address above. |
 | [DiagROM](https://github.com/ChuckyGang/DiagROMV2) | John Hertell | [Author's own terms (version 2), MIT with a request (version 1)](licenses/DiagROM.txt) | A diagnostic ROM for the Amiga. It is free to use, but modified versions of DiagROM 2 must not be distributed. |
 | [KickSlopStart](https://github.com/Thaolia/KickSlopStart) | Copyright (c) 2026 Thaolia | [MIT](licenses/MIT.txt) | A free replacement for the Kickstart 1.3 ROM, also used by some of the showcases. |
+| [Open ROMs](https://github.com/MEGA65/open-roms) | Copyright Paul Gardner-Stephen, 2019<br>Copyright Roman Standzikowski (FeralChild64), 2019-2021 | [LGPL-3.0-or-later](licenses/OpenROMs.txt) | A free replacement for the ROMs of the C64, made by the MEGA65 project. |
 
 ## Trademarks
 

@@ -35,6 +35,40 @@
     --su-accent-elevated-bottom: light-dark(#002884, #248cf3);
 }
 
+[data-color-theme=solaris] {
+
+    --su-accent: light-dark(#a75376, #a75376);
+    --su-backdrop: light-dark(#5c636a, #5c636a);
+    --su-background: light-dark(#afb2c1, #343451);
+    --su-surface: light-dark(#9496a4, #494971);
+    --su-accent-text: light-dark(#ffffff, #ffffff);
+    --su-primary: light-dark(#000000, #ffffff);
+    --su-secondary: light-dark(#00000098, #ffffff98);
+    --su-tertiary: light-dark(#00000080, #ffffff80);
+    --su-disabled: light-dark(#00000040, #ffffff40);
+    --su-status-error: light-dark(#ff6666, #ff6666);
+    --su-status-warning: light-dark(#a75376, #a75376);
+    --su-widget: light-dark(#d4d5df, #55556e);
+    --su-toolbar: light-dark(#c9cdde, #3c3c5d);
+    --su-accent-elevated: light-dark(#914867, #c05f88);
+    --su-widget-elevated: light-dark(#b8b9c2, #62627e);
+    --su-surface-elevated: light-dark(#81828f, #545482);
+    --su-widget-border: light-dark(#b8b9c2, #4a4a60);
+    --su-background-border: light-dark(#c9cdde, #2d2d46);
+    --su-surface-border: light-dark(#aaacbd, #3f3f62);
+    --su-toolbar-border: light-dark(#e7ebff, #343451);
+    --su-inset: light-dark(#d4d5df, #636398);
+    --su-inset-border: light-dark(#8d8e95, #424265);
+    --su-widget-top: light-dark(#ffffff, #77779a);
+    --su-widget-bottom: light-dark(#cacbd4, #515169);
+    --su-widget-elevated-top: light-dark(#ffffff, #8989b1);
+    --su-widget-elevated-bottom: light-dark(#b0b0b9, #5d5d78);
+    --su-accent-top: light-dark(#ea74a5, #ea74a5);
+    --su-accent-bottom: light-dark(#9f4f70, #9f4f70);
+    --su-accent-elevated-top: light-dark(#cb6590, #ff8dbc);
+    --su-accent-elevated-bottom: light-dark(#8a4562, #b75b81);
+}
+
 /* Makes the colors available as bg-widget, text-primary, ... */
 @theme inline {
 

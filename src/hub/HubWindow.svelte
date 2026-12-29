@@ -3,12 +3,14 @@
     import { fade } from 'svelte/transition';
     import SuBarGroup from '../sulfur/SuBarGroup.svelte';
     import SuBarButton from '../sulfur/SuBarButton.svelte';
+    import SuCommandBar from '../sulfur/SuCommandBar.svelte';
     import SuDialog from '../sulfur/SuDialog.svelte';
     import HubMenu from './HubMenu.svelte';
     import HubSidebar from './HubSidebar.svelte';
     import HubPreview from './HubPreview.svelte';
     import HubSplash from './HubSplash.svelte';
     import PrefWindow from './settings/PrefWindow.svelte';
+    import { preferences } from '../preferences.svelte';
     import { library } from './library.svelte';
     import { actions } from './HubActions.svelte';
     import { snapshotName } from './rvm';
@@ -38,16 +40,16 @@
 <svelte:window {ondragover} {ondrop} ondragleave={(e) => { if (!e.relatedTarget) dragging = false; }} />
 
 <div class="flex h-full flex-col">
-    <header class="bg-toolbar border-toolbar-border z-20 flex flex-col gap-1 border-b p-2">
-        <HubMenu />
-        {#if actions.showToolbar}
+    <SuCommandBar showToolbar={actions.showToolbar} compact={preferences.appearance.controls === 'compact'} bind:menuSelected={actions.menuSelected}>
+        {#snippet menu()}<HubMenu />{/snippet}
+        {#snippet toolbar()}
             <div class="flex gap-1">
                 <SuBarGroup><SuBarButton symbol="sidebar-simple" text="Sidebar" onclick={() => actions.showSidebar = !actions.showSidebar} /></SuBarGroup>
                 <SuBarGroup><SuBarButton symbol="gear" text="Settings" onclick={() => actions.showSettings = true} /></SuBarGroup>
                 <SuBarGroup><SuBarButton symbol="plus" text="New Virtual Machine" onclick={() => actions.chooseDisks()} /></SuBarGroup>
             </div>
-        {/if}
-    </header>
+        {/snippet}
+    </SuCommandBar>
     <div class="flex min-h-0 flex-1 max-sm:flex-col">
         {#if actions.showSidebar}
             <aside class="border-surface-border w-64 shrink-0 border-r max-sm:h-2/5 max-sm:w-full max-sm:border-r-0 max-sm:border-b"><HubSidebar /></aside>

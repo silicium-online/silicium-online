@@ -17,7 +17,7 @@ const pending = new Map();
 // The files the hub needs to appear, and the ones needed to start a machine without a connection.
 // Showcases and the other ROMs are stored when they are used.
 const isBasic = (path) => /^(index\.html|assets\/.*\.(js|css))$/.test(path);
-const isCommon = (path) => /^(index\.html|assets\/.*|core\/.*|roms\/aros.*|showcases\/index\.json)$/.test(path);
+const isCommon = (path) => /^(index\.html|assets\/.*|core\/amiga.*|roms\/aros.*|showcases\/index\.json)$/.test(path);
 
 // Files are stored under their checksum. An update only has to download what has changed.
 const keyOf = (path) => new URL(`${path}?${files[path]}`, scope).href;

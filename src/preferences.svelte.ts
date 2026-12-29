@@ -10,10 +10,12 @@ const settings = {
         hibernation: ['none', 'snapshot']           // What is saved in addition to the disks and settings when a machine is closed
     },
     appearance: {
+        colorTheme: ['default', 'solaris'],
         colorScheme: ['system', 'light', 'dark'],
         font: ['system', 'classic', 'futuristic'],
         resizing: ['letterbox', 'stretch', 'crop'],
         statusBar: ['windows', 'always', 'never'],
+        controls: ['standard', 'compact'],
         toolbar: ['large', 'small']
     },
     emulator: {
@@ -82,8 +84,8 @@ class Preferences {
 
     // Tells the style sheet about the settings (see app.css)
     private applyAppearance() {
-        const { colorScheme, font, toolbar } = this.appearance;
-        Object.assign(document.documentElement.dataset, { colorScheme, font, toolbar });
+        const { colorTheme, colorScheme, font, toolbar } = this.appearance;
+        Object.assign(document.documentElement.dataset, { colorTheme, colorScheme, font, toolbar });
     }
 }
 

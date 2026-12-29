@@ -127,7 +127,7 @@ class Amiga {
 
         // The user has left the machine in the meantime
         if (session !== this.session) {
-            core._shutdown();
+            core._closeEmulator();
             return;
         }
 
@@ -180,7 +180,7 @@ class Amiga {
         this.audio?.suspend().catch(() => { });
         if (this.loaded) {
             this.video.release();
-            this.core._shutdown();
+            this.core._closeEmulator();
         }
         this.core = this.video = undefined!;
         this.ready = Promise.resolve();
