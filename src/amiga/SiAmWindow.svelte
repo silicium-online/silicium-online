@@ -1,5 +1,8 @@
 <!-- The window of SiAmiga (see SiAmWindow.qml) -->
 <script lang="ts">
+    import { onMount } from 'svelte';
+    import { router } from '../router.svelte';
+    import type { Machine } from '../hub/library.svelte';
     import SuDialog from '../sulfur/SuDialog.svelte';
     import SiWindow from '../emulator/SiWindow.svelte';
     import SiAmMenu from './SiAmMenu.svelte';
@@ -12,6 +15,16 @@
     import { actions } from './SiAmActions.svelte';
     import help from '../assets/help.png';
     import icon from '../assets/app-va.png';
+
+    let { machine }: { machine?: Machine } = $props();
+
+    // Ask before unsaved disks are lost
+    onMount(() => {
+        actions.request = null;
+        amiga.error = '';
+        router.guard = (proceed) => actions.mayClose(proceed);
+        return () => router.guard = undefined;
+    });
 
     const dialogOpen = $derived(!!actions.request || !!amiga.error || actions.showAbout);
 
@@ -36,6 +49,7 @@
     }
 </script>
 
+<svelte:head><title>{machine ? `${machine.manifest.name} - ` : ''}Silicium Online</title></svelte:head>
 <svelte:window onkeydown={(e) => onkey(e, true)} onkeyup={(e) => onkey(e, false)} {onbeforeunload}
                onblur={() => amiga.releaseKeys()} onpointerup={() => amiga.unblockAudio()} />
 <svelte:document onfullscreenchange={() => actions.fullscreen = !!document.fullscreenElement} />
@@ -44,8 +58,10 @@
     {#snippet menu()}<SiAmMenu />{/snippet}
     {#snippet toolbar()}<SiAmToolbar />{/snippet}
     {#snippet statusBar()}<SiAmStatusbar />{/snippet}
-    <SiAmCanvas />
-    {#if !amiga.poweredOn}<SiAmStart />{/if}
+    <SiAmCanvas {machine} />
+    {#if !amiga.poweredOn}
+        {#if machine}<div class="absolute inset-0 bg-black"></div>{:else}<SiAmStart />{/if}
+    {/if}
     <SiAmDropOverlay />
 </SiWindow>
 

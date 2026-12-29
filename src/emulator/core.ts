@@ -13,7 +13,11 @@ export interface Core {
     _free(ptr: number): void;
 
     _launch(): number;
+    _shutdown(): void;              // Frees the memory. The last function to be called.
     _getLastError(): number;
+    _writeFile(path: number, ptr: number, size: number): number;
+    _loadVm(path: number): number;
+    _getLoadError(): number;
     _run(): number;
     _pause(): number;
     _powerOff(): number;

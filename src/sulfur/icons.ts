@@ -18,8 +18,14 @@ export const icons = {
     'speaker-slash': '\ue45a',
     'warning-circle': '\ue4e2',
     'caret-up-down': '\ue140',
+    'caret-left': '\ue138',
     'caret-right': '\ue13a',
+    'caret-down': '\ue136',
     'info': '\ue2ce',
+    'lock': '\ue2fa',
+    'plus': '\ue3d4',
+    'house': '\ue2c2',
+    'sidebar-simple': '\uec24',
 };
 
 export type Icon = keyof typeof icons;

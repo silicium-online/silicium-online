@@ -1,6 +1,7 @@
 <!-- Shows a drop zone for each drive while a file is dragged over the page -->
 <script lang="ts">
     import { fly } from 'svelte/transition';
+    import { amiga } from './amiga.svelte';
     import { actions } from './SiAmActions.svelte';
     import drop35 from '../assets/drop-35.png';
 
@@ -32,11 +33,11 @@
 
 {#if active}
     <div class="absolute inset-x-0 top-4 z-30 flex justify-center gap-2" transition:fly={{ y: -140, duration: 350 }}>
-        {#each [0, 1] as nr}
-            <div data-drive={nr} class="bg-surface border-background text-primary flex size-32 flex-col items-center rounded-su border p-2 {zone === nr ? '' : 'opacity-90'}">
+        {#each amiga.drives as drive, nr}
+            {#if drive.connected}<div data-drive={nr} class="bg-surface border-background text-primary flex size-32 flex-col items-center rounded-su border p-2 {zone === nr ? '' : 'opacity-90'}">
                 <img src={drop35} alt="" class="pointer-events-none min-h-0 flex-1 dark:invert {zone === nr ? 'opacity-80' : 'opacity-60'}">
                 <span class="pointer-events-none">Df{nr}</span>
-            </div>
+            </div>{/if}
         {/each}
     </div>
 {/if}

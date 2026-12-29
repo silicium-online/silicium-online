@@ -1,0 +1,111 @@
+// Stores the user's machines in the private file system of the browser. Each machine is a
+// folder named *.rvm, with the same contents as in the desktop app.
+
+import { manifestFile, parseManifest, stripIllegalCharacters, writeManifest, type Manifest, type RVMFile } from './rvm';
+
+const suffix = '.rvm';
+
+export type StoredMachine = { id: string, manifest: Manifest };
+
+async function machinesFolder() {
+    try {
+        const root = await navigator.storage.getDirectory();
+        return await root.getDirectoryHandle('machines', { create: true });
+    } catch {
+        throw new Error('This browser does not allow the page to store files. This is often the case in private windows.');
+    }
+}
+
+const machineFolder = async (id: string) => (await machinesFolder()).getDirectoryHandle(id + suffix);
+
+async function readFolder(folder: FileSystemDirectoryHandle, prefix = ''): Promise<RVMFile[]> {
+
+    const files: RVMFile[] = [];
+    for await (const [name, handle] of folder.entries()) {
+        if (handle.kind === 'directory') {
+            files.push(...await readFolder(handle as FileSystemDirectoryHandle, `${prefix}${name}/`));
+        } else {
+            const file = await (handle as FileSystemFileHandle).getFile();
+            files.push({ path: prefix + name, data: new Uint8Array(await file.arrayBuffer()) });
+        }
+    }
+    return files;
+}
+
+async function readFile(folder: FileSystemDirectoryHandle, path: string) {
+    const parts = path.split('/');
+    for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part);
+    return (await folder.getFileHandle(parts.at(-1)!)).getFile();
+}
+
+async function writeFile(folder: FileSystemDirectoryHandle, path: string, data: Uint8Array) {
+
+    const parts = path.split('/');
+    for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part, { create: true });
+    const stream = await (await folder.getFileHandle(parts.at(-1)!, { create: true })).createWritable();
+    try {
+        await stream.write(data as Uint8Array<ArrayBuffer>);
+        await stream.close();                                   // The file changes at this point, not earlier
+    } catch (e) {
+        await stream.abort().catch(() => { });
+        if ((e as Error).name === 'QuotaExceededError') throw new Error('There is not enough space left in the browser.');
+        throw e;
+    }
+}
+
+// Lists all machines. Folders without a valid manifest are skipped.
+export async function listMachines(): Promise<StoredMachine[]> {
+
+    const machines: StoredMachine[] = [];
+    for await (const [name, handle] of (await machinesFolder()).entries()) {
+        if (handle.kind !== 'directory' || !name.endsWith(suffix)) continue;
+        try {
+            const file = await readFile(handle as FileSystemDirectoryHandle, manifestFile);
+            machines.push({ id: name.slice(0, -suffix.length), manifest: parseManifest(await file.text()) });
+        } catch {
+            console.warn(`${name} is not a valid machine.`);
+        }
+    }
+    return machines;
+}
+
+export const readMachine = async (id: string) => readFolder(await machineFolder(id));
+export const readMachineFile = async (id: string, path: string) => readFile(await machineFolder(id), path);
+
+// Creates a machine. The folder is named after the machine and gets a number if the name is taken.
+export async function createMachine(manifest: Manifest, files: RVMFile[]): Promise<StoredMachine> {
+
+    const folder = await machinesFolder();
+    const taken = new Set<string>();
+    for await (const name of folder.keys()) taken.add(name.toLowerCase());
+
+    // Don't create hidden files
+    const base = stripIllegalCharacters(manifest.name).replace(/^[. ]+/, '').slice(0, 100) || 'Untitled';
+    let id = base;
+    for (let nr = 2; taken.has((id + suffix).toLowerCase()); nr++) id = `${base} ${nr}`;
+
+    const target = await folder.getDirectoryHandle(id + suffix, { create: true });
+    try {
+        for (const file of files) if (file.path !== manifestFile) await writeFile(target, file.path, file.data);
+
+        // The manifest comes last, because it turns the folder into a machine
+        await writeFile(target, manifestFile, writeManifest(manifest));
+    } catch (e) {
+        await folder.removeEntry(id + suffix, { recursive: true }).catch(() => { });
+        throw e;
+    }
+    return { id, manifest };
+}
+
+export async function saveManifest(id: string, manifest: Manifest) {
+    await writeFile(await machineFolder(id), manifestFile, writeManifest(manifest));
+}
+
+export async function deleteMachine(id: string) {
+    await (await machinesFolder()).removeEntry(id + suffix, { recursive: true });
+}
+
+// Asks the browser not to delete the machines when it runs out of space
+export async function requestPersistence() {
+    if (!await navigator.storage.persisted()) await navigator.storage.persist();
+}

@@ -6,10 +6,16 @@
     src: url('./assets/icons.woff') format('woff');
 }
 
+/* The fonts of the showcases */
+@font-face { font-family: 'Sofia Extra'; src: url('./assets/sofia-extra.woff') format('woff'); font-weight: 100 900; }
+@font-face { font-family: 'Sofia Semi'; src: url('./assets/sofia-semi.woff') format('woff'); font-weight: 100 900; }
+
 /* The font sizes and dimensions of Sulfur's Style.qml */
 @theme {
     --font-sans: system-ui, sans-serif;
     --font-icons: 'Icons';
+    --font-showcase-title: 'Sofia Extra', sans-serif;
+    --font-showcase: 'Sofia Semi', sans-serif;
     --text-tiny: 10px;
     --text-small: 11px;
     --text-regular: 13px;
@@ -35,6 +41,14 @@
 }
 @utility su-fill-accent-down {
     background: linear-gradient(var(--su-accent-elevated-top), var(--su-accent-elevated-bottom));
+}
+
+/* A dark translucent box, which floats above other content (SuOverlay) */
+@utility overlay-box {
+    background: #000000c0;
+    border: 1px solid #ffffff50;
+    border-radius: 5px;
+    box-shadow: 0 4px 12px #00000080;
 }
 
 /* The frame of a push button (SuBezel) */

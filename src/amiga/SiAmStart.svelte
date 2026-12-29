@@ -1,8 +1,5 @@
-<!-- Shown while the machine is switched off -->
+<!-- Shown while an Amiga without any disks is switched off -->
 <script lang="ts">
-    import SuButton from '../sulfur/SuButton.svelte';
-    import SuSymbol from '../sulfur/SuSymbol.svelte';
-    import { amiga } from './amiga.svelte';
     import { actions } from './SiAmActions.svelte';
     import drop35 from '../assets/drop-35.png';
 </script>
@@ -14,8 +11,5 @@
         <span class="text-huge mt-4">Drop a disk here</span>
         <span class="mt-1 text-white/60">or click to choose an ADF file</span>
     </button>
-    <SuButton id="start" enabled={amiga.loaded && !actions.loading} onclick={() => actions.runBatman()}>
-        <span class="text-primary flex items-center gap-1"><SuSymbol symbol="play-circle" />{actions.loading ? 'Loading...' : 'Run the demo Batman Rises'}</span>
-    </SuButton>
     <p class="text-small max-w-80 text-white/50">Your disk stays on this computer. The virtual Amiga uses the free AROS ROM, so not all programs work.</p>
 </div>

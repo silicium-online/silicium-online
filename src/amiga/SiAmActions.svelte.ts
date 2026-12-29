@@ -1,7 +1,6 @@
 // Central definition of all actions of the window (see SiAmActions.qml)
 
 import { amiga, type Disk } from './amiga.svelte';
-import { fetchBytes } from '../emulator/core';
 
 export type Request = { title: string, text: string, okLabel: string, accept: () => void };
 
@@ -14,7 +13,6 @@ class Actions {
     showStatusBar = $state(true);
     showAbout = $state(false);
     fullscreen = $state(false);
-    loading = $state(false);                        // A demo is being downloaded
     request = $state<Request | null>(null);         // The question the user has to answer
 
     // Runs 'proceed', after asking first if one of the drives holds an unsaved disk
@@ -32,7 +30,9 @@ class Actions {
     // Inserts files, starting with the given drive. A machine that is switched off starts.
     insertFiles(nr: number, files: File[]) {
 
-        const chosen = files.slice(0, 2 - nr);
+        // Fill up the drives that follow, too
+        const free = amiga.drives.slice(nr).filter((drive) => drive.connected).length;
+        const chosen = files.slice(0, Math.max(free, 1));
         if (chosen.length === 0) return;
 
         const large = chosen.find((file) => file.size > maxDiskSize);
@@ -42,7 +42,7 @@ class Actions {
         }
 
         const start = !amiga.poweredOn;
-        if (start) amiga.startAudio().catch((e: Error) => console.error(e));
+        if (start) amiga.prepareAudio();
 
         this.proceedWithUnsavedDisk(chosen.map((_, i) => nr + i), async () => {
 
@@ -71,24 +71,17 @@ class Actions {
         this.proceedWithUnsavedDisk([nr], () => amiga.ejectDisk(nr));
     }
 
-    runBatman() {
+    // Inserts one of the disks that belong to the machine
+    insertMedium(nr: number, disk: Disk) {
+        this.proceedWithUnsavedDisk([nr], () => amiga.insertDisk(nr, disk));
+    }
 
-        // The sound has to be started right after the click
-        amiga.startAudio().catch((e: Error) => console.error(e));
-
-        this.proceedWithUnsavedDisk([0, 1], async () => {
-
-            this.loading = true;
-            try {
-                const names = ['Batman_Rises_disk1.adf', 'Batman_Rises_disk2.adf'];
-                const disks = await Promise.all(names.map((name) => fetchBytes('showcases/batman.rvm/workspace/' + name)));
-                for (const [i, data] of disks.entries()) await amiga.insertDisk(i, { name: names[i], data });
-                await amiga.run();
-            } catch (e) {
-                amiga.error = (e as Error).message;
-            }
-            this.loading = false;
-        });
+    // Called before the machine is closed. Returns false if the user has to answer a question first.
+    mayClose(proceed: () => void) {
+        this.request = null;
+        this.proceedWithUnsavedDisk([0, 1], () => { });
+        if (this.request) (this.request as Request).accept = proceed;
+        return !this.request;
     }
 
     toggleFullscreen() {

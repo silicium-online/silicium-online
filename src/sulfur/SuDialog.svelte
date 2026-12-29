@@ -8,9 +8,17 @@
 
     let dialog: HTMLDialogElement;
     $effect(() => dialog.showModal());
+
+    // The owner removes the dialog in 'onclose'. The 'close' event of the browser is not used,
+    // because it may arrive so late that it would remove the next dialog, too.
+    function finish(accepted = false) {
+        const action = accepted ? onaccept : undefined;
+        onclose();
+        action?.();
+    }
 </script>
 
-<dialog bind:this={dialog} aria-labelledby="dialog-title" {onclose}
+<dialog bind:this={dialog} aria-labelledby="dialog-title" oncancel={(e) => { e.preventDefault(); finish(); }}
         class="bg-surface border-surface-border text-primary m-auto w-105 max-w-[calc(100vw-32px)] rounded-su border p-4 shadow-2xl backdrop:bg-transparent">
     <div class="flex gap-4">
         <img src={image} alt="" class="size-14 shrink-0 object-contain">
@@ -21,8 +29,8 @@
     </div>
     <div class="mt-4 flex justify-end gap-2">
         {#if cancelable}
-            <SuButton onclick={() => dialog.close()}>Cancel</SuButton>
+            <SuButton onclick={() => finish()}>Cancel</SuButton>
         {/if}
-        <SuButton accent onclick={() => { dialog.close(); onaccept?.(); }}>{okLabel}</SuButton>
+        <SuButton accent onclick={() => finish(true)}>{okLabel}</SuButton>
     </div>
 </dialog>

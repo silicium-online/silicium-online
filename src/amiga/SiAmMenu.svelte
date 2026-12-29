@@ -1,15 +1,21 @@
 <script lang="ts">
     import SuMenuBar from '../sulfur/SuMenuBar.svelte';
     import { separator, type MenuItem } from '../sulfur/menu';
+    import { router } from '../router.svelte';
     import { amiga } from './amiga.svelte';
     import { actions } from './SiAmActions.svelte';
 
     const on = $derived(amiga.poweredOn);
 
+    // The disks that belong to the machine
+    const included = (nr: number): MenuItem[] => amiga.media.length === 0 ? [] :
+        [separator, ...amiga.media.map((disk) => ({ text: disk.name, action: () => actions.insertMedium(nr, disk) }))];
+
     function driveMenu(nr: number): MenuItem[] {
         const drive = amiga.drives[nr];
         return [
             { text: 'Insert...', action: () => actions.chooseDisk(nr) },
+            ...included(nr),
             separator,
             { text: 'Eject', enabled: drive.hasDisk, action: () => actions.ejectDisk(nr) },
             { text: 'Export...', enabled: drive.hasDisk, action: () => amiga.exportDisk(nr) },
@@ -20,7 +26,9 @@
 
     const menus = $derived([
         { title: 'Machine', items: [
-            { text: 'About', action: () => actions.showAbout = true }
+            { text: 'About', action: () => actions.showAbout = true },
+            separator,
+            { text: 'Back to the Hub', action: () => router.open('#/') }
         ] },
         { title: 'Edit', items: [
             { text: 'Capture Mouse', enabled: on && amiga.ports.includes('mouse'), action: () => amiga.captureMouse() },
@@ -38,8 +46,7 @@
             separator,
             { text: 'Full Screen', checked: actions.fullscreen, action: () => actions.toggleFullscreen() }
         ] },
-        { title: 'Df0', items: driveMenu(0) },
-        { title: 'Df1', items: driveMenu(1) },
+        ...amiga.drives.flatMap((drive, nr) => drive.connected ? [{ title: `Df${nr}`, items: driveMenu(nr) }] : []),
         { title: 'Keyboard', items: [
             { text: 'Reset Keyboard Handler', enabled: on, action: () => amiga.releaseKeys() }
         ] }

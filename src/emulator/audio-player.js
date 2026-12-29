@@ -9,7 +9,13 @@ class AudioPlayer extends AudioWorkletProcessor {
 
     constructor() {
         super();
-        this.port.onmessage = (e) => { this.chunks.push(e.data); this.pending--; };
+        this.port.onmessage = (e) => {
+
+            // An empty message drops all samples
+            if (e.data === null) { this.chunks = []; this.pos = 0; return; }
+            this.chunks.push(e.data);
+            this.pending--;
+        };
     }
 
     process(inputs, outputs) {

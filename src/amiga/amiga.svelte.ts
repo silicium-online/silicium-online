@@ -4,14 +4,16 @@ import { fetchBytes, loadCore } from '../emulator/core';
 import { Video } from '../emulator/video';
 import audioPlayer from '../emulator/audio-player.js?url&no-inline';
 import type { AmigaCore } from './core';
+import type { RVMFile } from '../hub/rvm';
+import { aros } from './roms';
 import { amigaKeys, joystickKeys, mouseButtons } from './keys';
 
 export type Device = 'none' | 'mouse' | 'keys';
 export type Disk = { name: string, data: Uint8Array };
-export type Drive = { name: string, hasDisk: boolean, modified: boolean, protected: boolean, motor: boolean, writing: boolean, track: number };
+export type Drive = { name: string, connected: boolean, hasDisk: boolean, modified: boolean, protected: boolean, motor: boolean, writing: boolean, track: number };
 
 const emptyDrive = (): Drive =>
-    ({ name: '', hasDisk: false, modified: false, protected: false, motor: false, writing: false, track: 0 });
+    ({ name: '', connected: false, hasDisk: false, modified: false, protected: false, motor: false, writing: false, track: 0 });
 
 // The visible part of the picture (PAL)
 const cutout = { x: 320, y: 26, w: 1384, h: 286 };
@@ -28,6 +30,8 @@ class Amiga {
 
     // The state of the page
     loaded = $state(false);
+    starting = $state(false);               // The machine is being set up
+    media = $state.raw<Disk[]>([]);         // All disks that belong to the machine
     silent = $state(false);                 // The browser still blocks the sound
     mouseCaptured = $state(false);
     ports = $state<[Device, Device]>(['mouse', 'keys']);
@@ -36,35 +40,93 @@ class Amiga {
     private core!: AmigaCore;
     private video!: Video;
     private canvas!: HTMLCanvasElement;
-    private audio?: AudioContext;
+    private audio?: AudioContext;            // Shared by all machines
+    private player?: Promise<AudioWorkletNode>;
     private lastTick = 0;
     private pressed = new Set<string>();
     private ready: Promise<void> = Promise.resolve();
+    private frame = 0;
+    private timer = 0;
+    private session = 0;                    // Changes when the machine is closed
 
-    // Loads the emulator in the background. All other functions wait for it.
-    launch(canvas: HTMLCanvasElement) {
+    // Loads the emulator in the background. All other functions wait for it. Each machine gets an
+    // emulator of its own, so nothing is left over from the previous one.
+    open(canvas: HTMLCanvasElement, name = '', files?: Promise<RVMFile[]>) {
+        const session = ++this.session;
         this.canvas = canvas;
-        this.ready = this.load();
-        this.ready.catch((e: Error) => this.error = e.message);
+        this.starting = !!files;
+        this.ready = this.load(session, name, files);
+        this.ready.catch((e: Error) => {
+            if (session !== this.session) return;
+            this.starting = false;
+            this.error = e.message;
+        });
     }
 
-    private async load() {
+    private async load(session: number, name: string, files?: Promise<RVMFile[]>) {
 
         if (!crossOriginIsolated) throw new Error('Threads are not available. The server has to send two special headers (see vite.config.ts).');
 
-        const [core, rom, ext] = await Promise.all([
-            loadCore<AmigaCore>('amiga'), fetchBytes('roms/aros-svn55696-rom.bin'), fetchBytes('roms/aros-svn55696-ext.bin')]);
+        const [core, rom, ext, rvm] = await Promise.all([
+            loadCore<AmigaCore>('amiga'), fetchBytes(aros.rom.path), fetchBytes(aros.ext.path), files]);
+
+        // The user has left the machine in the meantime
+        if (session !== this.session) {
+            core._shutdown();
+            return;
+        }
+
         this.core = core;
         this.check(core._launch());
         this.pass(rom, (ptr, size) => core._loadRom(ptr, size));
         this.pass(ext, (ptr, size) => core._loadExt(ptr, size));
-        this.check(core._setMemory(1024, 512, 0));
-        this.check(core._connectDrive(1));
         this.video = new Video(core, this.canvas, cutout);
         this.loaded = true;
 
-        requestAnimationFrame(this.tick);
-        setInterval(() => this.updateStatus(), 100);
+        if (rvm) {
+
+            // The names of the disks are only used for the files the user exports
+            this.media = rvm.filter((file) => file.path.startsWith('media/')).map(({ path, data }) => ({ name: path.slice(6), data }));
+            this.drives.forEach((drive, i) => drive.name = `${name}${i ? ` (Df${i})` : ''}`);
+
+            const folder = '/machines/machine.rvm';
+            for (const { path, data } of rvm) {
+                this.passText(`${folder}/${path}`, (name) => this.pass(data, (ptr, size) => core._writeFile(name, ptr, size)));
+            }
+            this.passText(folder, (path) => this.check(core._loadVm(path)));
+
+        } else {
+
+            this.check(core._setMemory(1024, 512, 0));
+            this.check(core._connectDrive(1));
+        }
+
+        this.frame = requestAnimationFrame(this.tick);
+        this.timer = window.setInterval(() => this.updateStatus(), 100);
+        this.connectAudio(session).catch((e: Error) => console.error(e));
+    }
+
+    // Stops the emulator and frees its memory
+    close() {
+
+        this.session++;
+        cancelAnimationFrame(this.frame);
+        clearInterval(this.timer);
+        if (document.pointerLockElement) document.exitPointerLock();
+        this.audio?.suspend().catch(() => { });
+        if (this.loaded) {
+            this.video.release();
+            this.core._shutdown();
+        }
+        this.core = this.video = undefined!;
+        this.ready = Promise.resolve();
+
+        this.poweredOn = this.paused = this.warping = this.loaded = this.starting = this.silent = this.mouseCaptured = false;
+        this.powerLed = this.mhz = this.lastTick = 0;
+        this.drives = [emptyDrive(), emptyDrive()];
+        this.media = [];
+        this.ports = ['mouse', 'keys'];
+        this.pressed.clear();
     }
 
     // Throws an exception if a function of the core has failed
@@ -79,18 +141,34 @@ class Amiga {
         try { this.check(fn(ptr, bytes.length)); } finally { this.core._free(ptr); }
     }
 
+    // Copies a text into the emulator's memory and hands it over to a function
+    private passText(text: string, fn: (ptr: number) => void) {
+        const size = this.core.lengthBytesUTF8(text) + 1;
+        const ptr = this.core._malloc(size);
+        this.core.stringToUTF8(text, ptr, size);
+        try { fn(ptr); } finally { this.core._free(ptr); }
+    }
+
     // Runs an action of the user and reports errors
     private async perform(action: () => void) {
-        try { await this.ready; action(); } catch (e) { this.error = (e as Error).message; }
+        const session = this.session;
+        try {
+            await this.ready;
+            if (session !== this.session) return;
+            action();
+        } catch (e) {
+            if (session !== this.session) return;
+            this.error = (e as Error).message;
+        }
         if (this.loaded) this.updateStatus();
     }
 
     // Called once per screen refresh
     private tick = (now: number) => {
-        requestAnimationFrame(this.tick);
+        this.frame = requestAnimationFrame(this.tick);
         this.lastTick = now;
-        if (!this.poweredOn) return;
-        this.video.draw();
+        if (!this.poweredOn && !this.starting) return;
+        if (this.poweredOn) this.video.draw();
         this.core._wakeUp();
     };
 
@@ -111,7 +189,13 @@ class Amiga {
         this.powerLed = next();
         this.mhz = next();
         p += 3;
+        const progress = next();
+        if (this.starting && progress) {
+            this.starting = false;
+            if (progress < 0) this.error = this.core.UTF8ToString(this.core._getLoadError());
+        }
         for (const drive of this.drives) {
+            drive.connected = !!next();
             drive.hasDisk = !!next();
             drive.modified = !!next();
             drive.protected = !!next();
@@ -126,34 +210,57 @@ class Amiga {
     //
 
     // Browsers only allow sound after a click or a key press. Has to be called from there.
-    async startAudio() {
+    prepareAudio() {
 
         if (!this.audio) {
-
             const audio = this.audio = new AudioContext();
             audio.onstatechange = () => this.silent = audio.state !== 'running';
             this.silent = audio.state !== 'running';
-            await Promise.all([this.ready, audio.audioWorklet.addModule(audioPlayer)]);
-            this.core._setSampleRate(audio.sampleRate);
+        }
 
-            const player = new AudioWorkletNode(audio, 'audio-player', { outputChannelCount: [2] });
-            player.port.onmessage = () => {
+        // The promise stays open for as long as the browser blocks the sound
+        if (this.audio.state !== 'running') this.audio.resume().catch(() => { });
+    }
+
+    // Connects the emulator with the speakers
+    private async connectAudio(session: number) {
+
+        this.prepareAudio();
+        this.player ??= this.createPlayer(this.audio!);
+        const player = await this.player;
+        if (session !== this.session) return;
+
+        // Drop the last samples of the previous machine
+        player.port.postMessage(null);
+        this.core._setSampleRate(this.audio!.sampleRate);
+    }
+
+    private async createPlayer(audio: AudioContext) {
+
+        await audio.audioWorklet.addModule(new URL(audioPlayer, document.baseURI));
+
+        // The player asks for the next samples
+        const player = new AudioWorkletNode(audio, 'audio-player', { outputChannelCount: [2] });
+        player.port.onmessage = () => {
+
+            let chunk = new Float32Array(2048);
+            if (this.loaded) {
                 const pos = this.core._readAudio() >> 2;
-                const chunk = this.core.HEAPF32.slice(pos, pos + 2048);
-                player.port.postMessage(chunk, [chunk.buffer]);
+                chunk = this.core.HEAPF32.slice(pos, pos + 2048);
 
                 // Keep the emulator running in a background tab, where no pictures are drawn. A second
                 // wake-up in a visible tab would make the emulator skip pictures on a 60 Hz screen.
                 if (performance.now() - this.lastTick > 100) this.core._wakeUp();
-            };
-            player.connect(audio.destination);
-        }
-        if (this.audio.state !== 'running') await this.audio.resume();
+            }
+            player.port.postMessage(chunk, [chunk.buffer]);
+        };
+        player.connect(audio.destination);
+        return player;
     }
 
     // Called on all clicks and key presses. Starts the sound if the browser has blocked it.
     unblockAudio() {
-        if (this.silent) this.startAudio().catch(() => { });
+        if (this.silent) this.prepareAudio();
     }
 
     //
@@ -161,7 +268,7 @@ class Amiga {
     //
 
     run() {
-        this.startAudio().catch((e: Error) => console.error(e));
+        this.prepareAudio();
         return this.perform(() => this.check(this.core._run()));
     }
 
@@ -185,11 +292,7 @@ class Amiga {
     insertDisk(nr: number, disk: Disk) {
         return this.perform(() => {
 
-            const { core } = this;
-            const size = core.lengthBytesUTF8(disk.name) + 1;
-            const name = core._malloc(size);
-            core.stringToUTF8(disk.name, name, size);
-            try { this.pass(disk.data, (ptr, size) => core._insertDisk(nr, name, ptr, size)); } finally { core._free(name); }
+            this.passText(disk.name, (name) => this.pass(disk.data, (ptr, size) => this.core._insertDisk(nr, name, ptr, size)));
             this.drives[nr].name = disk.name;
         });
     }

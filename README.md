@@ -14,7 +14,8 @@ https://silicium-online.github.io.
   compiled to WebAssembly.
 - The user interface is written in TypeScript with
   [Svelte](https://svelte.dev) and [Tailwind CSS](https://tailwindcss.com).
-- Everything runs on your computer. The disks you open are not uploaded.
+- Everything runs on your computer. Your virtual machines are stored by the
+  browser, in the same format as in the desktop app (RVM). Nothing is uploaded.
 
 The original ROMs of the Amiga are not included. The free
 [AROS](https://github.com/aros-development-team/AROS) ROM is used instead, which
@@ -55,10 +56,14 @@ browsers don't allow threads, and the emulator doesn't start.
 | `cores` | The emulators and their libraries, copied from Silicium |
 | `bridge` | The functions the page calls, one file per emulator |
 | `public` | ROMs, showcases, and the compiled emulators |
+| `src/hub` | The library of virtual machines, and the format they are stored in |
 | `src/emulator` | Everything the emulators have in common |
 | `src/amiga` | The parts of the Amiga |
 | `src/sulfur` | The controls, modeled on Sulfur, the toolkit of Silicium |
-| `tools` | Scripts that create the colors and icons from Silicium's sources |
+| `tools` | Scripts that create the colors, icons, and fonts from Silicium's sources |
+
+Run `tools/make-showcases.py` after adding or changing a showcase. It updates the
+list that is read by the page.
 
 The only difference between `cores` and the original is that `PAGE_SIZE` is
 called `PAGE_BYTES` in `Eeprom.h` and `Eeprom.cpp`, because Emscripten already

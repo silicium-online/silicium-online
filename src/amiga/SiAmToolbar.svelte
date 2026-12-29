@@ -2,6 +2,7 @@
     import SuBarGroup from '../sulfur/SuBarGroup.svelte';
     import SuBarButton from '../sulfur/SuBarButton.svelte';
     import type { Icon } from '../sulfur/icons';
+    import { router } from '../router.svelte';
     import { amiga, type Device } from './amiga.svelte';
     import { actions } from './SiAmActions.svelte';
 
@@ -16,9 +17,10 @@
 </script>
 
 <div class="flex items-center justify-between">
-    <SuBarGroup>
-        <SuBarButton symbol="folder-open" text="Insert Disk" onclick={() => actions.chooseDisk(0)} />
-    </SuBarGroup>
+    <div class="flex gap-1">
+        <SuBarGroup><SuBarButton symbol="house" text="Back to the Hub" onclick={() => router.open('#/')} /></SuBarGroup>
+        <SuBarGroup><SuBarButton symbol="folder-open" text="Insert Disk" onclick={() => actions.chooseDisk(0)} /></SuBarGroup>
+    </div>
     <SuBarGroup>
         <SuBarButton symbol={deviceIcon(0)} text="Control Port 1" items={deviceItems(0)} />
         <SuBarButton symbol={deviceIcon(1)} text="Control Port 2" items={deviceItems(1)} />

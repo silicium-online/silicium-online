@@ -1,0 +1,75 @@
+<!-- The window of the hub (see HubWindow.qml) -->
+<script lang="ts">
+    import { fade } from 'svelte/transition';
+    import SuBarGroup from '../sulfur/SuBarGroup.svelte';
+    import SuBarButton from '../sulfur/SuBarButton.svelte';
+    import SuDialog from '../sulfur/SuDialog.svelte';
+    import HubMenu from './HubMenu.svelte';
+    import HubSidebar from './HubSidebar.svelte';
+    import HubPreview from './HubPreview.svelte';
+    import HubSplash from './HubSplash.svelte';
+    import { library } from './library.svelte';
+    import { actions } from './HubActions.svelte';
+    import background from '../assets/background.jpg';
+    import help from '../assets/help.png';
+    import icon from '../assets/app-si.png';
+    import drop35 from '../assets/drop-35.png';
+
+    let dragging = $state(false);
+
+    function ondragover(e: DragEvent) {
+        if (!e.dataTransfer?.types.includes('Files')) return;
+        e.preventDefault();
+        dragging = true;
+    }
+
+    function ondrop(e: DragEvent) {
+        if (!dragging) return;
+        e.preventDefault();
+        dragging = false;
+        actions.create([...e.dataTransfer?.files ?? []]);
+    }
+</script>
+
+<svelte:head><title>Silicium Online</title></svelte:head>
+<svelte:window {ondragover} {ondrop} ondragleave={(e) => { if (!e.relatedTarget) dragging = false; }} />
+
+<div class="flex h-full flex-col">
+    <header class="bg-toolbar border-toolbar-border z-20 flex flex-col gap-1 border-b p-2">
+        <HubMenu />
+        {#if actions.showToolbar}
+            <div class="flex gap-1">
+                <SuBarGroup><SuBarButton symbol="sidebar-simple" text="Sidebar" onclick={() => actions.showSidebar = !actions.showSidebar} /></SuBarGroup>
+                <SuBarGroup><SuBarButton symbol="plus" text="New Virtual Machine" onclick={() => actions.chooseFiles()} /></SuBarGroup>
+            </div>
+        {/if}
+    </header>
+    <div class="flex min-h-0 flex-1 max-sm:flex-col">
+        {#if actions.showSidebar}
+            <aside class="border-surface-border w-64 shrink-0 border-r max-sm:h-2/5 max-sm:w-full max-sm:border-r-0 max-sm:border-b"><HubSidebar /></aside>
+        {/if}
+        <main class="relative min-w-0 flex-1 overflow-hidden bg-cover bg-center" style:background-image="url({background})">
+            {#if library.current}
+                {#key library.current}<HubPreview machine={library.current} />{/key}
+            {:else}
+                <HubSplash />
+            {/if}
+            {#if dragging || actions.creating}
+                <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/80 text-white" transition:fade={{ duration: 200 }}>
+                    <img src={drop35} alt="" class="size-20 invert">
+                    <span class="text-huge font-bold">{actions.creating ? 'Creating the machine...' : 'Start in a New Machine'}</span>
+                </div>
+            {/if}
+        </main>
+    </div>
+</div>
+
+{#if library.error}
+    <SuDialog title="Something went wrong" text={library.error} image={help} onclose={() => library.error = ''} />
+{:else if actions.deleting}
+    <SuDialog title="Delete {actions.deleting.manifest.name}?" text="The machine and all its disks will be deleted. This can't be undone." image={help}
+              okLabel="Delete" cancelable onaccept={library.remove.bind(library, actions.deleting)} onclose={() => actions.deleting = null} />
+{:else if actions.showAbout}
+    <SuDialog title="Silicium Online" text={'C64, Amiga, and Atari 2600 Virtual Machines\nAn early version, which only runs the Amiga.\n\nCopyright (C) Dirk W. Hoffmann'}
+              image={icon} onclose={() => actions.showAbout = false} />
+{/if}

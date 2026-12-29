@@ -71,6 +71,9 @@ export class Video {
         this.mode = location('mode');
     }
 
+    // Browsers only allow a small number of contexts at the same time
+    release() { this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
+
     // Draws the latest picture if it is a new one
     draw(force = false) {
 

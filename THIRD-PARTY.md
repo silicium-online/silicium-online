@@ -30,6 +30,7 @@ not apply to them.
 | Component | Copyright | License | Remarks |
 |---|---|---|---|
 | [Phosphor Icons](https://phosphoricons.com) | Copyright (c) 2020-2021 Phosphor Icons | [MIT](licenses/MIT.txt) | Only contains the icons used by the page. |
+| [Sofia Sans](https://github.com/lettersoup/Sofia-Sans) | Copyright 2019 The Sofia Sans Project Authors | [OFL-1.1](licenses/OFL-1.1.txt) | Only contains the Latin characters. |
 
 ## ROMs
 
@@ -37,6 +38,7 @@ not apply to them.
 |---|---|---|---|
 | [AROS](https://github.com/aros-development-team/AROS) | Copyright (C) The AROS Development Team | [AROS Public License 1.1](licenses/APL-1.1.txt) | A free replacement for the Kickstart ROM. The source code is available under the terms of the AROS Public License at the address above. |
 | [DiagROM](https://github.com/ChuckyGang/DiagROMV2) | John Hertell | [Author's own terms (version 2), MIT with a request (version 1)](licenses/DiagROM.txt) | A diagnostic ROM for the Amiga. It is a part of the emulator core. |
+| [KickSlopStart](https://github.com/Thaolia/KickSlopStart) | Copyright (c) 2026 Thaolia | [MIT](licenses/MIT.txt) | A free replacement for the Kickstart 1.3 ROM, used by some of the showcases. |
 
 ## Trademarks
 

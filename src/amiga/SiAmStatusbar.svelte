@@ -23,11 +23,11 @@
 <div class="flex h-6.5 items-center gap-2 px-2">
     <img src={amiga.powerLed === 2 ? ledRed : amiga.powerLed === 1 ? ledBlack : ledGray} alt="Power LED" class="h-3 opacity-70">
     {#each amiga.drives as drive, i}
-        <div class="flex items-center gap-1" title={drive.hasDisk ? drive.name : undefined}>
+        {#if drive.connected}<div class="flex items-center gap-1" title={drive.hasDisk ? drive.name : undefined}>
             <img src={led(drive)} alt="Drive df{i}" class="h-3 opacity-70">
             <span class="text-tertiary text-small w-5 text-center">{drive.track}</span>
             {#if drive.hasDisk}{@render icon(drive.protected ? disk35wp : disk35)}{/if}
-        </div>
+        </div>{/if}
     {/each}
     {#if amiga.silent && amiga.poweredOn}
         <button class="text-secondary flex items-center gap-1" onclick={() => amiga.unblockAudio()}>

@@ -1,0 +1,34 @@
+<script lang="ts">
+    import SuMenuBar from '../sulfur/SuMenuBar.svelte';
+    import { separator } from '../sulfur/menu';
+    import { library } from './library.svelte';
+    import { actions } from './HubActions.svelte';
+    import { machineItems } from './menus';
+
+    const visit = (url: string) => window.open(url, '_blank', 'noopener');
+
+    const menus = $derived([
+        { title: 'Hub', items: [
+            { text: 'About Silicium Online', action: () => actions.showAbout = true }
+        ] },
+        { title: 'File', items: [
+            { text: 'New Virtual Machine...', action: () => actions.chooseFiles() }
+        ] },
+        { title: 'Machine', items: machineItems(library.current) },
+        { title: 'View', items: [
+            { text: 'Toolbar', checked: actions.showToolbar, action: () => actions.showToolbar = !actions.showToolbar },
+            { text: 'Sidebar', checked: actions.showSidebar, action: () => actions.showSidebar = !actions.showSidebar },
+            separator,
+            { text: 'Previous Machine', enabled: !!library.neighbor(-1), action: () => library.step(-1) },
+            { text: 'Next Machine', enabled: !!library.neighbor(1), action: () => library.step(1) },
+            separator,
+            { text: 'Full Screen', action: () => actions.toggleFullscreen() }
+        ] },
+        { title: 'Help', items: [
+            { text: 'Silicium Website', action: () => visit('https://dirkwhoffmann.github.io/Silicium') },
+            { text: 'Report an Issue', action: () => visit('https://github.com/silicium-online/silicium-online/issues') }
+        ] }
+    ]);
+</script>
+
+<SuMenuBar {menus} />

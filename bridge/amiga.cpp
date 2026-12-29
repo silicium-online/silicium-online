@@ -47,10 +47,31 @@ template <class F> static bool guarded(F &&fn)
 // State of the power LED (0 = off, 1 = dimmed, 2 = on)
 static std::atomic<int> powerLed = 0;
 
+// Progress of loadVm() (0 = loading, 1 = done, -1 = failed)
+static std::atomic<int> loadState = 0;
+
+// The reason why loadVm() has failed. Written before the state is set.
+static std::string loadError;
+
 // Called by the emulator thread
-static void onMessage(const void *, Message msg, std::exception_ptr)
+static void onMessage(const void *, Message msg, std::exception_ptr exception)
 {
     switch (msg.type) {
+
+        case Msg::WORKSPACE_LOADED:
+
+            loadState = 1;
+            break;
+
+        case Msg::RSH_ERROR:
+
+            if (loadState != 0) break;
+            loadError = "The setup script of the virtual machine contains an error.";
+            try { if (exception) std::rethrow_exception(exception); }
+            catch (std::exception &e) { loadError = e.what(); }
+            catch (...) { }
+            loadState = -1;
+            break;
 
         case Msg::POWER_LED_ON:     powerLed = 2; break;
         case Msg::POWER_LED_DIM:    powerLed = 1; break;
@@ -61,7 +82,22 @@ static void onMessage(const void *, Message msg, std::exception_ptr)
 
 static FloppyDriveAPI &drive(int nr) { return nr ? emu->df1 : emu->df0; }
 
+/* Stops all threads and lets the browser free the memory. Afterwards, no other function
+ * may be called. Emscripten has no such function. Its main thread waits forever for
+ * messages from other threads, which keeps the entire memory alive. The wait ends if it
+ * is woken up while pthread_self() returns 0, which means that there is no runtime.
+ */
+EM_JS(void, stopRuntime, (), {
+    const self = _pthread_self();
+    PThread.terminateAllThreads();
+    ABORT = true;
+    _pthread_self = () => 0;
+    Atomics.notify(HEAP32, self >> 2);
+});
+
 extern "C" {
+
+EMSCRIPTEN_KEEPALIVE void shutdown() { stopRuntime(); }
 
 EMSCRIPTEN_KEEPALIVE int texWidth() { return int(Tex::width); }
 EMSCRIPTEN_KEEPALIVE int texHeight() { return int(Tex::height); }
@@ -128,6 +164,28 @@ EMSCRIPTEN_KEEPALIVE const char *getLastError() { return lastError.c_str(); }
 // Machine
 //
 
+// Stores a file in the browser's memory, where the emulator can access it
+EMSCRIPTEN_KEEPALIVE bool writeFile(const char *path, const u8 *data, int size)
+{
+    return guarded([&] {
+
+        std::filesystem::create_directories(std::filesystem::path(path).parent_path());
+        std::ofstream file(path, std::ios::binary);
+        file.write((const char *)data, size);
+        if (!file) throw std::runtime_error(std::string("Can't write ") + path);
+    });
+}
+
+// Opens an RVM that has been stored with writeFile(). The emulator thread runs the
+// setup script and switches the machine on. The progress is part of getStatus().
+EMSCRIPTEN_KEEPALIVE bool loadVm(const char *path)
+{
+    loadState = 0;
+    return guarded([&] { emu->amiga.loadVm(path); });
+}
+
+EMSCRIPTEN_KEEPALIVE const char *getLoadError() { return loadError.c_str(); }
+
 EMSCRIPTEN_KEEPALIVE bool powerOff() { return guarded([] { emu->powerOff(); }); }
 EMSCRIPTEN_KEEPALIVE bool hardReset() { return guarded([] { emu->hardReset(); }); }
 EMSCRIPTEN_KEEPALIVE bool softReset() { return guarded([] { emu->softReset(); }); }
@@ -139,13 +197,13 @@ EMSCRIPTEN_KEEPALIVE bool setWarp(bool on)
 
 // Describes the state of the machine. The first numbers are the power state,
 // the pause state, the warp state, the power LED, the frequency in MHz, the
-// refresh rate, the CPU load, and the fill level of the audio buffer.
-// For each drive, they are followed by the presence of a disk, the
-// modification flag, the write protection flag, the motor, the write state,
-// and the track.
+// refresh rate, the CPU load, the fill level of the audio buffer, and the
+// progress of loadVm(). For each drive, they are followed by the connection
+// state, the presence of a disk, the modification flag, the write protection
+// flag, the motor, the write state, and the track.
 EMSCRIPTEN_KEEPALIVE const double *getStatus()
 {
-    static double status[8 + 2 * 6];
+    static double status[9 + 2 * 7];
     static double mhz = 0, then = 0;
     static i64 clock = 0;
 
@@ -166,10 +224,12 @@ EMSCRIPTEN_KEEPALIVE const double *getStatus()
     *p++ = metrics.fps;
     *p++ = metrics.cpuLoad;
     *p++ = emu->audioPort.getMetrics().fillLevel;
+    *p++ = loadState;
 
     for (int i = 0; i < 2; i++) {
 
         auto info = drive(i).getInfo();
+        *p++ = info.isConnected;
         *p++ = info.hasDisk;
         *p++ = info.hasModifiedDisk;
         *p++ = info.hasProtectedDisk;
