@@ -22,6 +22,8 @@ export interface C64Core extends Core {
     _insertDisk(nr: number, name: number, ptr: number, size: number): number;
     _ejectDisk(nr: number): number;
     _toggleProtection(nr: number): number;
+    _exportCartridge(size: number): number;
+    _exportTape(size: number): number;
     _exportDisk(nr: number, g64: number, size: number): number;
     _markAsSaved(nr: number): number;
     _attachCartridge(name: number, ptr: number, size: number): number;

@@ -20,7 +20,7 @@
     <div class="flex gap-1">
         <SuBarGroup><SuBarButton symbol="house" text="Back to the Hub" onclick={() => router.open('#/')} /></SuBarGroup>
         <SuBarGroup><SuBarButton symbol="gear" text="Settings" enabled={amiga.loaded && !amiga.starting} onclick={() => actions.showSettings = true} /></SuBarGroup>
-        <!-- On a small phone, the row is too narrow for all buttons. The disk menu offers the same. -->
+        <!-- On a phone, the row is too narrow for all buttons. The menus offer the same. -->
         <div class="@max-[360px]:hidden"><SuBarGroup><SuBarButton symbol="folder-open" text="Insert Disk" onclick={() => actions.chooseDisk(0)} /></SuBarGroup></div>
     </div>
     <SuBarGroup>
@@ -28,11 +28,16 @@
         <SuBarButton symbol={deviceIcon(1)} text="Control Port 2" items={deviceItems(1)} />
     </SuBarGroup>
     <SuBarGroup>
-        <SuBarButton symbol="download-simple" text="Take Snapshot" enabled={amiga.canTakeSnapshot} onclick={() => actions.takeSnapshot()} />
-        <SuBarButton symbol="upload-simple" text="Restore Latest Snapshot" enabled={amiga.canRestoreSnapshot} onclick={() => amiga.restoreLatestSnapshot()} />
+        <SuBarButton symbol="keyboard" text="Virtual Keyboard" checked={actions.showKeyboard} onclick={() => actions.showKeyboard = !actions.showKeyboard} />
     </SuBarGroup>
+    <div class="@max-[320px]:hidden">
+        <SuBarGroup>
+            <SuBarButton symbol="download-simple" text="Take Snapshot" enabled={amiga.canTakeSnapshot} onclick={() => actions.takeSnapshot()} />
+            <SuBarButton symbol="upload-simple" text="Restore Latest Snapshot" enabled={amiga.canRestoreSnapshot} onclick={() => amiga.restoreLatestSnapshot()} />
+        </SuBarGroup>
+    </div>
     <div class="flex gap-1">
-        <div class="@max-[320px]:hidden">
+        <div class="@max-[410px]:hidden">
             <SuBarGroup>
                 <SuBarButton symbol={actions.fullscreen ? 'corners-in' : 'corners-out'} text="Full Screen" right onclick={() => actions.toggleFullscreen()} />
             </SuBarGroup>

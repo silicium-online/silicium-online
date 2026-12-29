@@ -1,9 +1,9 @@
-// Writes modified disks, settings, and ROMs back into the setup script of a machine
+// Describes the media, and writes modified settings and ROMs back into the setup script of a machine
 //
 // Only the workspace changes. The files in the media folder are the originals of the user.
 
 import { encode, type RVMFile } from '../hub/rvm';
-import { findDisks, replaceDisks, resolveRom, romFile, scriptFile, updateSettings, type Changes, type ModifiedDisk, type Rom } from '../emulator/script';
+import { resolveRom, romFile, scriptFile, updateSettings, type Changes, type MediaFormat, type Rom } from '../emulator/script';
 
 // Matches 'mem load openroms', 'mem load rom kernal.bin', and 'try { mem load rom crc=DBE3E7C7 }'
 const romPattern = /^\s*(?:try\s*\{\s*)?mem\s+load\s+(?:openroms|rom\s+(.+?))\s*\}?\s*(?:#.*)?$/i;
@@ -28,15 +28,10 @@ export function loadRomsFirst(files: RVMFile[]): RVMFile[] {
     });
 }
 
-// Matches lines such as 'drive8 insert drive8.g64' and 'try { drive9 newdisk CBM }'
-const diskPattern = /^(\s*(?:try\s*\{\s*)?)(drive[89])\s+(insert|newdisk)\s+(.+?)(\s*\}?\s*)$/;
+// Matches lines such as 'drive8 insert drive8.g64', 'try { drive9 newdisk CBM }', and 'expansion attach expansion.crt'
+const mediaPattern = /^(\s*(?:try\s*\{\s*)?)(drive[89](?=\s+(?:insert|newdisk)\s)|datasette(?=\s+insert\s)|expansion(?=\s+attach\s))\s+(\w+)\s+(.+?)(\s*\}?\s*)$/;
 
-// The drives that contain a disk when the machine starts
-export const drivesWithDisk = (script: string) => new Set(findDisks(script.split('\n'), diskPattern).map(({ drive }) => drive));
-
-// Writes modified disks into the workspace. As in the desktop app, they become G64 files, which can store any disk.
-export const storeDisks = (script: string, paths: string[], disks: ModifiedDisk[]) =>
-    replaceDisks(script, paths, disks, diskPattern, () => ({ suffix: '.g64', command: 'insert' }));
+export const mediaFormat: MediaFormat = { pattern: mediaPattern, command: (slot) => slot === 'expansion' ? 'attach' : 'insert' };
 
 // Updates the settings in the script. 'paths' are the files of the machine. 'roms' is only given if the ROMs
 // have changed. The Open ROMs are a part of the emulator, so they don't have to be stored.

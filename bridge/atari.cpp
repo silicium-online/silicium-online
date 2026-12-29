@@ -11,6 +11,7 @@
 // the emulator has its own thread.
 
 #include "Tiara.h"
+#include "CartPort.h"
 #include "utl/io/Parser.h"
 #include <emscripten.h>
 #include <algorithm>
@@ -284,6 +285,23 @@ EMSCRIPTEN_KEEPALIVE bool attachCartridge(const char *name, const u8 *data, int 
 }
 
 EMSCRIPTEN_KEEPALIVE bool detachCartridge() { return guarded([] { emu->detachCartridge(); }); }
+
+// Returns the cartridge and stores the size. The caller frees the memory.
+EMSCRIPTEN_KEEPALIVE u8 *exportCartridge(int *size)
+{
+    u8 *result = nullptr;
+    const std::filesystem::path folder = "/tmp/export";
+    guarded([&] {
+
+        if (!emu->cartPort.cartPort->hasCartridge()) throw std::runtime_error("There is no cartridge.");
+        std::filesystem::create_directories(folder);
+        result = fileToBuffer(folder / emu->cartPort.cartPort->exportCartridge(folder), size);
+    });
+
+    std::error_code ignored;
+    std::filesystem::remove_all(folder, ignored);
+    return result;
+}
 
 // Describes the cartridge, one item per line: the title, the type, the video standard, and the controller
 EMSCRIPTEN_KEEPALIVE const char *getCartridgeInfo()

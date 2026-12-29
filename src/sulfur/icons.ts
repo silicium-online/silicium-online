@@ -45,6 +45,14 @@ export const icons = {
     'upload-simple': '\ue4c0',
     'flag-checkered': '\uea38',
     'circle-half': '\ue18c',
+    'keyboard': '\ue2d8',
+    'arrow-left': '\ue058',
+    'arrow-up': '\ue08e',
+    'arrow-down': '\ue03e',
+    'arrow-right': '\ue06c',
+    'arrow-fat-up': '\ue52e',
+    'arrow-fat-line-up': '\ue522',
+    'arrow-line-right': '\ue064',
 };
 
 export type Icon = keyof typeof icons;

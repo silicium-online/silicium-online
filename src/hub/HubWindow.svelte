@@ -6,6 +6,7 @@
     import SuBarButton from '../sulfur/SuBarButton.svelte';
     import SuCommandBar from '../sulfur/SuCommandBar.svelte';
     import SuDialog from '../sulfur/SuDialog.svelte';
+    import HubImpressum from './HubImpressum.svelte';
     import HubMenu from './HubMenu.svelte';
     import HubSidebar from './HubSidebar.svelte';
     import HubPreview from './HubPreview.svelte';
@@ -96,4 +97,6 @@
 {:else if actions.showAbout}
     <SuDialog title="Silicium Online" text={'C64, Amiga, and Atari 2600 Virtual Machines\nAn early version.\n\nCopyright (C) Dirk W. Hoffmann'}
               image={icon} onclose={() => actions.showAbout = false} />
+{:else if actions.showImpressum}
+    <HubImpressum onclose={() => actions.showImpressum = false} />
 {/if}

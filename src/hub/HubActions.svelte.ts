@@ -14,6 +14,7 @@ class Actions {
     menuSelected = $state(false);               // Selects the visible row in compact mode
     showSidebar = $state(true);
     showAbout = $state(false);
+    showImpressum = $state(false);
     showSettings = $state(false);
     showAssistant = $state(false);              // Covers the selected machine
     editing = $state('');                                   // The machine or snapshot whose name is being edited

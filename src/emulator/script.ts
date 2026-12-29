@@ -65,59 +65,91 @@ export function updateSettings(lines: string[], settings: string[]) {
 }
 
 //
-// Disks
+// Media
 //
 
-export type ModifiedDisk = { drive: string, data: Uint8Array };         // The drive is called 'df0' or 'drive8'
+export type Medium = { name: string, data: Uint8Array };
 
-type ScriptDisk = { line: number, drive: string, path: string };
+// A slot is a drive or a port, such as 'df0' or 'cartridge'. Without a file, the medium is removed. 'isNew' is set if the
+// slot has contained another medium before. Otherwise, the contents have changed.
+export type MediaChange = { slot: string, file?: Medium, isNew: boolean };
 
-// Finds the lines that insert a disk. The groups of the pattern are the start of the line, the drive, the command,
-// its argument, and the end of the line.
-export function findDisks(lines: string[], pattern: RegExp): ScriptDisk[] {
+// How the media are described in the script. The groups of the pattern are the start of the line, the slot, the command,
+// its argument, and the end of the line. If the names matter to the emulator, files are not named after the slot.
+// 'unpack' is only given if the emulator can't read packed files.
+export type MediaFormat = {
+    pattern: RegExp, command: (slot: string) => string, keepsNames?: boolean, unpack?: (name: string, data: Uint8Array) => Promise<Medium>
+};
+
+// Finds the lines that insert a medium
+export function findMedia(lines: string[], pattern: RegExp) {
     return lines.flatMap((text, line) => {
-        const [, , drive, command, argument] = text.match(pattern) ?? [];
-        return drive ? [{ line, drive, path: command === 'newdisk' ? '' : resolve(argument) }] : [];
+        const [, , slot, command, argument] = text.match(pattern) ?? [];
+        return slot ? [{ line, slot, path: command === 'newdisk' ? '' : resolve(argument) }] : [];
     });
 }
 
-// Computes which files have to be written and removed to save the disks. 'paths' are the files of the machine.
-export function replaceDisks(script: string, paths: string[], disks: ModifiedDisk[], pattern: RegExp,
-                             format: (drive: string) => { suffix: string, command: string }): Changes {
+const suffixOf = (name: string) => name.match(/\.[^./]*$/)?.[0].toLowerCase() ?? '';
 
-    const lines = script.split('\n');
+// Computes which files have to be written and removed to save the media. 'paths' are the files of the machine. The result
+// also lists the files whose medium has been replaced by another one.
+export function replaceMedia(script: string, paths: string[], changes: MediaChange[],
+                             { pattern, command, keepsNames }: MediaFormat): Changes & { replaced: { slot: string, path: string }[] } {
+
+    let lines = script.split('\n');
     const taken = new Set(paths);
     const files: RVMFile[] = [];
     const removed: string[] = [];
+    const replaced: { slot: string, path: string }[] = [];
 
-    for (const { drive, data } of disks) {
+    for (const { slot, file, isNew } of changes) {
 
-        const all = findDisks(lines, pattern);
-        const current = all.findLast((disk) => disk.drive === drive);
-        const { suffix, command } = format(drive);
+        // The write protection belongs to the old medium
+        if (isNew) {
+            const obsolete = new RegExp(`^\\s*(?:try\\s*\\{\\s*)?${slot}\\s+(?:protect|unprotect|eject|detach)\\b`);
+            lines = lines.filter((line) => !obsolete.test(line));
+        }
 
+        const all = findMedia(lines, pattern);
+        const current = all.findLast((medium) => medium.slot === slot);
         const inWorkspace = !!current && taken.has(current.path) && current.path.startsWith('workspace/');
-        const shared = !!current && all.some((disk) => disk.path === current.path && disk.drive !== drive);
+        const shared = !!current && all.some((medium) => medium.path === current.path && medium.slot !== slot);
+        if (isNew && inWorkspace) replaced.push({ slot, path: current.path });
 
-        // Update the file, unless it has a different format or belongs to another drive, too
-        if (inWorkspace && !shared && current.path.toLowerCase().endsWith(suffix)) {
-            files.push({ path: current.path, data });
+        if (!file) {
+            const obsolete = new Set(all.filter((medium) => medium.slot === slot).map(({ line }) => line));
+            lines = lines.filter((_, line) => !obsolete.has(line));
+            if (inWorkspace && !shared) removed.push(current.path);
             continue;
         }
 
-        let name = drive + suffix;
-        for (let nr = 2; taken.has('workspace/' + name); nr++) name = `${drive}-${nr}${suffix}`;
-        taken.add('workspace/' + name);
-        files.push({ path: 'workspace/' + name, data });
+        // Replace everything that has a meaning in a script
+        const suffix = suffixOf(file.name);
+        const base = keepsNames ? file.name.slice(0, file.name.length - suffix.length).replace(/[\\/"{}#]/g, '_').replace(/^\.+/, '') || slot : slot;
+        const ending = keepsNames ? file.name.slice(file.name.length - suffix.length) : suffix;
 
+        // Update the file, unless it has a different format or belongs to another slot, too
+        if (inWorkspace && !shared && (keepsNames ? current.path === `workspace/${base}${ending}` : suffixOf(current.path) === suffix)) {
+            files.push({ path: current.path, data: file.data });
+            continue;
+        }
+
+        let name = base + ending;
+        for (let nr = 2; taken.has('workspace/' + name); nr++) name = `${base}-${nr}${ending}`;
+        taken.add('workspace/' + name);
+        files.push({ path: 'workspace/' + name, data: file.data });
+
+        const argument = /^[\w.-]+$/.test(name) ? name : `"${name}"`;
         if (current) {
-            lines[current.line] = lines[current.line].replace(pattern, (_, start, _drive, _command, _name, end) => `${start}${drive} ${command} ${name}${end}`);
+            lines[current.line] = lines[current.line].replace(pattern, (_, start, _slot, _command, _name, end) => `${start}${slot} ${command(slot)} ${argument}${end}`);
             if (inWorkspace && !shared) removed.push(current.path);
         } else {
             if (lines.at(-1) === '') lines.pop();
-            lines.push(`${drive} ${command} ${name}`, '');
+            lines.push(`${slot} ${command(slot)} ${argument}`, '');
         }
     }
 
-    return { script: lines.join('\n'), files, removed };
+    // A file may have been removed from one slot and written for another one
+    const written = new Set(files.map(({ path }) => path));
+    return { script: lines.join('\n'), files, removed: removed.filter((path) => !written.has(path)), replaced };
 }

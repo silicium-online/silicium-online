@@ -4,7 +4,8 @@ import { audio } from '../emulator/audio.svelte';
 import { chooseFiles } from '../emulator/files';
 import { snapshotsOf } from '../hub/library.svelte';
 import { preferences } from '../preferences.svelte';
-import { c64, type Medium, type Target } from './c64.svelte';
+import type { Medium } from '../emulator/script';
+import { c64, type Target } from './c64.svelte';
 
 export type Request = { title: string, text: string, okLabel: string, accept: () => void, otherLabel?: string, other?: () => void };
 
@@ -127,9 +128,8 @@ class Actions {
             c64.idle().then((open) => { if (open && this.mayClose(proceed)) proceed(); });
             return false;
         }
-        if (c64.unsavable.length > 0) {
-            this.proceedWithUnsavedDisk(c64.unsavable, () => this.close(proceed),
-                c64.isReadOnly ? 'This machine is read-only. ' : c64.keepsChanges ? 'Only the disks the machine starts with are saved. ' : '');
+        if (!c64.keepsChanges && c64.modified.length > 0) {
+            this.proceedWithUnsavedDisk(c64.modified, () => this.close(proceed), c64.isReadOnly ? 'This machine is read-only. ' : '');
             return false;
         }
         if (!c64.isModified && !this.hibernates) return true;
@@ -139,13 +139,13 @@ class Actions {
 
     private get hibernates() { return preferences.general.hibernation === 'snapshot' && c64.canTakeSnapshot; }
 
-    // A snapshot brings back old disks and settings. Don't replace the current ones without asking.
+    // A snapshot brings back old media and settings. Don't replace the current ones without asking.
     private close(proceed: () => void) {
 
         if (!c64.restored || !c64.isModified) return void this.saveAndClose(proceed);
         this.request = {
-            title: 'Do you want to save the disks and settings?',
-            text: 'You have restored a snapshot. Its disks and settings differ from the ones the machine starts with. If you save them, they replace those.',
+            title: 'Do you want to save the media and settings?',
+            text: 'You have restored a snapshot. Its media or settings differ from the ones the machine starts with. If you save them, they replace those.',
             okLabel: 'Save', accept: () => this.saveAndClose(proceed),
             otherLabel: 'Don\'t Save', other: () => this.saveAndClose(proceed, false)
         };

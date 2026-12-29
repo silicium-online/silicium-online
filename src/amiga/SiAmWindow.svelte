@@ -14,6 +14,7 @@
     import SiAmCanvas from './SiAmCanvas.svelte';
     import SiAmStart from './SiAmStart.svelte';
     import SiAmDropOverlay from './SiAmDropOverlay.svelte';
+    import SiAmKeyboard from './keyboard/SiAmKeyboard.svelte';
     import SiAmConfigWindow from './config/SiAmConfigWindow.svelte';
     import { amiga } from './amiga.svelte';
     import { actions } from './SiAmActions.svelte';
@@ -26,6 +27,7 @@
     onMount(() => {
         actions.request = null;
         actions.showSettings = false;
+        actions.showKeyboard = false;
         actions.updateFullscreen();
         amiga.error = '';
         router.guard = (proceed) => actions.mayClose(proceed);
@@ -64,6 +66,7 @@
     {#snippet menu()}<SiAmMenu />{/snippet}
     {#snippet toolbar()}<SiAmToolbar />{/snippet}
     {#snippet statusBar()}<SiAmStatusbar />{/snippet}
+    {#snippet keyboard(width, height)}{#if actions.showKeyboard}<SiAmKeyboard {width} {height} onclose={() => actions.showKeyboard = false} />{/if}{/snippet}
     <SiAmCanvas {machine} {snapshot} />
     {#if !amiga.poweredOn}
         {#if !machine}<SiAmStart />{:else if !amiga.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}

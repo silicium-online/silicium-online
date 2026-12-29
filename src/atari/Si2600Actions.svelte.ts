@@ -4,7 +4,8 @@ import { audio } from '../emulator/audio.svelte';
 import { chooseFiles } from '../emulator/files';
 import { snapshotsOf } from '../hub/library.svelte';
 import { preferences } from '../preferences.svelte';
-import { atari, type Medium } from './atari.svelte';
+import type { Medium } from '../emulator/script';
+import { atari } from './atari.svelte';
 
 export type Request = { title: string, text: string, okLabel: string, accept: () => void, otherLabel?: string, other?: () => void };
 
@@ -78,13 +79,13 @@ class Actions {
 
     private get hibernates() { return preferences.general.hibernation === 'snapshot' && atari.canTakeSnapshot; }
 
-    // A snapshot brings back old settings. Don't replace the current ones without asking.
+    // A snapshot brings back an old cartridge and old settings. Don't replace the current ones without asking.
     private close(proceed: () => void) {
 
         if (!atari.restored || !atari.isModified) return void this.saveAndClose(proceed);
         this.request = {
-            title: 'Do you want to save the settings?',
-            text: 'You have restored a snapshot. Its settings differ from the ones the machine starts with. If you save them, they replace those.',
+            title: 'Do you want to save the cartridge and the settings?',
+            text: 'You have restored a snapshot. Its cartridge or settings differ from the ones the machine starts with. If you save them, they replace those.',
             okLabel: 'Save', accept: () => this.saveAndClose(proceed),
             otherLabel: 'Don\'t Save', other: () => this.saveAndClose(proceed, false)
         };

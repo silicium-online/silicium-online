@@ -7,8 +7,9 @@ import { audio } from '../emulator/audio.svelte';
 import type { AmigaCore } from './core';
 import { isWritable, library, snapshotsOf, type Machine } from '../hub/library.svelte';
 import { manifestFile, snapshotFiles, snapshotFolder, type RVMFile, type Snapshot } from '../hub/rvm';
-import { changedSettings, scriptFile, type ModifiedDisk } from '../emulator/script';
-import { drivesWithDisk, limitMemory, storeDisks, storeSettings, unpack, unpackDisks } from './workspace';
+import { InsertedMedia } from '../emulator/media';
+import { changedSettings, scriptFile } from '../emulator/script';
+import { limitMemory, mediaFormat, storeSettings, unpack, unpackDisks } from './workspace';
 import { encode } from '../hub/rvm';
 import { romLibrary, type RomInfo } from '../hub/roms.svelte';
 import { aros, isBundled, type BundledRom } from './roms';
@@ -60,6 +61,7 @@ class Amiga {
     mhz = $state(0);
     drives = $state([0, 1, 2, 3].map(emptyDrive));
     modifiedHardDrives = $state<number[]>([]);
+    keysDown = $state.raw<number[]>([]);    // The Amiga keys that are held down
 
     // The settings, updated after each change
     config = $state.raw({} as Record<Option, number>);
@@ -79,11 +81,10 @@ class Amiga {
     error = $state('');
 
     private machine = $state.raw<Machine>();
-    private kept = new Set<string>();       // The drives with a disk that is saved with the machine
+    private inserted = this.track([]);      // The disks in the floppy drives
     private core!: AmigaCore;
     private video!: Video;
     private canvas!: HTMLCanvasElement;
-    private script = '';                    // The setup script of the machine
     private original?: { config: string, roms: string };     // The settings that are stored in the machine
     private hardDriveMask = 0;
     private lastTick = 0;
@@ -139,11 +140,7 @@ class Amiga {
 
         if (rvm) {
 
-            // Save the disks the machine starts with, and everything that is put into an empty drive
-            if (isWritable(this.machine!)) {
-                this.script = new TextDecoder().decode(rvm.find((file) => file.path === scriptFile)?.data);
-                this.kept = new Set(['df0', 'df1', 'df2', 'df3', 'hd0', 'hd1', 'hd2', 'hd3']);
-            }
+            this.inserted = this.track(rvm);
 
             // The names of the disks are only used for the files the user exports
             this.media = rvm.filter((file) => file.path.startsWith('media/')).map(({ path, data }) => ({ name: path.slice(6), data }));
@@ -191,8 +188,8 @@ class Amiga {
         this.frameTimes = [];
         this.media = [];
         this.modifiedHardDrives = [];
-        this.kept.clear();
-        this.script = '';
+        this.keysDown = [];
+        this.inserted = this.track([]);
         this.original = undefined;
         this.rom = this.ext = null;
         this.saving = this.busy = this.restored = false;
@@ -243,6 +240,7 @@ class Amiga {
         this.frame = requestAnimationFrame(this.tick);
         this.measureRefreshRate(now - this.lastTick);
         this.lastTick = now;
+        this.updateKeys();
         if (this.poweredOn && !this.pending || this.showsNoise) this.video.draw();
         if (!this.poweredOn && !this.starting) return;
         this.core._wakeUp();
@@ -525,20 +523,15 @@ class Amiga {
 
             this.passText(file.name, (name) => this.pass(file.data, (ptr, size) => this.core._insertDisk(nr, name, ptr, size)));
             this.drives[nr].name = disk.name;
-            this.diskChanged(nr);
+            this.inserted.insert(`df${nr}`, file, disk);
         });
     }
 
     ejectDisk(nr: number) {
         return this.perform(() => {
             this.check(this.core._ejectDisk(nr));
-            this.diskChanged(nr);
+            this.inserted.remove(`df${nr}`);
         });
-    }
-
-    // Don't replace the disk the machine starts with by a different one
-    private diskChanged(nr: number) {
-        if (drivesWithDisk(this.script).has(`df${nr}`)) this.kept.delete(`df${nr}`);
     }
 
     toggleWriteProtection(nr: number) {
@@ -554,6 +547,10 @@ class Amiga {
             saveFile(name + '.adf', new Blob([data], { type: 'application/octet-stream' }));
         });
     }
+
+    private track(files: RVMFile[]) { return new InsertedMedia(mediaFormat, files, (slot) => this.defaultName(Number(slot[2]))); }
+
+    private exportMedium(slot: string) { return { name: slot.startsWith('hd') ? 'disk.hdf' : 'disk.adf', data: this.readDisk(slot) }; }
 
     // Returns the contents of a floppy disk or a hard drive
     private readDisk(drive: string) {
@@ -585,10 +582,6 @@ class Amiga {
                 ...this.modifiedHardDrives.map((nr) => `hd${nr}`)];
     }
 
-    // The modified disks that are saved when the machine is closed, and the ones that are lost
-    get savable() { return this.modified.filter((drive) => this.kept.has(drive)); }
-    get unsavable() { return this.modified.filter((drive) => !this.kept.has(drive)); }
-
     // The settings that have to be saved when the machine is closed
     private get settings() {
         const { original } = this;
@@ -598,11 +591,12 @@ class Amiga {
 
     // Checks if there is something to save
     get isModified() {
+        if (!this.keepsChanges || !this.loaded) return false;
         const { lines, romsChanged } = this.settings;
-        return this.savable.length > 0 || lines.length > 0 || romsChanged;
+        return this.modified.length > 0 || this.inserted.changed.length > 0 || lines.length > 0 || romsChanged;
     }
 
-    // Writes the modified disks and settings into the library. Throws an exception if this fails.
+    // Writes the disks and the modified settings into the library. Throws an exception if this fails.
     async save() {
 
         const { session, machine } = this;
@@ -617,7 +611,7 @@ class Amiga {
             // Another tab may have changed the machine, so read the files again
             if (running) this.check(this.core._pause());
             this.updateStatus();
-            const disks: ModifiedDisk[] = this.savable.map((drive) => ({ drive, data: this.readDisk(drive) }));
+            const disks = this.inserted.collect(this.modified, (slot) => this.exportMedium(slot));
             const { lines, romsChanged } = this.settings;
             const { rom, ext } = this;
             const roms = romsChanged ? {
@@ -627,7 +621,7 @@ class Amiga {
 
             const { script, paths } = await library.describe(machine!, scriptFile);
             const first = storeSettings(script, paths, lines, roms);
-            const second = storeDisks(first.script, paths, disks);
+            const second = await this.inserted.store(first.script, paths, disks, this.media, (path) => library.readFile(machine!, path));
 
             // The script comes after the files it needs
             const files = [...first.files, ...second.files];
@@ -636,8 +630,9 @@ class Amiga {
             if (session !== this.session) return;
 
             // From now on, only save what changes after this point
-            for (const { drive } of disks) this.core._markAsSaved(Number(drive[2]), drive.startsWith('hd') ? 1 : 0);
-            this.script = second.script;
+            for (const { slot } of disks) this.core._markAsSaved(Number(slot[2]), slot.startsWith('hd') ? 1 : 0);
+            this.inserted.markAsSaved(disks);
+            this.media = [...this.media, ...second.added];
             this.original = { config: this.exportConfig(), roms: this.romKey };
             this.restored = false;
             this.updateStatus();
@@ -732,8 +727,7 @@ class Amiga {
             for (const { path } of files) this.passText(folder + path, (ptr) => core._deleteFile(ptr));
 
             // Remember which disks are inserted
-            info.disks = Object.fromEntries(this.drives.flatMap(({ hasDisk, name }, i) =>
-                hasDisk ? [[`df${i}`, { name, kept: this.kept.has(`df${i}`) }]] : []));
+            info.disks = this.inserted.describe(this.drives.flatMap(({ hasDisk }, i) => hasDisk ? [`df${i}`] : []));
             await library.addSnapshot(stored, info, files, capacity);
 
         } finally {
@@ -758,7 +752,7 @@ class Amiga {
                 if (session !== this.session) return;
                 this.updateStatus();
                 if (!this.poweredOn) this.check(core._run());
-                this.releaseKeys();
+                this.resetKeyboard();
                 this.passText(folder + path, (name) => {
                     this.pass(data, (ptr, size) => core._writeFile(name, ptr, size));
                     this.check(core._restoreSnapshot(name));
@@ -785,13 +779,11 @@ class Amiga {
         });
     }
 
-    // Finds out which of the restored disks belong to the workspace. Others must not replace them.
+    // Finds out which disks have been inserted by a snapshot
     private identifyDisks({ disks }: Snapshot) {
-        const startDisks = drivesWithDisk(this.script);
         for (const [i, drive] of this.drives.entries()) {
-            const id = `df${i}`, disk = disks?.[id];
-            drive.name = disk?.name ?? this.defaultName(i);
-            if (this.keepsChanges && (drive.hasDisk ? disk?.kept : !startDisks.has(id))) this.kept.add(id); else this.kept.delete(id);
+            const slot = `df${i}`;
+            if (drive.hasDisk) drive.name = this.inserted.restore(slot, disks?.[slot], this.media, () => this.exportMedium(slot)); else this.inserted.remove(slot);
         }
     }
 
@@ -826,16 +818,42 @@ class Amiga {
             return true;
         }
         if (amigaKey === undefined) return false;
-        this.core._key(amigaKey, down ? 1 : 0);
+        this.pressKey(amigaKey, down);
         return true;
     }
 
-    // Browsers don't report the release of a key while another window is active
+    // Presses or releases a key of the Amiga. The emulator does this a moment later (see keysDown).
+    pressKey(amigaKey: number, down: boolean) {
+        if (this.poweredOn) this.core._key(amigaKey, down ? 1 : 0);
+    }
+
+    private updateKeys() {
+        const p = this.core._getKeys() >> 2;
+        const keys: number[] = [];
+        for (let i = 0; i < 128; i++) if (this.core.HEAP32[p + (i >> 5)] & 1 << (i & 31)) keys.push(i);
+        if (keys.join() === this.keysDown.join()) return;
+        this.keysDown = keys;
+
+        // Ctrl and both Amiga keys reset the machine
+        if (this.poweredOn && [0x63, 0x66, 0x67].every((key) => keys.includes(key))) this.hardReset();
+    }
+
+    // Browsers don't report the release of a key while another window is active. Keys that are held down on the virtual
+    // keyboard, such as Caps Lock, are left alone.
     releaseKeys() {
         if (!this.loaded) return;
         const port = this.ports.indexOf('keys');
-        for (const code of this.pressed) if (port >= 0 && joystickKeys[code]) this.core._triggerJoystick(port, joystickKeys[code].release);
+        for (const code of this.pressed) {
+            if (port >= 0 && joystickKeys[code]) this.core._triggerJoystick(port, joystickKeys[code].release);
+            else if (code in amigaKeys) this.core._key(amigaKeys[code], 0);
+        }
         this.pressed.clear();
+    }
+
+    // Releases all keys
+    resetKeyboard() {
+        if (!this.loaded) return;
+        this.releaseKeys();
         this.core._releaseKeys();
     }
 

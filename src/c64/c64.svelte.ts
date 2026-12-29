@@ -4,7 +4,8 @@ import { audio } from '../emulator/audio.svelte';
 import { loadCore } from '../emulator/core';
 import { saveFile } from '../emulator/files';
 import { Video } from '../emulator/video';
-import { changedSettings, scriptFile, type ModifiedDisk } from '../emulator/script';
+import { InsertedMedia } from '../emulator/media';
+import { changedSettings, scriptFile, type Medium } from '../emulator/script';
 import { isWritable, library, snapshotsOf, type Machine } from '../hub/library.svelte';
 import { romLibrary, type RomInfo } from '../hub/roms.svelte';
 import { encode, manifestFile, snapshotFiles, snapshotFolder, type RVMFile, type Snapshot } from '../hub/rvm';
@@ -12,17 +13,18 @@ import type { C64Core } from './core';
 import { visibleArea } from './cutout';
 import { c64Keys, joystickKeys, mouseButtons, specialKeys } from './keys';
 import { noRoms, romSlots, type RomSlot } from './roms';
-import { drivesWithDisk, loadRomsFirst, storeDisks, storeSettings } from './workspace';
+import { loadRomsFirst, mediaFormat, storeSettings } from './workspace';
 
 export type Device = 'none' | 'mouse' | 'keys';
-export type Medium = { name: string, data: Uint8Array };
 export type Drive = {
     name: string, connected: boolean, hasRom: boolean, hasDisk: boolean, modified: boolean, protected: boolean,
     red: boolean, green: boolean, spinning: boolean, writing: boolean, track: number
 };
 
 // The places a medium can be put into
-export type Target = 'drive8' | 'drive9' | 'memory' | 'expansion' | 'datasette';
+const slots = ['drive8', 'drive9', 'expansion', 'datasette'] as const;
+type Slot = typeof slots[number];
+export type Target = Slot | 'memory';
 
 // Larger files are no ROMs
 const maxRomSize = 1024 * 1024;
@@ -93,8 +95,7 @@ class C64 {
     private frame = 0;
     private timer = 0;
     private original?: { config: string, roms: string };     // The settings that are stored in the machine
-    private script = '';                    // The setup script that is stored in the machine
-    private kept = $state([false, false]);  // Set for each drive with a disk that is saved with the machine
+    private inserted = this.track([]);      // The media in the drives and ports
     private openRoms: string[] = [];        // The checksums of the free ROMs
     private savedWarpLine = '';             // Set while the warp mode of the settings is overridden
     private pal?: boolean;
@@ -142,10 +143,7 @@ class C64 {
 
         if (rvm) {
 
-            if (this.keepsChanges) {
-                this.script = new TextDecoder().decode(rvm.find((file) => file.path === scriptFile)?.data);
-                this.kept = [true, true];
-            }
+            this.inserted = this.track(rvm);
             this.media = rvm.filter((file) => file.path.startsWith('media/')).map(({ path, data }) => ({ name: path.slice(6), data }));
             this.drives.forEach((drive, i) => drive.name = this.defaultName(i));
             for (const { path, data } of loadRomsFirst(rvm)) {
@@ -184,8 +182,8 @@ class C64 {
         this.mhz = this.lastTick = this.refreshRate = 0;
         this.drives = [emptyDrive(), emptyDrive()];
         this.tape = emptyTape();
-        this.savedWarpLine = this.script = '';
-        this.kept = [false, false];
+        this.savedWarpLine = '';
+        this.inserted = this.track([]);
         this.pal = this.original = undefined;
         this.config = {} as Record<Option, number>;
         this.roms = noRoms();
@@ -504,11 +502,12 @@ class C64 {
 
     // Checks if there is something to save
     get isModified() {
+        if (!this.keepsChanges || !this.loaded) return false;
         const { lines, romsChanged } = this.settings;
-        return this.savable.length > 0 || lines.length > 0 || romsChanged;
+        return this.modified.length > 0 || this.inserted.changed.length > 0 || lines.length > 0 || romsChanged;
     }
 
-    // Writes the modified disks and settings into the library. Throws an exception if this fails.
+    // Writes the media and the modified settings into the library. Throws an exception if this fails.
     async save() {
 
         const { session, machine } = this;
@@ -522,8 +521,7 @@ class C64 {
 
             if (running) this.check(this.core._pause());
             this.updateStatus();
-            const numbers = this.savable;
-            const disks: ModifiedDisk[] = numbers.map((nr) => ({ drive: `drive${nr}`, data: this.readDisk(nr - 8, true) }));
+            const media = this.inserted.collect(this.modified.map((nr) => `drive${nr}`), (slot) => this.exportMedium(slot));
             const { lines, romsChanged } = this.settings;
             const original = { config: this.exportConfig(), roms: this.romKey };
             const own = this.installedRoms.filter((info) => !this.isOpenRom(info));
@@ -535,7 +533,7 @@ class C64 {
             // Another tab may have changed the machine, so read the script again
             const { script, paths } = await library.describe(machine!, scriptFile);
             const first = storeSettings(script, paths, lines, roms);
-            const second = storeDisks(first.script, paths, disks);
+            const second = await this.inserted.store(first.script, paths, media, this.media, (path) => library.readFile(machine!, path));
 
             // The script comes after the files it needs
             const files = [...first.files, ...second.files];
@@ -544,8 +542,9 @@ class C64 {
             if (session !== this.session) return;
 
             // From now on, only save what changes after this point
-            for (const nr of numbers) this.check(this.core._markAsSaved(nr - 8));
-            this.script = second.script;
+            for (const { slot } of media) if (slot.startsWith('drive')) this.check(this.core._markAsSaved(Number(slot[5]) - 8));
+            this.inserted.markAsSaved(media);
+            this.media = [...this.media, ...second.added];
             this.original = original;
             this.restored = false;
             this.updateStatus();
@@ -639,9 +638,8 @@ class C64 {
             const files = snapshotFiles(info).map((path) => ({ path, data: read(path) }));
             for (const { path } of files) this.passText(folder + path, (ptr) => core._deleteFile(ptr));
 
-            // Remember which disks are inserted
-            info.disks = Object.fromEntries(this.drives.flatMap(({ hasDisk, name }, i) =>
-                hasDisk ? [[`drive${8 + i}`, { name, kept: this.kept[i] }]] : []));
+            // Remember which media are inserted
+            info.disks = this.inserted.describe(slots.filter((slot) => this.isInserted(slot)));
             await library.addSnapshot(stored, info, files, capacity);
 
         } finally {
@@ -681,7 +679,7 @@ class C64 {
                 this.savedWarpLine = '';
                 this.updateStatus();
                 this.updateSettings();
-                this.identifyDisks(snapshot);
+                this.identifyMedia(snapshot);
                 this.showMessage('Snapshot restored');
 
             } finally {
@@ -693,19 +691,37 @@ class C64 {
         });
     }
 
-    // Finds out which of the restored disks belong to the workspace. Others must not replace them.
-    private identifyDisks({ disks }: Snapshot) {
-        const startDisks = drivesWithDisk(this.script);
-        for (const [i, drive] of this.drives.entries()) {
-            const id = `drive${8 + i}`, disk = disks?.[id];
-            drive.name = disk?.name ?? this.defaultName(i);
-            this.kept[i] = this.keepsChanges && (drive.hasDisk ? !!disk?.kept : !startDisks.has(id));
+    // Finds out which media have been inserted by a snapshot
+    private identifyMedia({ disks }: Snapshot) {
+        for (const slot of slots) {
+            const drive = slot.startsWith('drive') && this.drives[Number(slot[5]) - 8];
+            if (!this.isInserted(slot)) this.inserted.remove(slot);
+            else {
+                const name = this.inserted.restore(slot, disks?.[slot], this.media, () => this.exportMedium(slot, false));
+                if (drive) drive.name = name;
+            }
         }
     }
 
     //
     // Media
     //
+
+    private track(files: RVMFile[]) {
+        return new InsertedMedia(mediaFormat, files, (slot) => slot === 'drive9' ? this.defaultName(1) : this.defaultName(0));
+    }
+
+    private isInserted(slot: Slot) {
+        return slot === 'expansion' ? this.hasCartridge : slot === 'datasette' ? this.tape.inserted : this.drives[slot === 'drive8' ? 0 : 1].hasDisk;
+    }
+
+    // Returns the current contents of a medium. As in the desktop app, disks become G64 files, which can store any disk.
+    private exportMedium(slot: string, g64 = true): Medium {
+        const { core } = this;
+        if (slot === 'expansion') return { name: 'cartridge.crt', data: this.readFile((size) => core._exportCartridge(size)) };
+        if (slot === 'datasette') return { name: 'tape.tap', data: this.readFile((size) => core._exportTape(size)) };
+        return { name: g64 ? 'disk.g64' : 'disk.d64', data: this.readDisk(Number(slot[5]) - 8, g64) };
+    }
 
     // Inserts a disk, a tape, or a cartridge, or copies a program into the memory and runs it
     insert(target: Target, { name, data }: Medium) {
@@ -724,22 +740,17 @@ class C64 {
             if (target === 'drive8' || target === 'drive9') {
                 const nr = target === 'drive8' ? 0 : 1;
                 this.drives[nr].name = name;
-                this.diskChanged(nr);
             }
-            if (target === 'memory') this.passText('run\n', (text) => core._typeText(text));
+            if (target !== 'memory') this.inserted.insert(target, { name, data });
+            else this.passText('run\n', (text) => core._typeText(text));
         });
     }
 
     ejectDisk(nr: number) {
         return this.perform(() => {
             this.check(this.core._ejectDisk(nr));
-            this.diskChanged(nr);
+            this.inserted.remove(`drive${8 + nr}`);
         });
-    }
-
-    // Don't replace the disk the machine starts with by a different one
-    private diskChanged(nr: number) {
-        if (drivesWithDisk(this.script).has(`drive${8 + nr}`)) this.kept[nr] = false;
     }
 
     toggleWriteProtection(nr: number) { return this.perform(() => this.check(this.core._toggleProtection(nr))); }
@@ -776,12 +787,20 @@ class C64 {
     // The numbers of the drives with modified disks
     get modified() { return this.drives.flatMap((drive, i) => drive.hasDisk && drive.modified ? [8 + i] : []); }
 
-    // The ones that are saved when the machine is closed, and the ones that are lost
-    get savable() { return this.modified.filter((nr) => this.kept[nr - 8]); }
-    get unsavable() { return this.modified.filter((nr) => !this.kept[nr - 8]); }
+    detachCartridge() {
+        return this.perform(() => {
+            this.check(this.core._detachCartridge());
+            this.inserted.remove('expansion');
+        });
+    }
 
-    detachCartridge() { return this.perform(() => this.check(this.core._detachCartridge())); }
-    ejectTape() { return this.perform(() => this.check(this.core._ejectTape())); }
+    ejectTape() {
+        return this.perform(() => {
+            this.check(this.core._ejectTape());
+            this.inserted.remove('datasette');
+        });
+    }
+
     rewindTape() { return this.perform(() => this.check(this.core._rewindTape())); }
     playOrStopTape() { return this.perform(() => this.check(this.tape.playing ? this.core._stopTape() : this.core._playTape())); }
 

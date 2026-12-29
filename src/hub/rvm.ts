@@ -5,6 +5,8 @@
 //     media            All disks of the machine, inserted or not
 //     snapshots        The snapshots and their screenshots
 
+import type { MediumInfo } from '../emulator/media';
+
 export const platforms = ['AMIGA', 'C64', 'ATARI2600'] as const;
 export type Platform = typeof platforms[number];
 
@@ -17,9 +19,9 @@ export type Snapshot = {
     binary: string,             // Files in the snapshots folder
     screenshot: string,
 
-    // The floppy disks in the drives ('df0' or 'drive8'). 'kept' tells if the disk belongs to the workspace.
-    // Only known to this page. The desktop app ignores this entry and doesn't write it.
-    disks?: Record<string, { name: string, kept: boolean }>
+    // The media in the drives and ports ('df0' or 'cartridge'). Only known to this page. The desktop app ignores this
+    // entry and doesn't write it.
+    disks?: Record<string, MediumInfo>
 };
 
 export type Manifest = {

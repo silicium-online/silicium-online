@@ -9,7 +9,7 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
     return n;
 });
 
-function crc32(data: Uint8Array) {
+export function crc32(data: Uint8Array) {
     let crc = ~0;
     for (let i = 0; i < data.length; i++) crc = crcTable[(crc ^ data[i]) & 0xff] ^ (crc >>> 8);
     return ~crc >>> 0;

@@ -7,6 +7,7 @@ import { programCartridge } from '../c64/cartridge';
 import { originalRom as originalC64Rom, originalRoms } from '../c64/roms';
 import { preferences } from '../preferences.svelte';
 import { romLibrary, type RomInfo } from './roms.svelte';
+import { mediaPath } from '../emulator/media';
 import { romFile, scriptFile, type Rom } from '../emulator/script';
 import { encode, now, stripIllegalCharacters, type Manifest, type Platform, type RVMFile } from './rvm';
 
@@ -197,13 +198,7 @@ export async function machineFromFiles(files: File[]): Promise<NewMachine> {
 
     // Keep all files in the media folder. Two of them may have the same name.
     const taken = new Set<string>();
-    for (const { name, data } of media) {
-        const [, base, suffix] = (stripIllegalCharacters(name).replace(/^\.+/, '') || 'disk').match(/^(.*?)(\.[^.]*)?$/)!;
-        let path = base + (suffix ?? '');
-        for (let nr = 2; taken.has(path.toLowerCase()); nr++) path = `${base} ${nr}${suffix ?? ''}`;
-        taken.add(path.toLowerCase());
-        result.push({ path: `media/${path}`, data });
-    }
+    for (const { name, data } of media) result.push({ path: mediaPath(name, taken), data });
 
     return { manifest: newManifest(platform, machineName(media[0].name)), files: result };
 }

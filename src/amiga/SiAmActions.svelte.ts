@@ -16,6 +16,7 @@ class Actions {
     showToolbar = $state(true);
     showSettings = $state(false);
     showAbout = $state(false);
+    showKeyboard = $state(false);
     fullscreen = $state(false);
     private statusBar = $state<boolean>();          // Set if the user has shown or hidden the status bar
     request = $state<Request | null>(null);         // The question the user has to answer
@@ -115,12 +116,11 @@ class Actions {
         }
         this.request = null;
 
-        const [lost] = amiga.unsavable;
-        if (lost) {
+        const [lost] = amiga.modified;
+        if (lost && !amiga.keepsChanges) {
             this.request = {
                 title: `Drive ${lost} contains an unsaved disk.`,
-                text: amiga.isReadOnly ? 'This machine is read-only. Your changes will be lost if you proceed.'
-                    : 'Only the disks the machine starts with are saved. Your changes will be lost if you proceed.',
+                text: `${amiga.isReadOnly ? 'This machine is read-only. ' : ''}Your changes will be lost if you proceed.`,
                 okLabel: 'Proceed', accept: () => this.close(proceed)
             };
             return false;
@@ -138,7 +138,7 @@ class Actions {
         if (!amiga.restored || !amiga.isModified) return void this.saveAndClose(proceed);
         this.request = {
             title: 'Do you want to save the disks and settings?',
-            text: 'You have restored a snapshot. Its disks and settings differ from the ones the machine starts with. If you save them, they replace those.',
+            text: 'You have restored a snapshot. Its disks or settings differ from the ones the machine starts with. If you save them, they replace those.',
             okLabel: 'Save', accept: () => this.saveAndClose(proceed),
             otherLabel: 'Don\'t Save', other: () => this.saveAndClose(proceed, false)
         };

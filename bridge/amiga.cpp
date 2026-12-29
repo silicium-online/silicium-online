@@ -244,6 +244,18 @@ EMSCRIPTEN_KEEPALIVE void releaseKeys()
     guarded([] { emu->keyboard.releaseAll(); });
 }
 
+// Returns the keys that are held down (one bit for each of the 128 keys)
+EMSCRIPTEN_KEEPALIVE const u32 *getKeys()
+{
+    static u32 keys[4];
+    for (int i = 0; i < 4; i++) {
+
+        keys[i] = 0;
+        for (int j = 0; j < 32; j++) if (emu->keyboard.isPressed(KeyCode(32 * i + j))) keys[i] |= 1u << j;
+    }
+    return keys;
+}
+
 EMSCRIPTEN_KEEPALIVE const char *getLastError() { return lastError.c_str(); }
 
 

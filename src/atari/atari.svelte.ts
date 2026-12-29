@@ -2,18 +2,18 @@
 
 import { audio } from '../emulator/audio.svelte';
 import { loadCore } from '../emulator/core';
-import { scriptFile } from '../emulator/script';
+import { InsertedMedia } from '../emulator/media';
+import { scriptFile, type Medium } from '../emulator/script';
 import { Video } from '../emulator/video';
 import { isWritable, library, snapshotsOf, type Machine } from '../hub/library.svelte';
 import { encode, manifestFile, snapshotFiles, snapshotFolder, type RVMFile, type Snapshot } from '../hub/rvm';
 import type { AtariCore } from './core';
 import { visibleArea } from './cutout';
 import { buttonKeys, fire, joystickKeys, keypadKeys, switches, switchKeys } from './keys';
-import { changedSetup, storeSetup, type Setup } from './workspace';
+import { changedSetup, mediaFormat, storeSetup, type Setup } from './workspace';
 
 // The device of the user that operates a controller
 export type Input = 'none' | 'mouse' | 'keys';
-export type Medium = { name: string, data: Uint8Array };
 
 // The controllers that can be connected to the console (numbered as in ControlPortDevice)
 export const controllers = { none: 0, joystick: 1, paddles: 2, keypad: 3 };
@@ -78,6 +78,7 @@ class Atari {
     private frame = 0;
     private timer = 0;
     private original?: Setup;               // The settings that are stored in the machine
+    private inserted = this.track([]);      // The cartridge
     private savedWarpLine = '';             // Set while the warp mode of the settings is overridden
     private traits = '';                    // Describes the visible part of the picture
     private refreshRate = 0;
@@ -123,6 +124,7 @@ class Atari {
 
         // Without a machine, the console stays off until the user inserts a cartridge
         if (rvm) {
+            this.inserted = this.track(rvm);
             this.media = rvm.filter((file) => file.path.startsWith('media/')).map(({ path, data }) => ({ name: path.slice(6), data }));
             for (const { path, data } of rvm) {
                 this.passText(folder + path, (name) => this.pass(data, (ptr, size) => core._writeFile(name, ptr, size)));
@@ -161,6 +163,7 @@ class Atari {
         this.config = {} as Record<Option, number>;
         this.frameTimes = [];
         this.media = [];
+        this.inserted = this.track([]);
         this.machine = undefined;
         this.ports = ['keys', 'none'];
         this.pressed.clear();
@@ -405,13 +408,26 @@ class Atari {
         return this.perform(() => {
             this.releaseKeys();
             this.passText(name, (path) => this.pass(data, (ptr, size) => this.core._attachCartridge(path, ptr, size)));
+            this.inserted.insert('cartridge', { name, data });
 
             // Without a cartridge, the CPU has stopped
             this.check(this.core._run());
         });
     }
 
-    detachCartridge() { return this.perform(() => this.check(this.core._detachCartridge())); }
+    detachCartridge() {
+        return this.perform(() => {
+            this.check(this.core._detachCartridge());
+            this.inserted.remove('cartridge');
+        });
+    }
+
+    private track(files: RVMFile[]) { return new InsertedMedia(mediaFormat, files, () => this.machine?.manifest.name ?? 'Cartridge'); }
+
+    // The emulator doesn't know the name of the file
+    private exportCartridge(): Medium {
+        return { name: `${this.cartridge.title || 'Cartridge'}.a26`, data: this.readFile((size) => this.core._exportCartridge(size)) };
+    }
 
     // Selects the controller that is connected to the console. Without a number, it is chosen to match the game.
     connectController(port: 0 | 1, controller?: number) {
@@ -446,11 +462,12 @@ class Atari {
 
     // Checks if there is something to save
     get isModified() {
+        if (!this.keepsChanges || !this.loaded) return false;
         const { settings, switches } = this.changes;
-        return settings.length > 0 || switches.length > 0;
+        return this.inserted.changed.length > 0 || settings.length > 0 || switches.length > 0;
     }
 
-    // Writes the modified settings into the library. Throws an exception if this fails.
+    // Writes the cartridge and the modified settings into the library. Throws an exception if this fails.
     async save() {
 
         const { session, machine } = this;
@@ -458,14 +475,18 @@ class Atari {
         try {
             this.updateStatus();
             const { changes, setup } = this;
+            const media = this.inserted.collect([], () => this.exportCartridge());
 
             // Another tab may have changed the machine, so read the script again
-            const { script } = await library.describe(machine!, scriptFile);
-            await library.update(machine!, [{ path: scriptFile, data: encode(storeSetup(script, changes)) }], []);
+            const { script, paths } = await library.describe(machine!, scriptFile);
+            const result = await this.inserted.store(storeSetup(script, changes), paths, media, this.media, (path) => library.readFile(machine!, path));
+            await library.update(machine!, [...result.files, { path: scriptFile, data: encode(result.script) }], result.removed);
             if (session !== this.session) return;
 
             // From now on, only save what changes after this point
             this.original = setup;
+            this.inserted.markAsSaved(media);
+            this.media = [...this.media, ...result.added];
             this.restored = false;
 
         } finally {
@@ -551,6 +572,8 @@ class Atari {
             const [info]: Snapshot[] = JSON.parse(new TextDecoder().decode(read(manifestFile))).snapshots;
             const files = snapshotFiles(info).map((path) => ({ path, data: read(path) }));
             for (const { path } of files) this.passText(folder + path, (ptr) => core._deleteFile(ptr));
+            // Remember which cartridge is inserted
+            info.disks = this.inserted.describe(this.cartridge.inserted ? ['cartridge'] : []);
             await library.addSnapshot(stored, info, files, capacity);
 
         } finally {
@@ -590,6 +613,7 @@ class Atari {
                 this.savedWarpLine = '';
                 this.updateStatus();
                 this.updateSettings();
+                if (this.cartridge.inserted) this.inserted.restore('cartridge', snapshot.disks?.cartridge, this.media, () => this.exportCartridge()); else this.inserted.remove('cartridge');
                 this.showMessage('Snapshot restored');
 
             } finally {

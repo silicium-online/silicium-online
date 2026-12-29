@@ -1,6 +1,11 @@
 // Writes modified settings back into the setup script of a machine
 
-import { changedSettings, settingOf, updateSettings } from '../emulator/script';
+import { changedSettings, settingOf, updateSettings, type MediaFormat } from '../emulator/script';
+
+// Matches lines such as 'cartridge attach "Combat.bin"'. The emulator takes the title of an unknown game from the name.
+export const mediaFormat: MediaFormat = {
+    pattern: /^(\s*(?:try\s*\{\s*)?)(cartridge)\s+(attach|testcart)\b\s*(.*?)(\s*\}?\s*)$/, command: () => 'attach', keepsNames: true
+};
 
 // The settings of a machine, and the positions of the switches that are not buttons
 export type Setup = { config: string, switches: number[] };

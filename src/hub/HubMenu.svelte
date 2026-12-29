@@ -34,7 +34,9 @@
         ] },
         { title: 'Help', items: [
             { text: 'Silicium Website', action: () => visit('https://dirkwhoffmann.github.io/Silicium') },
-            { text: 'Report an Issue', action: () => visit('https://github.com/silicium-online/silicium-online/issues') }
+            { text: 'Report an Issue', action: () => visit('https://github.com/silicium-online/silicium-online/issues') },
+            separator,
+            { text: 'Impressum', action: () => actions.showImpressum = true }
         ] }
     ]);
 </script>

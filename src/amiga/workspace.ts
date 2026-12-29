@@ -3,15 +3,14 @@
 // Only the workspace changes. The files in the media folder are the originals of the user.
 
 import { encode, type RVMFile } from '../hub/rvm';
-import { configEnd, findDisks, replaceDisks, resolveRom, romFile, scriptFile, settingOf, updateSettings, type Changes, type ModifiedDisk, type Rom } from '../emulator/script';
+import { configEnd, findMedia, replaceMedia, resolveRom, romFile, scriptFile, settingOf, updateSettings, type Changes, type MediaChange, type MediaFormat, type Rom } from '../emulator/script';
 
 // Finds lines such as 'df0 insert df0.adf' and 'try { hd0 attach hd0.hdf }'
 const pattern = /^(\s*(?:try\s*\{\s*)?)(df[0-3](?=\s+insert)|hd[0-3](?=\s+attach))\s+(\w+)\s+(.+?)(\s*\}?\s*)$/;
 
-const disksOf = (lines: string[]) => findDisks(lines, pattern);
+export const mediaFormat: MediaFormat = { pattern, command: (slot) => slot.startsWith('hd') ? 'attach' : 'insert', unpack };
 
-// The drives that contain a disk when the machine starts
-export const drivesWithDisk = (script: string) => new Set(disksOf(script.split('\n')).map(({ drive }) => drive));
+const disksOf = (lines: string[]) => findMedia(lines, pattern);
 
 const isPacked = (path: string) => /\.(adz|hdz)$/i.test(path);
 
@@ -32,22 +31,18 @@ export async function unpack(name: string, data: Uint8Array): Promise<{ name: st
 export async function unpackDisks(files: RVMFile[]): Promise<RVMFile[]> {
 
     const script = new TextDecoder().decode(files.find((file) => file.path === scriptFile)?.data);
-    const disks: ModifiedDisk[] = [];
-    for (const { drive, path } of disksOf(script.split('\n'))) {
+    const disks: MediaChange[] = [];
+    for (const { slot, path } of disksOf(script.split('\n'))) {
         const file = isPacked(path) && files.find((file) => file.path === path);
-        if (file) disks.push({ drive, data: (await unpack(path, file.data)).data });
+        if (file) disks.push({ slot, file: await unpack(path, file.data), isNew: false });
     }
     if (disks.length === 0) return files;
 
-    const changes = storeDisks(script, files.map(({ path }) => path), disks);
+    const changes = replaceMedia(script, files.map(({ path }) => path), disks, mediaFormat);
     const added = [...changes.files, { path: scriptFile, data: encode(changes.script) }];
     const obsolete = new Set([...changes.removed, ...added.map(({ path }) => path)]);
     return [...files.filter(({ path }) => !obsolete.has(path)), ...added];
 }
-
-// Computes which files have to be written and removed. 'paths' are the files of the machine.
-export const storeDisks = (script: string, paths: string[], disks: ModifiedDisk[]) => replaceDisks(script, paths, disks, pattern,
-    (drive) => drive.startsWith('hd') ? { suffix: '.hdf', command: 'attach' } : { suffix: '.adf', command: 'insert' });
 
 //
 // Settings

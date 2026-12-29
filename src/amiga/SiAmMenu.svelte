@@ -53,7 +53,9 @@
         ] },
         ...amiga.drives.flatMap((drive, nr) => drive.connected ? [{ title: `Df${nr}`, items: driveMenu(nr) }] : []),
         { title: 'Keyboard', items: [
-            { text: 'Reset Keyboard Handler', enabled: on, action: () => amiga.releaseKeys() }
+            { text: 'Virtual Keyboard', checked: actions.showKeyboard, action: () => actions.showKeyboard = !actions.showKeyboard },
+            separator,
+            { text: 'Reset Keyboard Handler', enabled: on, action: () => amiga.resetKeyboard() }
         ] }
     ]);
 </script>

@@ -18,8 +18,10 @@ https://silicium-online.github.io.
   browser, in the same format as in the desktop app (RVM). Nothing is uploaded.
 - An assistant creates new machines. Dropping a disk, program, tape, or cartridge
   onto the page creates one, too.
-- When you leave a machine, modified disks and changed settings are written back to
-  it. The originals in its media folder never change.
+- When you leave a machine, it remembers the inserted disks, tapes, and cartridges,
+  as well as modified disks and changed settings. The originals in its media folder
+  never change. New ones are added to it, so they can be inserted again later on.
+- The Amiga has a virtual keyboard, which also works with a finger.
 - Snapshots save the state of a running machine. They are stored inside of the machine
   and can be restored later on, here or in the desktop app.
 - Machines can be exchanged with the desktop app. Drop an RVM or a zipped RVM onto

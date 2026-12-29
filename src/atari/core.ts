@@ -10,6 +10,7 @@ export interface AtariCore extends Core {
 
     _attachCartridge(name: number, ptr: number, size: number): number;
     _detachCartridge(): number;
+    _exportCartridge(size: number): number;
     _getCartridgeInfo(): number;
 
     _setSwitch(nr: number, value: number): void;

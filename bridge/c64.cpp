@@ -152,6 +152,17 @@ template <class F> static bool withFile(const char *name, const u8 *data, int si
     return ok;
 }
 
+// Writes a medium into a temporary file and returns its contents
+template <class F> static u8 *exportMedium(const std::filesystem::path &path, int *size, F &&write)
+{
+    u8 *result = nullptr;
+    guarded([&] { write(path); result = fileToBuffer(path, size); });
+
+    std::error_code ignored;
+    std::filesystem::remove(path, ignored);
+    return result;
+}
+
 /* Stops all threads and lets the browser free the memory. Afterwards, no other function
  * may be called. Emscripten has no such function. Its main thread waits forever for
  * messages from other threads, which keeps the entire memory alive. The wait ends if it
@@ -350,6 +361,18 @@ EMSCRIPTEN_KEEPALIVE bool playTape() { return guarded([] { emu->put(Cmd::DATASET
 EMSCRIPTEN_KEEPALIVE bool stopTape() { return guarded([] { emu->put(Cmd::DATASETTE_STOP); }); }
 EMSCRIPTEN_KEEPALIVE bool rewindTape() { return guarded([] { emu->put(Cmd::DATASETTE_REWIND); }); }
 EMSCRIPTEN_KEEPALIVE bool ejectTape() { return guarded([] { emu->datasette.ejectTape(); }); }
+
+// Returns the cartridge as a CRT file and stores the size. The caller frees the memory.
+EMSCRIPTEN_KEEPALIVE u8 *exportCartridge(int *size)
+{
+    return exportMedium("/tmp/export.crt", size, [](auto &path) { emu->expansionPort.exportCRT(path); });
+}
+
+// Returns the tape as a TAP file (see exportCartridge)
+EMSCRIPTEN_KEEPALIVE u8 *exportTape(int *size)
+{
+    return exportMedium("/tmp/export.tap", size, [](auto &path) { emu->datasette.exportTape(path); });
+}
 
 // Copies a program (PRG, P00, or T64) into the memory
 EMSCRIPTEN_KEEPALIVE bool flash(const char *name, const u8 *data, int size)
