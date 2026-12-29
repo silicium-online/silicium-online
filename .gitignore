@@ -1,0 +1,26 @@
+# Installed packages
+node_modules/
+
+# Build results
+build/
+build-*/
+cmake-build-*/
+dist/
+*.o
+*.a
+
+# Compilers and other downloaded tools
+toolchain/
+
+# Settings and secrets of the local machine
+.env
+.env.*
+*.local
+*.pem
+
+# Editors
+.idea/
+.vscode/
+
+# macOS
+.DS_Store
