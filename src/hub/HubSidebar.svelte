@@ -3,9 +3,10 @@
     import { tick } from 'svelte';
     import SuSymbol from '../sulfur/SuSymbol.svelte';
     import SuMenu from '../sulfur/SuMenu.svelte';
-    import { library, type Machine } from './library.svelte';
+    import { library, snapshotKey, snapshotsOf, type Machine } from './library.svelte';
     import { actions } from './HubActions.svelte';
-    import { machineItems } from './menus';
+    import { machineItems, snapshotItems } from './menus';
+    import { snapshotName, type Snapshot } from './rvm';
     import amigaCore from '../assets/amiga-core.png';
     import c64Core from '../assets/c64-core.png';
     import atariCore from '../assets/atari-core.png';
@@ -14,39 +15,45 @@
     const icons = { AMIGA: amigaCore, C64: c64Core, ATARI2600: atariCore };
 
     let collapsed = $state<Record<string, boolean>>({});
-    let menu = $state.raw<{ machine: Machine, x: number, y: number } | null>(null);
+    let menu = $state.raw<{ machine: Machine, snapshot?: Snapshot, x: number, y: number } | null>(null);
     let list: HTMLElement;
-
-    const isSelected = (machine: Machine) => machine.key === library.selected;
 
     // Keep the selected machine in sight
     $effect(() => {
         if (library.selected) tick().then(() => list?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
     });
 
-    function openMenu(e: MouseEvent, machine: Machine) {
+    function openMenu(e: MouseEvent, machine: Machine, snapshot?: Snapshot) {
         e.preventDefault();
 
         // Leave enough space for the menu
-        menu = { machine, x: Math.min(e.clientX, innerWidth - 170), y: Math.min(e.clientY, innerHeight - 170) };
+        menu = { machine, snapshot, x: Math.min(e.clientX, innerWidth - 170), y: Math.min(e.clientY, innerHeight - 170) };
     }
 
     function onkeydown(e: KeyboardEvent) {
         if (actions.editing) return;
+        const { current, currentSnapshot } = library;
         switch (e.key) {
-            case 'ArrowDown':   library.step(1); break;
-            case 'ArrowUp':     library.step(-1); break;
-            case 'Enter':       actions.start(library.current); break;
-            case 'F2':          if (library.current) actions.rename(library.current); break;
+            case 'ArrowDown':   library.walk(1); break;
+            case 'ArrowUp':     library.walk(-1); break;
+            case 'ArrowRight':  if (current) library.expanded[current.key] = true; break;
+            case 'ArrowLeft':   if (current) collapse(current); break;
+            case 'Enter':       actions.start(current, currentSnapshot); break;
+            case 'F2':          if (current) actions.rename(current, currentSnapshot); break;
             default:            return;
         }
         e.preventDefault();
     }
 
-    function finishEditing(name?: string) {
-        const machine = library.find(actions.editing);
+    // The selection must not disappear
+    function collapse(machine: Machine) {
+        library.expanded[machine.key] = false;
+        if (library.current === machine) library.selected = machine.key;
+    }
+
+    function finishEditing(machine: Machine, snapshot?: Snapshot, name?: string) {
         actions.editing = '';
-        if (machine && name !== undefined) library.rename(machine, name);
+        if (name !== undefined) snapshot ? library.renameSnapshot(machine, snapshot, name) : library.rename(machine, name);
         list.focus();
     }
 
@@ -54,6 +61,44 @@
 </script>
 
 <svelte:window onpointerdown={(e) => { if (!(e.target as Element).closest('#item-menu')) menu = null; }} />
+
+<!-- A machine, or one of its snapshots -->
+{#snippet row(machine: Machine, snapshot: Snapshot | undefined, key: string, name: string, isSelected = key === library.selected)}
+    <!-- svelte-ignore a11y_click_events_have_key_events (handled by the list) -->
+    <div role="option" aria-selected={isSelected} tabindex="-1"
+         class="flex h-6.5 cursor-default items-center gap-1 rounded-su pr-1 {snapshot ? 'pl-11' : 'pl-5.5'} {isSelected ? 'bg-accent text-accent-text' : 'hover:bg-background'}"
+         onclick={() => library.selected = key} ondblclick={() => actions.start(machine, snapshot)}
+         oncontextmenu={(e) => openMenu(e, machine, snapshot)}>
+        {#if snapshot}
+            <span class="flex w-4.5 shrink-0 justify-center {isSelected ? '' : 'text-tertiary'}"><SuSymbol symbol="camera" size={16} /></span>
+        {:else}
+            <span class="flex w-4.5 shrink-0 translate-y-px justify-center {isSelected ? '' : 'text-tertiary'}">
+                {#if machine.manifest.readOnly}
+                    <SuSymbol symbol="lock" size={16} />
+                {:else if snapshotsOf(machine).length > 0}
+                    <button tabindex="-1" class="flex" aria-label="Snapshots" aria-expanded={!!library.expanded[machine.key]} ondblclick={(e) => e.stopPropagation()}
+                            onclick={(e) => { e.stopPropagation(); library.expanded[machine.key] ? collapse(machine) : library.expanded[machine.key] = true; }}>
+                        <SuSymbol symbol={library.expanded[machine.key] ? 'caret-down' : 'caret-right'} size={16} />
+                    </button>
+                {/if}
+            </span>
+            <img src={icons[machine.manifest.platform]} alt="" class="size-4.5 shrink-0 object-contain">
+        {/if}
+        {#if actions.editing === key}
+            <input class="bg-background text-primary h-5.5 min-w-0 flex-1 rounded-su px-1 select-text" value={name}
+                   aria-label="Name" maxlength="100" {@attach focus} onblur={() => { if (actions.editing === key) finishEditing(machine, snapshot); }}
+                   ondblclick={(e) => e.stopPropagation()}
+                   onkeydown={(e) => {
+                       if (e.isComposing) return;
+                       if (e.key === 'Enter') finishEditing(machine, snapshot, e.currentTarget.value);
+                       if (e.key === 'Escape') finishEditing(machine, snapshot);
+                       e.stopPropagation();
+                   }}>
+        {:else}
+            <span class="min-w-0 flex-1 truncate" title={name}>{name}</span>
+        {/if}
+    </div>
+{/snippet}
 
 <div class="bg-surface flex h-full min-h-0 flex-col">
     <div role="listbox" aria-label="Virtual Machines" tabindex="0" class="min-h-0 flex-1 overflow-y-auto p-1 outline-none" bind:this={list} {onkeydown}>
@@ -65,29 +110,12 @@
             </button>
             {#if !collapsed[section.id]}
                 {#each section.machines as machine (machine.key)}
-                    <!-- svelte-ignore a11y_click_events_have_key_events (handled by the list) -->
-                    <div role="option" aria-selected={isSelected(machine)} tabindex="-1"
-                         class="flex h-6.5 cursor-default items-center gap-1 rounded-su pr-1 pl-5.5 {isSelected(machine) ? 'bg-accent text-accent-text' : 'hover:bg-background'}"
-                         onclick={() => library.selected = machine.key} ondblclick={() => actions.start(machine)}
-                         oncontextmenu={(e) => openMenu(e, machine)}>
-                        <span class="flex w-4.5 shrink-0 translate-y-px justify-center {isSelected(machine) ? '' : 'text-tertiary'}">
-                            {#if machine.manifest.readOnly}<SuSymbol symbol="lock" size={16} />{/if}
-                        </span>
-                        <img src={icons[machine.manifest.platform]} alt="" class="size-4.5 shrink-0 object-contain">
-                        {#if actions.editing === machine.key}
-                            <input class="bg-background text-primary h-5.5 min-w-0 flex-1 rounded-su px-1 select-text" value={machine.manifest.name}
-                                   aria-label="Name" maxlength="100" {@attach focus} onblur={() => { if (actions.editing === machine.key) finishEditing(); }}
-                                   ondblclick={(e) => e.stopPropagation()}
-                                   onkeydown={(e) => {
-                                       if (e.isComposing) return;
-                                       if (e.key === 'Enter') finishEditing(e.currentTarget.value);
-                                       if (e.key === 'Escape') finishEditing();
-                                       e.stopPropagation();
-                                   }}>
-                        {:else}
-                            <span class="min-w-0 flex-1 truncate" title={machine.manifest.name}>{machine.manifest.name}</span>
-                        {/if}
-                    </div>
+                    {@render row(machine, undefined, machine.key, machine.manifest.name)}
+                    {#if library.expanded[machine.key]}
+                        {#each snapshotsOf(machine) as snapshot (snapshot.binary)}
+                            {@render row(machine, snapshot, snapshotKey(machine, snapshot), snapshotName(snapshot))}
+                        {/each}
+                    {/if}
                 {/each}
             {/if}
         {/each}
@@ -101,6 +129,6 @@
 
 {#if menu}
     <div id="item-menu" class="fixed z-50" style:left="{menu.x}px" style:top="{menu.y}px">
-        <SuMenu items={machineItems(menu.machine)} onclose={() => menu = null} />
+        <SuMenu items={menu.snapshot ? snapshotItems(menu.machine, menu.snapshot) : machineItems(menu.machine)} onclose={() => menu = null} />
     </div>
 {/if}

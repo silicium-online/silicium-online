@@ -21,12 +21,13 @@ export const romsFolder = () => topFolder('roms');
 
 const machineFolder = async (id: string) => (await machinesFolder()).getDirectoryHandle(id + suffix);
 
-async function readFolder(folder: FileSystemDirectoryHandle, prefix = ''): Promise<RVMFile[]> {
+async function readFolder(folder: FileSystemDirectoryHandle, wanted: (path: string) => boolean, prefix = ''): Promise<RVMFile[]> {
 
     const files: RVMFile[] = [];
     for await (const [name, handle] of folder.entries()) {
+        if (!wanted(prefix + name + (handle.kind === 'directory' ? '/' : ''))) continue;
         if (handle.kind === 'directory') {
-            files.push(...await readFolder(handle as FileSystemDirectoryHandle, `${prefix}${name}/`));
+            files.push(...await readFolder(handle as FileSystemDirectoryHandle, wanted, `${prefix}${name}/`));
         } else {
             const file = await (handle as FileSystemFileHandle).getFile();
             files.push({ path: prefix + name, data: new Uint8Array(await file.arrayBuffer()) });
@@ -81,7 +82,8 @@ export async function listMachines(): Promise<StoredMachine[]> {
     return machines;
 }
 
-export const readMachine = async (id: string) => readFolder(await machineFolder(id));
+// Reads all files, or only the ones that are wanted. The paths of folders end with a slash.
+export const readMachine = async (id: string, wanted: (path: string) => boolean = () => true) => readFolder(await machineFolder(id), wanted);
 export const listFiles = async (id: string) => listFolder(await machineFolder(id));
 export const readMachineFile = async (id: string, path: string) => readFile(await machineFolder(id), path);
 
@@ -110,27 +112,28 @@ export async function createMachine(manifest: Manifest, files: Iterable<RVMFile>
     return { id, manifest };
 }
 
-export async function saveManifest(id: string, manifest: Manifest) {
-    await writeFile(await machineFolder(id), manifestFile, writeManifest(manifest));
-}
+export type Changes = { files?: RVMFile[], removed?: string[], manifest?: Partial<Manifest> };
 
-// Writes and removes files. The files must not contain the manifest.
-export async function updateMachine(id: string, files: RVMFile[], removed: string[]) {
+// Writes and removes files, and changes the manifest. The function receives the current manifest.
+export async function updateMachine(id: string, edit: (manifest: Manifest) => Changes) {
 
     const folder = await machineFolder(id);
 
     // Another tab may have changed the manifest
     const manifest = parseManifest(await (await readFile(folder, manifestFile)).text());
 
+    const { files = [], removed = [], manifest: changes } = edit(manifest);
     for (const file of files) await writeFile(folder, file.path, file.data);
-    await writeFile(folder, manifestFile, writeManifest({ ...manifest, modified: now(), generation: (manifest.generation ?? 0) + 1 }));
+    await writeFile(folder, manifestFile, writeManifest({ ...manifest, ...changes, modified: now(), generation: (manifest.generation ?? 0) + 1 }));
 
     // Nothing refers to these files any more, so a failure does no harm
     for (const path of removed) {
-        const parts = path.split('/');
-        let parent = folder;
-        for (const part of parts.slice(0, -1)) parent = await parent.getDirectoryHandle(part);
-        await parent.removeEntry(parts.at(-1)!).catch(() => { });
+        try {
+            const parts = path.split('/');
+            let parent = folder;
+            for (const part of parts.slice(0, -1)) parent = await parent.getDirectoryHandle(part);
+            await parent.removeEntry(parts.at(-1)!);
+        } catch { }
     }
 }
 

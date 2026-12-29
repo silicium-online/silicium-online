@@ -11,6 +11,7 @@
     import PrefWindow from './settings/PrefWindow.svelte';
     import { library } from './library.svelte';
     import { actions } from './HubActions.svelte';
+    import { snapshotName } from './rvm';
     import { droppedItems } from './transfer';
     import background from '../assets/background.jpg';
     import help from '../assets/help.png';
@@ -53,7 +54,7 @@
         {/if}
         <main class="relative min-w-0 flex-1 overflow-hidden bg-cover bg-center" style:background-image="url({background})">
             {#if library.current}
-                {#key library.current}<HubPreview machine={library.current} />{/key}
+                {#key library.selected}<HubPreview machine={library.current} snapshot={library.currentSnapshot} />{/key}
             {:else}
                 <HubSplash />
             {/if}
@@ -74,8 +75,12 @@
 {#if library.error}
     <SuDialog title="Something went wrong" text={library.error} image={help} onclose={() => library.error = ''} />
 {:else if actions.deleting}
-    <SuDialog title="Delete {actions.deleting.manifest.name}?" text="The machine and all its disks will be deleted. This can't be undone." image={help}
+    <SuDialog title="Delete {actions.deleting.manifest.name}?" text="The machine, its disks, and its snapshots will be deleted. This can't be undone." image={help}
               okLabel="Delete" cancelable onaccept={library.remove.bind(library, actions.deleting)} onclose={() => actions.deleting = null} />
+{:else if actions.deletingSnapshot}
+    <SuDialog title="Delete {snapshotName(actions.deletingSnapshot.snapshot)}?" text="The snapshot will be deleted. This can't be undone." image={help}
+              okLabel="Delete" cancelable onaccept={library.removeSnapshot.bind(library, actions.deletingSnapshot.machine, actions.deletingSnapshot.snapshot)}
+              onclose={() => actions.deletingSnapshot = null} />
 {:else if actions.showAbout}
     <SuDialog title="Silicium Online" text={'C64, Amiga, and Atari 2600 Virtual Machines\nAn early version, which only runs the Amiga.\n\nCopyright (C) Dirk W. Hoffmann'}
               image={icon} onclose={() => actions.showAbout = false} />

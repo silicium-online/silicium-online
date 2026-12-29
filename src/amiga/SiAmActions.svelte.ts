@@ -2,9 +2,10 @@
 
 import { chooseFiles } from '../emulator/files';
 import { preferences } from '../preferences.svelte';
+import { snapshotsOf } from '../hub/library.svelte';
 import { amiga, type Disk, type Option } from './amiga.svelte';
 
-export type Request = { title: string, text: string, okLabel: string, accept: () => void };
+export type Request = { title: string, text: string, okLabel: string, accept: () => void, otherLabel?: string, other?: () => void };
 
 // Larger files are no floppy disks
 const maxDiskSize = 8 * 1024 * 1024;
@@ -105,6 +106,12 @@ class Actions {
     mayClose(proceed: () => void) {
 
         if (amiga.saving) return false;
+        if (amiga.busy) {
+
+            // A snapshot is being saved or restored. Try again afterwards.
+            amiga.idle().then((open) => { if (open && this.mayClose(proceed)) proceed(); });
+            return false;
+        }
         this.request = null;
 
         const [lost] = amiga.unsavable;
@@ -113,18 +120,33 @@ class Actions {
                 title: `Drive ${lost} contains an unsaved disk.`,
                 text: amiga.isReadOnly ? 'This machine is read-only. Your changes will be lost if you proceed.'
                     : 'Only the disks the machine starts with are saved. Your changes will be lost if you proceed.',
-                okLabel: 'Proceed', accept: () => this.saveAndClose(proceed)
+                okLabel: 'Proceed', accept: () => this.close(proceed)
             };
             return false;
         }
-        if (!amiga.isModified) return true;
-        this.saveAndClose(proceed);
+        if (!amiga.isModified && !this.hibernates) return true;
+        this.close(proceed);
         return false;
     }
 
-    private async saveAndClose(proceed: () => void) {
+    private get hibernates() { return preferences.general.hibernation === 'snapshot' && amiga.canTakeSnapshot; }
+
+    // A snapshot brings back old disks and settings. Don't replace the current ones without asking.
+    private close(proceed: () => void) {
+
+        if (!amiga.restored || !amiga.isModified) return void this.saveAndClose(proceed);
+        this.request = {
+            title: 'Do you want to save the disks and settings?',
+            text: 'You have restored a snapshot. Its disks and settings differ from the ones the machine starts with. If you save them, they replace those.',
+            okLabel: 'Save', accept: () => this.saveAndClose(proceed),
+            otherLabel: 'Don\'t Save', other: () => this.saveAndClose(proceed, false)
+        };
+    }
+
+    private async saveAndClose(proceed: () => void, saves = true) {
         try {
-            if (amiga.isModified) await amiga.save();
+            if (saves && amiga.isModified) await amiga.save();
+            if (this.hibernates) await amiga.saveSnapshot(preferences.general.maxSnapshots);
             proceed();
         } catch (e) {
             this.request = {
@@ -133,6 +155,19 @@ class Actions {
                 okLabel: 'Proceed', accept: proceed
             };
         }
+    }
+
+    // Takes a snapshot. Asks first if this deletes the oldest one.
+    takeSnapshot() {
+
+        const { maxSnapshots, fullStorage } = preferences.general;
+        const proceed = () => void amiga.takeSnapshot(maxSnapshots);
+        if (fullStorage === 'delete' || snapshotsOf(amiga.stored).length < maxSnapshots) return proceed();
+        this.request = {
+            title: 'Snapshot Limit Reached',
+            text: 'The snapshot storage has reached maximum capacity. If you continue, the oldest snapshot will be deleted.',
+            okLabel: 'Continue', accept: proceed
+        };
     }
 
     toggleFullscreen() {

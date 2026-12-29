@@ -4,7 +4,8 @@ import { router } from '../router.svelte';
 import { amiga } from '../amiga/amiga.svelte';
 import { chooseFiles } from '../emulator/files';
 import { isMachine, type Item } from './transfer';
-import { isWritable, canStart, library, type Machine } from './library.svelte';
+import { isWritable, canStart, library, snapshotKey, type Machine } from './library.svelte';
+import type { Snapshot } from './rvm';
 
 class Actions {
 
@@ -12,16 +13,18 @@ class Actions {
     showSidebar = $state(true);
     showAbout = $state(false);
     showSettings = $state(false);
-    editing = $state('');                                   // The machine whose name is being edited
+    editing = $state('');                                   // The machine or snapshot whose name is being edited
     deleting = $state.raw<Machine | null>(null);            // The machine the user is asked about
+    deletingSnapshot = $state.raw<{ machine: Machine, snapshot: Snapshot } | null>(null);
     busy = $state('');                                      // Describes a task that is in progress
 
-    start(machine: Machine | undefined) {
+    // Opens a machine, and restores a snapshot if one is given
+    start(machine: Machine | undefined, snapshot?: Snapshot) {
         if (!machine || !canStart(machine)) return;
 
         // Browsers only allow sound if it is requested right after the click
         amiga.prepareAudio();
-        router.open(machine.key);
+        router.open(snapshot ? snapshotKey(machine, snapshot) : machine.key);
     }
 
     // Asks for the disks of a new machine
@@ -54,11 +57,11 @@ class Actions {
         try { return await task; } finally { this.busy = ''; }
     }
 
-    rename(machine: Machine) {
+    rename(machine: Machine, snapshot?: Snapshot) {
         if (!isWritable(machine)) return;
         this.showSidebar = true;
-        library.selected = machine.key;
-        this.editing = machine.key;
+        if (snapshot) library.expanded[machine.key] = true;
+        library.selected = this.editing = snapshot ? snapshotKey(machine, snapshot) : machine.key;
     }
 
     toggleFullscreen() {

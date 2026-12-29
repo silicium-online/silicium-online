@@ -153,7 +153,7 @@ export function storeSettings(script: string, paths: string[], settings: string[
 
     for (const text of settings) {
 
-        // The shell takes a negative number for a flag, unless it is put in braces
+        // Older versions of the emulators take a negative number for a flag, unless it is put in braces
         const line = text.replace(/(\bset\s+[\w.]+\s+)(-\d+)/i, '$1{$2}');
         const setting = settingOf(line);
         const last = lines.findLastIndex((text) => settingOf(text) === setting);

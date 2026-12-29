@@ -6,7 +6,7 @@ import { machineFromFiles } from './factory';
 import { exportMachine, readMachines, type Item } from './transfer';
 import { saveFile } from '../emulator/files';
 import { preferences } from '../preferences.svelte';
-import { manifestFile, now, type Manifest, type Platform, type RVMFile } from './rvm';
+import { manifestFile, now, snapshotFiles, snapshotFolder, snapshotId, snapshotName, type Manifest, type Platform, type RVMFile, type Snapshot } from './rvm';
 
 export type Machine = {
     key: string,                // Identifies the machine, and is its address in the page
@@ -25,12 +25,16 @@ export const isWritable = (machine: Machine) => !machine.isShowcase && !machine.
 
 const titles: [Platform, string][] = [['C64', 'COMMODORE 64'], ['AMIGA', 'COMMODORE AMIGA'], ['ATARI2600', 'ATARI 2600']];
 
+export const snapshotsOf = (machine: Machine | undefined) => machine?.manifest.snapshots ?? [];
+export const snapshotKey = (machine: Machine, snapshot: Snapshot) => `${machine.key}/${encodeURIComponent(snapshotId(snapshot))}`;
+
 const folderOf = (machine: Machine) => `showcases/${machine.id}.rvm/`;
 
 class Library {
 
     machines = $state.raw<Machine[]>([]);
-    selected = $state('');                      // The key of the selected machine
+    selected = $state('');                      // The key of the selected machine or snapshot
+    expanded = $state<Record<string, boolean>>({});         // The machines whose snapshots are visible
     error = $state('');
 
     private showcases: Machine[] = [];
@@ -51,7 +55,9 @@ class Library {
         : [{ id: 'ALL' as const, title: 'VIRTUAL MACHINES', machines: this.sorted }])
         .filter((section) => section.machines.length > 0));
 
-    readonly current = $derived(this.sorted.find((m) => m.key === this.selected));
+    // The selected machine, and the selected snapshot of it
+    readonly current = $derived(this.sorted.find((m) => m.key === this.selected || this.selected.startsWith(m.key + '/')));
+    readonly currentSnapshot = $derived(this.current && this.findSnapshot(this.current, this.selected));
 
     // Resolved as soon as the list is complete
     readonly ready: Promise<void>;
@@ -86,6 +92,7 @@ class Library {
         this.machines = [...this.showcases, ...stored.map(({ id, manifest }) =>
             ({ key: `#/machine/${encodeURIComponent(id)}`, id, manifest, isShowcase: false }))];
         if (!this.current) this.selected = '';
+        else if (this.selected !== this.current.key && !this.currentSnapshot) this.selected = this.current.key;
     }
 
     private async changed() {
@@ -100,18 +107,25 @@ class Library {
 
     find(key: string) { return this.machines.find((m) => m.key === key); }
 
-    // Reads all files of a machine
-    async read(machine: Machine): Promise<RVMFile[]> {
-        if (!machine.isShowcase) return storage.readMachine(machine.id);
-        return Promise.all(machine.files!.map(async (path) =>
-            ({ path, data: await fetchBytes(folderOf(machine) + path.split('/').map(encodeURIComponent).join('/')) })));
+    findSnapshot(machine: Machine, key: string) { return snapshotsOf(machine).find((snapshot) => snapshotKey(machine, snapshot) === key); }
+
+    // Reads the files of a machine
+    async read(machine: Machine, { snapshots = true } = {}): Promise<RVMFile[]> {
+        if (!machine.isShowcase) return storage.readMachine(machine.id, (path) => snapshots || path !== snapshotFolder);
+        return Promise.all(machine.files!.filter((path) => snapshots || !path.startsWith(snapshotFolder)).map(async (path) =>
+            ({ path, data: await this.readFile(machine, path) })));
+    }
+
+    async readFile(machine: Machine, path: string) {
+        if (machine.isShowcase) return fetchBytes(folderOf(machine) + path.split('/').map(encodeURIComponent).join('/'));
+        return new Uint8Array(await (await storage.readMachineFile(machine.id, path)).arrayBuffer());
     }
 
     // Returns the address of the screenshot, or an empty string. The caller has to revoke 'blob:' addresses.
-    async screenshot(machine: Machine) {
-        const { screenshot } = machine.manifest;
+    async screenshot(machine: Machine, snapshot?: Snapshot) {
+        const { screenshot } = snapshot ?? machine.manifest;
         if (!screenshot) return '';
-        const path = 'workspace/' + screenshot;
+        const path = (snapshot ? snapshotFolder : 'workspace/') + screenshot;
         if (machine.isShowcase) return new URL(folderOf(machine) + path, document.baseURI).href;
         try { return URL.createObjectURL(await storage.readMachineFile(machine.id, path)); } catch { return ''; }
     }
@@ -171,8 +185,41 @@ class Library {
 
     // Updates files of a machine. Throws an exception if this fails.
     async update(machine: Machine, files: RVMFile[], removed: string[]) {
-        await storage.updateMachine(machine.id, files, removed);
+        await storage.updateMachine(machine.id, () => ({ files, removed }));
         await this.changed();
+    }
+
+    // Adds a snapshot, and deletes the oldest ones if there are more than 'capacity'. Throws an exception if this fails.
+    async addSnapshot(machine: Machine, snapshot: Snapshot, files: RVMFile[], capacity: number) {
+        await storage.updateMachine(machine.id, ({ snapshots = [] }) => {
+            const all = [snapshot, ...snapshots].sort((a, b) => b.created - a.created);
+            const surplus = new Set(all.filter((s) => s !== snapshot).slice(Math.max(0, capacity - 1)));
+            return { files, manifest: { snapshots: all.filter((s) => !surplus.has(s)) }, removed: [...surplus].flatMap(snapshotFiles) };
+        });
+        this.expanded[machine.key] = true;
+        await this.changed();
+    }
+
+    renameSnapshot(machine: Machine, snapshot: Snapshot, name: string) {
+        return this.perform(async () => {
+            name = name.trim();
+            if (!isWritable(machine) || !name || name === snapshotName(snapshot)) return;
+            await storage.updateMachine(machine.id, ({ snapshots = [] }) => ({ manifest: {
+                snapshots: snapshots.map((s) => s.binary === snapshot.binary ? { ...s, name, modified: now() } : s)
+            } }));
+            await this.changed();
+        });
+    }
+
+    removeSnapshot(machine: Machine, snapshot: Snapshot) {
+        return this.perform(async () => {
+            if (!isWritable(machine)) return;
+            if (this.selected === snapshotKey(machine, snapshot)) this.selected = this.neighbor(1) ?? this.neighbor(-1) ?? machine.key;
+            await storage.updateMachine(machine.id, ({ snapshots = [] }) => ({
+                manifest: { snapshots: snapshots.filter((s) => s.binary !== snapshot.binary) }, removed: snapshotFiles(snapshot)
+            }));
+            await this.changed();
+        });
     }
 
     // A clone of a showcase is an ordinary machine
@@ -189,8 +236,7 @@ class Library {
         return this.perform(async () => {
             name = name.trim();
             if (!isWritable(machine) || !name || name === machine.manifest.name) return;
-            const { manifest } = machine;
-            await storage.saveManifest(machine.id, { ...manifest, name, modified: now(), generation: (manifest.generation ?? 0) + 1 });
+            await storage.updateMachine(machine.id, () => ({ manifest: { name } }));
             await this.changed();
         });
     }
@@ -203,16 +249,29 @@ class Library {
         });
     }
 
-    // Selects the next (1) or previous (-1) machine
+    // Selects the next (1) or previous (-1) item. A snapshot is followed by the next one of the same machine.
     step(delta: 1 | -1) {
         const next = this.neighbor(delta);
-        if (next) this.selected = next.key;
+        if (next) this.selected = next;
     }
 
+    // Returns the key of the item selected by step(), or undefined
     neighbor(delta: 1 | -1) {
-        const list = this.sections.flatMap((section) => section.machines);
-        const pos = list.findIndex((m) => m.key === this.selected);
-        return pos < 0 ? list.at(delta > 0 ? 0 : -1) : list[pos + delta];
+        const { current, currentSnapshot } = this;
+        if (current && currentSnapshot) return this.next(snapshotsOf(current).map((s) => snapshotKey(current, s)), delta);
+        return this.next(this.sections.flatMap((section) => section.machines.map((m) => m.key)), delta);
+    }
+
+    // Moves through the machines and the visible snapshots
+    walk(delta: 1 | -1) {
+        const next = this.next(this.sections.flatMap((section) => section.machines.flatMap((m) =>
+            [m.key, ...this.expanded[m.key] ? snapshotsOf(m).map((s) => snapshotKey(m, s)) : []])), delta);
+        if (next) this.selected = next;
+    }
+
+    private next(keys: string[], delta: 1 | -1): string | undefined {
+        const pos = keys.indexOf(this.selected);
+        return pos < 0 ? keys.at(delta > 0 ? 0 : -1) : keys[pos + delta];
     }
 }
 

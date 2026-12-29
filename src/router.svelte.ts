@@ -3,6 +3,7 @@
 //
 //     #/                   The hub
 //     #/machine/<id>       A machine of the library
+//     #/machine/<id>/<s>   One of its snapshots
 //     #/showcase/<id>      A showcase
 //     #/amiga              An empty Amiga
 

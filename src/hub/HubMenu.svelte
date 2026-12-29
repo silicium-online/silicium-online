@@ -3,9 +3,11 @@
     import { separator } from '../sulfur/menu';
     import { library } from './library.svelte';
     import { actions } from './HubActions.svelte';
-    import { machineItems } from './menus';
+    import { machineItems, snapshotItems } from './menus';
 
     const visit = (url: string) => window.open(url, '_blank', 'noopener');
+
+    const snapshot = $derived(library.currentSnapshot);
 
     const menus = $derived([
         { title: 'Hub', items: [
@@ -17,13 +19,14 @@
             { text: 'New Virtual Machine...', action: () => actions.chooseDisks() },
             { text: 'Import...', action: () => actions.chooseMachines() }
         ] },
-        { title: 'Machine', items: machineItems(library.current) },
+        { title: 'Machine', items: machineItems(snapshot ? undefined : library.current) },
+        { title: 'Snapshot', items: snapshotItems(library.current, snapshot) },
         { title: 'View', items: [
             { text: 'Toolbar', checked: actions.showToolbar, action: () => actions.showToolbar = !actions.showToolbar },
             { text: 'Sidebar', checked: actions.showSidebar, action: () => actions.showSidebar = !actions.showSidebar },
             separator,
-            { text: 'Previous Machine', enabled: !!library.neighbor(-1), action: () => library.step(-1) },
-            { text: 'Next Machine', enabled: !!library.neighbor(1), action: () => library.step(1) },
+            { text: snapshot ? 'Previous Snapshot' : 'Previous Machine', enabled: !!library.neighbor(-1), action: () => library.step(-1) },
+            { text: snapshot ? 'Next Snapshot' : 'Next Machine', enabled: !!library.neighbor(1), action: () => library.step(1) },
             separator,
             { text: 'Full Screen', action: () => actions.toggleFullscreen() }
         ] },

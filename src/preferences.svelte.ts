@@ -1,10 +1,13 @@
 // The settings of the hub (see Preferences.h). They are stored by the browser and apply to all machines.
 
-// The allowed values of each setting. The first one is the default.
+// The allowed values of each setting. The first one is the default. Numbers have a range.
 const settings = {
     general: {
         sortMode: ['platform-name', 'platform-created', 'platform-modified', 'name', 'created', 'modified'],
-        showcases: ['show', 'hide']
+        showcases: ['show', 'hide'],
+        maxSnapshots: { value: 8, min: 1, max: 999 },
+        fullStorage: ['ask', 'delete'],             // What happens to the oldest snapshot if there are too many
+        hibernation: ['none', 'snapshot']           // What is saved in addition to the disks and settings when a machine is closed
     },
     appearance: {
         colorScheme: ['system', 'light', 'dark'],
@@ -21,7 +24,7 @@ const settings = {
 
 type Settings = typeof settings;
 export type Group = keyof Settings;
-type Values<G extends Group> = { -readonly [K in keyof Settings[G]]: Settings[G][K] extends readonly (infer T)[] ? T : never };
+type Values<G extends Group> = { -readonly [K in keyof Settings[G]]: Settings[G][K] extends readonly (infer T)[] ? T : number };
 
 const storageKey = 'preferences';
 
@@ -29,11 +32,16 @@ function readStorage(): Record<string, Record<string, unknown> | undefined> {
     try { return JSON.parse(localStorage.getItem(storageKey) ?? '{}') ?? {}; } catch { return {}; }
 }
 
+type Range = { value: number, min: number, max: number };
+const isRange = (rule: readonly string[] | Range): rule is Range => 'min' in rule;
+
 // Replaces missing and unknown values by the defaults
-function load<G extends Group>(group: G): Values<G> {
-    const stored = readStorage()[group] ?? {};
-    return Object.fromEntries(Object.entries<readonly string[]>(settings[group]).map(([name, values]) =>
-        [name, values.find((value) => value === stored[name]) ?? values[0]])) as Values<G>;
+function load<G extends Group>(group: G, stored = readStorage()[group] ?? {}): Values<G> {
+    return Object.fromEntries(Object.entries<readonly string[] | Range>(settings[group]).map(([name, rule]) => {
+        const value = stored[name];
+        if (!isRange(rule)) return [name, rule.find((item) => item === value) ?? rule[0]];
+        return [name, Number.isInteger(value) ? Math.max(rule.min, Math.min(rule.max, value as number)) : rule.value];
+    })) as Values<G>;
 }
 
 class Preferences {
@@ -69,7 +77,7 @@ class Preferences {
     }
 
     reset(group: Group) {
-        this.set(group, Object.fromEntries(Object.entries(settings[group]).map(([name, values]) => [name, values[0]])));
+        this.set(group, load(group, {}));
     }
 
     // Tells the style sheet about the settings (see app.css)

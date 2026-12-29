@@ -16,6 +16,8 @@ export interface Core {
     _shutdown(): void;              // Frees the memory. The last function to be called.
     _getLastError(): number;
     _writeFile(path: number, ptr: number, size: number): number;
+    _readFile(path: number, size: number): number;
+    _deleteFile(path: number): void;
     _loadVm(path: number): number;
     _getLoadError(): number;
     _run(): number;
@@ -24,6 +26,12 @@ export interface Core {
     _hardReset(): number;
     _softReset(): number;
     _getStatus(): number;
+
+    _takeSnapshot(): number;
+    _restoreSnapshot(path: number): number;
+    _getSnapshotState(): number;
+    _getSnapshotError(): number;
+
     _wakeUp(): void;
 
     _texWidth(): number;

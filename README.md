@@ -18,6 +18,8 @@ https://silicium-online.github.io.
   browser, in the same format as in the desktop app (RVM). Nothing is uploaded.
 - When you leave a machine, modified disks and changed settings are written back to
   it. The originals in its media folder never change.
+- Snapshots save the state of a running machine. They are stored inside of the machine
+  and can be restored later on, here or in the desktop app.
 - Machines can be exchanged with the desktop app. Drop an RVM or a zipped RVM onto
   the page to import it. Exported machines are saved as ZIP archives.
 

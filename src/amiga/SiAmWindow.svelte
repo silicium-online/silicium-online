@@ -4,6 +4,7 @@
     import { fade } from 'svelte/transition';
     import { router } from '../router.svelte';
     import type { Machine } from '../hub/library.svelte';
+    import type { Snapshot } from '../hub/rvm';
     import SuDialog from '../sulfur/SuDialog.svelte';
     import SiWindow from '../emulator/SiWindow.svelte';
     import SiAmMenu from './SiAmMenu.svelte';
@@ -18,7 +19,7 @@
     import help from '../assets/help.png';
     import icon from '../assets/app-va.png';
 
-    let { machine }: { machine?: Machine } = $props();
+    let { machine, snapshot }: { machine?: Machine, snapshot?: Snapshot } = $props();
 
     // Save the changes before the machine is closed, or ask before changes are lost
     onMount(() => {
@@ -62,7 +63,7 @@
     {#snippet menu()}<SiAmMenu />{/snippet}
     {#snippet toolbar()}<SiAmToolbar />{/snippet}
     {#snippet statusBar()}<SiAmStatusbar />{/snippet}
-    <SiAmCanvas {machine} />
+    <SiAmCanvas {machine} {snapshot} />
     {#if !amiga.poweredOn}
         {#if !machine}<SiAmStart />{:else if !amiga.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
     {/if}
@@ -79,8 +80,8 @@
 {#if amiga.error}
     <SuDialog title="Something went wrong" text={amiga.error} image={help} onclose={() => amiga.error = ''} />
 {:else if actions.request}
-    <SuDialog title={actions.request.title} text={actions.request.text} image={help} okLabel={actions.request.okLabel} cancelable
-              onaccept={actions.request.accept} onclose={() => actions.request = null} />
+    <SuDialog title={actions.request.title} text={actions.request.text} image={help} okLabel={actions.request.okLabel} otherLabel={actions.request.otherLabel} cancelable
+              onaccept={actions.request.accept} onother={actions.request.other} onclose={() => actions.request = null} />
 {:else if actions.showAbout}
     <SuDialog title="Silicium Online" text={'An early version.\n\nCopyright (C) Dirk W. Hoffmann'} image={icon} onclose={() => actions.showAbout = false} />
 {/if}

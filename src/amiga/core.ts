@@ -26,6 +26,7 @@ export interface AmigaCore extends Core {
     _protectDisk(nr: number, on: number): number;
     _exportDisk(nr: number, size: number): number;
     _exportHardDrive(nr: number, size: number): number;
+    _markAsSaved(nr: number, hd: number): number;
 
     _key(code: number, down: number): void;
     _releaseKeys(): void;

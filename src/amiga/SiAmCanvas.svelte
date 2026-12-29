@@ -2,10 +2,11 @@
 <script lang="ts">
     import { onMount, untrack } from 'svelte';
     import type { Machine } from '../hub/library.svelte';
+    import type { Snapshot } from '../hub/rvm';
     import { preferences } from '../preferences.svelte';
     import { amiga } from './amiga.svelte';
 
-    let { machine }: { machine?: Machine } = $props();
+    let { machine, snapshot }: { machine?: Machine, snapshot?: Snapshot } = $props();
 
     let area: HTMLElement;
     let canvas: HTMLCanvasElement;
@@ -20,7 +21,7 @@
 
     onMount(() => {
 
-        amiga.open(canvas, machine);
+        amiga.open(canvas, machine, snapshot);
 
         const observer = new ResizeObserver(() => available = [area.clientWidth, area.clientHeight]);
         observer.observe(area);

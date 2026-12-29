@@ -40,7 +40,10 @@
             { text: 'Soft Reset', enabled: on, action: () => amiga.softReset() },
             { text: on ? 'Power Off' : 'Power On', action: () => amiga.powerOnOrOff() },
             separator,
-            { text: 'Toggle Warp Mode', enabled: on && !amiga.paused, action: () => amiga.toggleWarp() }
+            { text: 'Toggle Warp Mode', enabled: on && !amiga.paused, action: () => amiga.toggleWarp() },
+            separator,
+            { text: 'Take Snapshot', enabled: amiga.canTakeSnapshot, action: () => actions.takeSnapshot() },
+            { text: 'Restore Latest Snapshot', enabled: amiga.canRestoreSnapshot, action: () => amiga.restoreLatestSnapshot() }
         ] },
         { title: 'View', items: [
             { text: 'Toolbar', checked: actions.showToolbar, action: () => actions.showToolbar = !actions.showToolbar },

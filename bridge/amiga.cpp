@@ -21,6 +21,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <memory>
 #include <sstream>
 #include <string>
 
@@ -62,6 +63,15 @@ static std::atomic<int> loadJobs = 0;
 // The reason why loadVm() has failed. Written before the state is set.
 static std::string loadError;
 
+// Progress of takeSnapshot() and restoreSnapshot() (0 = busy, 1 = done, -1 = failed)
+static std::atomic<int> snapshotState = 0;
+
+// The reason why the snapshot has failed. Written before the state is set.
+static std::string snapshotError;
+
+// Set if the CPU clock has been replaced by the one of a snapshot
+static std::atomic<bool> clockHasJumped = false;
+
 // The part of the picture that is used by the running program (see getViewport)
 static std::atomic<int> viewport[4];
 
@@ -91,6 +101,24 @@ static void onMessage(const void *, Message msg, std::exception_ptr exception)
             loadState = -1;
             break;
 
+        case Msg::SNAPSHOT_SAVED:
+        case Msg::SNAPSHOT_RESTORED:
+
+            if (exception) {
+                snapshotError = "Unknown error";
+                try { std::rethrow_exception(exception); }
+                catch (std::bad_alloc &) {
+
+                    // The memory has been checked before restoring, so the size in the file must be wrong
+                    snapshotError = msg.type == Msg::SNAPSHOT_SAVED ? "There is not enough memory." : "The snapshot is damaged.";
+                }
+                catch (std::exception &e) { snapshotError = e.what(); }
+                catch (...) { }
+            }
+            if (msg.type == Msg::SNAPSHOT_RESTORED) clockHasJumped = true;
+            snapshotState = exception ? -1 : 1;
+            break;
+
         case Msg::VIEWPORT:
 
             // As in the texture, the horizontal positions start with the first HBLANK cycle
@@ -109,6 +137,18 @@ static void onMessage(const void *, Message msg, std::exception_ptr exception)
 
 static FloppyDriveAPI &drive(int nr) { return nr == 0 ? emu->df0 : nr == 1 ? emu->df1 : nr == 2 ? emu->df2 : emu->df3; }
 static HardDriveAPI &hardDrive(int nr) { return nr == 0 ? emu->hd0 : nr == 1 ? emu->hd1 : nr == 2 ? emu->hd2 : emu->hd3; }
+
+// The core doesn't report missing memory. Checks if two blocks can be allocated. Without
+// 'volatile', the compiler removes blocks that are not used.
+static bool canAllocate(usize size1, usize size2 = 1)
+{
+    void *volatile block1 = malloc(size1);
+    void *volatile block2 = malloc(size2);
+    bool result = block1 && block2;
+    free(block1);
+    free(block2);
+    return result;
+}
 
 // Copies a file into a buffer the page has to free
 static u8 *fileToBuffer(const std::filesystem::path &path, int *size)
@@ -223,6 +263,20 @@ EMSCRIPTEN_KEEPALIVE bool writeFile(const char *path, const u8 *data, int size)
     });
 }
 
+// Returns the contents of a file (see exportDisk)
+EMSCRIPTEN_KEEPALIVE u8 *readFile(const char *path, int *size)
+{
+    u8 *result = nullptr;
+    guarded([&] { result = fileToBuffer(path, size); });
+    return result;
+}
+
+EMSCRIPTEN_KEEPALIVE void deleteFile(const char *path)
+{
+    std::error_code ignored;
+    std::filesystem::remove(path, ignored);
+}
+
 // Opens an RVM that has been stored with writeFile(). The emulator thread runs the
 // setup script and switches the machine on. The progress is part of getStatus().
 EMSCRIPTEN_KEEPALIVE bool loadVm(const char *path)
@@ -254,9 +308,13 @@ EMSCRIPTEN_KEEPALIVE const double *getStatus()
     if (auto now = emscripten_get_now(); now - then >= 16 * 1000 / 60.0) {
 
         auto cycles = emu->cpu.getInfo().clock;
-        if (cycles >= clock) mhz = 0.5 * mhz + 0.5 * double(cycles - clock) / (1000 * (now - then));
+        bool restored = clockHasJumped.exchange(false);
+        if (!restored && cycles >= clock) mhz = 0.5 * mhz + 0.5 * double(cycles - clock) / (1000 * (now - then));
         then = now;
         clock = cycles;
+
+        // The core only reports changes of the power LED, but not its state in a snapshot
+        if (restored && emu->isPoweredOn()) powerLed = emu->ciaA.getInfo().portA.port & 2 ? 1 : 2;
     }
 
     auto metrics = emu->getMetrics();
@@ -357,6 +415,68 @@ EMSCRIPTEN_KEEPALIVE u8 *exportHardDrive(int nr, int *size)
     return result;
 }
 
+// Tells the emulator that the current contents of a disk have been saved
+EMSCRIPTEN_KEEPALIVE bool markAsSaved(int nr, bool hd)
+{
+    return guarded([&] {
+        hd ? hardDrive(nr).setFlag(DiskFlags::MODIFIED, false) : drive(nr).setFlag(DiskFlags::MODIFIED, false);
+    });
+}
+
+
+//
+// Snapshots
+//
+
+static void checkMemory(usize size1, usize size2)
+{
+    if (!canAllocate(size1, size2)) throw std::runtime_error("There is not enough memory for a snapshot of this machine.");
+}
+
+// Saves a snapshot and a screenshot into the RVM, where the page can fetch them with
+// readFile(). The emulator thread does the work. The progress is returned by getSnapshotState().
+EMSCRIPTEN_KEEPALIVE bool takeSnapshot()
+{
+    return guarded([&] {
+
+        // The memory of the machine, and a generous estimate for everything else
+        i64 size = 16 * 1024 * 1024;
+        for (auto opt : { Opt::MEM_CHIP_RAM, Opt::MEM_SLOW_RAM, Opt::MEM_FAST_RAM, Opt::MEM_MOBO_RAM, Opt::MEM_Z3_RAM }) {
+            size += emu->get(opt) * 1024;
+        }
+        for (int i = 0; i < 4; i++) {
+            if (hardDrive(i).getInfo().hasDisk) size += std::min(i64(hardDrive(i).getTraits().bytes), i64(hdrSnapshotLimit) * 1024 * 1024);
+        }
+
+        // The buffer for the compressed snapshot is larger than the snapshot
+        checkMemory(usize(size), usize(size + size / 2));
+
+        snapshotState = 0;
+        emu->amiga.saveSnapshotAsync(utl::Compressor::LZ4);
+    });
+}
+
+// Restores a snapshot that has been stored with writeFile() (see takeSnapshot)
+EMSCRIPTEN_KEEPALIVE bool restoreSnapshot(const char *path)
+{
+    return guarded([&] {
+
+        // The header contains a picture, which makes it too large for the stack
+        auto header = std::make_unique<SnapshotHeader>();
+        std::ifstream file(path, std::ios::binary);
+        if (!file.read((char *)header.get(), sizeof(SnapshotHeader)) || memcmp(header->magic, "VASNAP", 6) || header->rawSize < 0) {
+            throw std::runtime_error("The snapshot is damaged.");
+        }
+        checkMemory(usize(header->rawSize), usize(header->rawSize));
+
+        snapshotState = 0;
+        emu->amiga.loadSnapshotAsync(std::filesystem::path(path));
+    });
+}
+
+EMSCRIPTEN_KEEPALIVE int getSnapshotState() { return snapshotState; }
+EMSCRIPTEN_KEEPALIVE const char *getSnapshotError() { return snapshotError.c_str(); }
+
 
 //
 // Settings
@@ -383,9 +503,7 @@ EMSCRIPTEN_KEEPALIVE bool setOption(const char *name, double value, int id)
 
             auto old = emu->get(opt);
             assign(0);
-            auto *test = malloc(usize(value) * 1024 + 8 * 1024 * 1024);
-            free(test);
-            if (!test) { assign(old); throw std::runtime_error("There is not enough memory."); }
+            if (!canAllocate(usize(value) * 1024 + 8 * 1024 * 1024)) { assign(old); throw std::runtime_error("There is not enough memory."); }
         }
         assign(i64(value));
     });

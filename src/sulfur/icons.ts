@@ -40,6 +40,9 @@ export const icons = {
     'sliders-horizontal': '\ue434',
     'music-note': '\ue33c',
     'monitor': '\ue32e',
+    'camera': '\ue10e',
+    'download-simple': '\ue20c',
+    'upload-simple': '\ue4c0',
 };
 
 export type Icon = keyof typeof icons;

@@ -2,17 +2,17 @@
 <script lang="ts">
     import SuButton from './SuButton.svelte';
 
-    let { title, text, image, okLabel = 'OK', cancelable = false, onaccept, onclose }: {
-        title: string, text: string, image: string, okLabel?: string, cancelable?: boolean,
-        onaccept?: () => void, onclose: () => void } = $props();
+    // 'otherLabel' adds a third button
+    let { title, text, image, okLabel = 'OK', otherLabel, cancelable = false, onaccept, onother, onclose }: {
+        title: string, text: string, image: string, okLabel?: string, otherLabel?: string, cancelable?: boolean,
+        onaccept?: () => void, onother?: () => void, onclose: () => void } = $props();
 
     let dialog: HTMLDialogElement;
     $effect(() => dialog.showModal());
 
     // The owner removes the dialog in 'onclose'. The 'close' event of the browser is not used,
     // because it may arrive so late that it would remove the next dialog, too.
-    function finish(accepted = false) {
-        const action = accepted ? onaccept : undefined;
+    function finish(action?: () => void) {
         onclose();
         action?.();
     }
@@ -28,9 +28,13 @@
         </div>
     </div>
     <div class="mt-4 flex justify-end gap-2">
+        {#if otherLabel}
+            <SuButton onclick={() => finish(onother)}>{otherLabel}</SuButton>
+            <span class="flex-1"></span>
+        {/if}
         {#if cancelable}
             <SuButton onclick={() => finish()}>Cancel</SuButton>
         {/if}
-        <SuButton accent onclick={() => finish(true)}>{okLabel}</SuButton>
+        <SuButton accent onclick={() => finish(onaccept)}>{okLabel}</SuButton>
     </div>
 </dialog>

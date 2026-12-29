@@ -5,8 +5,8 @@ import { saveFile } from '../emulator/files';
 import { Video } from '../emulator/video';
 import audioPlayer from '../emulator/audio-player.js?url&no-inline';
 import type { AmigaCore } from './core';
-import { isWritable, library, type Machine } from '../hub/library.svelte';
-import type { RVMFile } from '../hub/rvm';
+import { isWritable, library, snapshotsOf, type Machine } from '../hub/library.svelte';
+import { manifestFile, snapshotFiles, snapshotFolder, type RVMFile, type Snapshot } from '../hub/rvm';
 import { changedSettings, drivesWithDisk, limitMemory, scriptFile, storeDisks, storeSettings, unpack, unpackDisks, type ModifiedDisk } from './workspace';
 import { encode } from '../hub/rvm';
 import { romLibrary, type RomInfo } from '../hub/roms.svelte';
@@ -43,6 +43,9 @@ const options = ['AMIGA.VIDEO_FORMAT', 'CPU.REVISION', 'CPU.OVERCLOCKING', 'CPU.
     'JOY.TYPE:0', 'JOY.TYPE:1'] as const;
 export type Option = typeof options[number];
 
+// The place of the machine in the emulator's memory
+const folder = '/machines/machine.rvm/';
+
 const warpModes = { never: 1, always: 2 };
 const warpLine = /^.*\bamiga set WARP_MODE\b.*$/m;
 
@@ -67,6 +70,9 @@ class Amiga {
     starting = $state(false);               // The machine is being set up
     saving = $state(false);                 // The disks are being saved
     media = $state.raw<Disk[]>([]);         // All disks that belong to the machine
+    busy = $state(false);                   // A snapshot is being saved or restored
+    restored = $state(false);               // The disks and settings come from a snapshot
+    message = $state('');                   // Shown in the status bar for a moment
     silent = $state(false);                 // The browser still blocks the sound
     mouseCaptured = $state(false);
     ports = $state<[Device, Device]>(['mouse', 'keys']);
@@ -91,17 +97,20 @@ class Amiga {
     private viewport = '';                  // The numbers returned by getViewport()
     private refreshRate = 0;
     private frameTimes: number[] = [];
+    private pending?: Snapshot;             // Restored as soon as the machine runs
+    private messageTimer = 0;
     private session = 0;                    // Changes when the machine is closed
 
     // Loads the emulator in the background. All other functions wait for it. Each machine gets an
     // emulator of its own, so nothing is left over from the previous one.
-    open(canvas: HTMLCanvasElement, machine?: Machine) {
+    open(canvas: HTMLCanvasElement, machine?: Machine, snapshot?: Snapshot) {
         const session = ++this.session;
         this.machine = machine;
-        const files = machine && library.read(machine);
+        const files = machine && library.read(machine, { snapshots: false });
+        this.pending = snapshot;
         this.canvas = canvas;
         this.starting = !!files;
-        this.ready = this.load(session, machine?.manifest.name ?? '', files);
+        this.ready = this.load(session, files);
         this.ready.catch((e: Error) => {
             if (session !== this.session) return;
             this.starting = false;
@@ -109,7 +118,7 @@ class Amiga {
         });
     }
 
-    private async load(session: number, name: string, files?: Promise<RVMFile[]>) {
+    private async load(session: number, files?: Promise<RVMFile[]>) {
 
         if (!crossOriginIsolated) throw new Error('Threads are not available. The server has to send two special headers (see vite.config.ts).');
 
@@ -135,18 +144,17 @@ class Amiga {
             // Save the disks the machine starts with, and everything that is put into an empty drive
             if (isWritable(this.machine!)) {
                 this.script = new TextDecoder().decode(rvm.find((file) => file.path === scriptFile)?.data);
-                this.kept = new Set(['df0', 'df1', 'hd0', 'hd1', 'hd2', 'hd3']);
+                this.kept = new Set(['df0', 'df1', 'df2', 'df3', 'hd0', 'hd1', 'hd2', 'hd3']);
             }
 
             // The names of the disks are only used for the files the user exports
             this.media = rvm.filter((file) => file.path.startsWith('media/')).map(({ path, data }) => ({ name: path.slice(6), data }));
-            this.drives.forEach((drive, i) => drive.name = `${name}${i ? ` (Df${i})` : ''}`);
+            this.drives.forEach((drive, i) => drive.name = this.defaultName(i));
 
-            const folder = '/machines/machine.rvm';
             for (const { path, data } of limitMemory(rvm)) {
-                this.passText(`${folder}/${path}`, (name) => this.pass(data, (ptr, size) => core._writeFile(name, ptr, size)));
+                this.passText(folder + path, (name) => this.pass(data, (ptr, size) => core._writeFile(name, ptr, size)));
             }
-            this.passText(folder, (path) => this.check(core._loadVm(path)));
+            this.passText(folder.slice(0, -1), (path) => this.check(core._loadVm(path)));
 
         } else {
 
@@ -189,7 +197,9 @@ class Amiga {
         this.script = '';
         this.original = undefined;
         this.rom = this.ext = null;
-        this.saving = false;
+        this.saving = this.busy = this.restored = false;
+        this.pending = undefined;
+        this.showMessage('');
         this.machine = undefined;
         this.ports = ['mouse', 'keys'];
         this.pressed.clear();
@@ -235,7 +245,7 @@ class Amiga {
         this.frame = requestAnimationFrame(this.tick);
         this.measureRefreshRate(now - this.lastTick);
         this.lastTick = now;
-        if (this.poweredOn || this.showsNoise) this.video.draw();
+        if (this.poweredOn && !this.pending || this.showsNoise) this.video.draw();
         if (!this.poweredOn && !this.starting) return;
         this.core._wakeUp();
     };
@@ -301,6 +311,7 @@ class Amiga {
             if (progress === 2) this.perform(() => this.check(this.core._run()));
             this.updateSettings();
             if (isWritable(this.machine!)) this.original = { config: this.exportConfig(), roms: this.romKey };
+            if (this.pending) this.restoreSnapshot(this.pending);
         }
         const mask = next();
         if (mask !== this.hardDriveMask) {
@@ -419,14 +430,18 @@ class Amiga {
 
     private updateSettings() {
         const config = {} as Record<Option, number>;
-        for (const option of options) {
-            const [name, id] = option.split(':');
-            this.passText(name, (ptr) => config[option] = this.core._getOption(ptr, Number(id ?? 0)));
-        }
+        for (const option of options) config[option] = this.readOption(option);
         if (this.savedWarpLine) config['AMIGA.WARP_MODE'] = this.config['AMIGA.WARP_MODE'];
         this.config = config;
         [this.rom, this.ext] = [this.romInfo(false), this.romInfo(true)];
         this.updateVideo();
+    }
+
+    private readOption(option: Option) {
+        const [name, id] = option.split(':');
+        let value = 0;
+        this.passText(name, (ptr) => value = this.core._getOption(ptr, Number(id ?? 0)));
+        return value;
     }
 
     // Changes an option of a single component, or of all components if the option has no number
@@ -650,8 +665,8 @@ class Amiga {
     // Writes the modified disks and settings into the library. Throws an exception if this fails.
     async save() {
 
-        const running = this.poweredOn && !this.paused;
         const { session, machine } = this;
+        const running = this.poweredOn && !this.paused;
         this.saving = true;
         try {
 
@@ -678,12 +693,165 @@ class Amiga {
             const files = [...first.files, ...second.files];
             if (second.script !== script) files.push({ path: scriptFile, data: encode(second.script) });
             await library.update(machine!, files, [...first.removed, ...second.removed]);
+            if (session !== this.session) return;
 
-        } catch (e) {
-            if (running && session === this.session) this.core._run();
-            throw e;
+            // From now on, only save what changes after this point
+            for (const { drive } of disks) this.core._markAsSaved(Number(drive[2]), drive.startsWith('hd') ? 1 : 0);
+            this.script = second.script;
+            this.original = { config: this.exportConfig(), roms: this.romKey };
+            this.restored = false;
+            this.updateStatus();
+
         } finally {
-            if (session === this.session) this.saving = false;
+            if (session === this.session) {
+                if (running) this.core._run();
+                this.saving = false;
+            }
+        }
+    }
+
+    //
+    // Snapshots
+    //
+
+    // The machine as it is stored in the library, including the latest snapshots
+    get stored() { return this.machine && library.find(this.machine.key); }
+
+    // Snapshots are a part of the machine, so the user has to own it
+    get canTakeSnapshot() { return this.poweredOn && this.keepsChanges && !this.starting && !this.busy && !this.saving; }
+    get canRestoreSnapshot() { return this.loaded && !this.starting && !this.busy && !this.saving && snapshotsOf(this.stored).length > 0; }
+
+    private defaultName(nr: number) { return `${this.machine?.manifest.name ?? ''}${nr ? ` (Df${nr})` : ''}`; }
+
+    private showMessage(text: string) {
+        clearTimeout(this.messageTimer);
+        this.message = text;
+        if (text) this.messageTimer = window.setTimeout(() => this.message = '', 3000);
+    }
+
+    // Waits until the emulator has saved or restored a snapshot. Returns false if the machine has been closed.
+    private async snapshotDone() {
+        const { session } = this;
+        for (;;) {
+            const state = this.core._getSnapshotState();
+            if (state < 0) throw new Error(this.core.UTF8ToString(this.core._getSnapshotError()));
+            if (state > 0) return true;
+            await new Promise((r) => setTimeout(r, 10));
+            if (session !== this.session) return false;
+        }
+    }
+
+    // Waits until no snapshot is being saved or restored. Returns false if the machine has been closed.
+    async idle() {
+        const { session } = this;
+        while (session === this.session && this.busy) await new Promise((r) => setTimeout(r, 20));
+        return session === this.session;
+    }
+
+    takeSnapshot(capacity: number) {
+        if (!this.canTakeSnapshot) return;
+        this.busy = true;
+        return this.perform(async () => {
+            this.showMessage('Saving snapshot...');
+            try {
+                await this.saveSnapshot(capacity);
+                this.showMessage('Snapshot saved');
+            } catch (e) {
+                this.showMessage('');
+                throw e;
+            }
+        });
+    }
+
+    // Adds a snapshot to the machine. Throws an exception if this fails.
+    async saveSnapshot(capacity: number) {
+
+        const { core, session, stored } = this;
+        if (!stored) throw new Error('The machine has been deleted.');
+        this.busy = true;
+        try {
+
+            // The snapshot contains the warp mode of the settings, not the temporary one
+            const warpMode = this.readOption('AMIGA.WARP_MODE');
+            if (this.savedWarpLine) this.writeOption('AMIGA.WARP_MODE', this.config['AMIGA.WARP_MODE']);
+            try {
+                this.check(core._takeSnapshot());
+                if (!await this.snapshotDone()) return;
+            } finally {
+                if (session === this.session && this.savedWarpLine) this.writeOption('AMIGA.WARP_MODE', warpMode);
+            }
+
+            // The emulator has added the snapshot to its own copy of the machine, which contains no others
+            const read = (path: string) => {
+                let data!: Uint8Array;
+                this.passText(folder + path, (ptr) => data = this.readFile((size) => core._readFile(ptr, size)));
+                return data;
+            };
+            const [info]: Snapshot[] = JSON.parse(new TextDecoder().decode(read(manifestFile))).snapshots;
+            const files = snapshotFiles(info).map((path) => ({ path, data: read(path) }));
+            for (const { path } of files) this.passText(folder + path, (ptr) => core._deleteFile(ptr));
+
+            // Remember which disks are inserted
+            info.disks = Object.fromEntries(this.drives.flatMap(({ hasDisk, name }, i) =>
+                hasDisk ? [[`df${i}`, { name, kept: this.kept.has(`df${i}`) }]] : []));
+            await library.addSnapshot(stored, info, files, capacity);
+
+        } finally {
+            if (session === this.session) this.busy = false;
+        }
+    }
+
+    restoreLatestSnapshot() {
+        if (this.canRestoreSnapshot) return this.restoreSnapshot(snapshotsOf(this.stored)[0]);
+    }
+
+    // Returns to a snapshot. Afterwards, the machine is running, even if it was paused or switched off.
+    private restoreSnapshot(snapshot: Snapshot) {
+        return this.perform(async () => {
+
+            const { core, session, stored } = this;
+            if (!stored) throw new Error('The machine has been deleted.');
+            const path = snapshotFolder + snapshot.binary;
+            this.busy = true;
+            try {
+                const data = await library.readFile(stored, path);
+                if (session !== this.session) return;
+                this.updateStatus();
+                if (!this.poweredOn) this.check(core._run());
+                this.releaseKeys();
+                this.passText(folder + path, (name) => {
+                    this.pass(data, (ptr, size) => core._writeFile(name, ptr, size));
+                    this.check(core._restoreSnapshot(name));
+                });
+                if (!await this.snapshotDone()) return;
+
+                this.passText(folder + path, (ptr) => core._deleteFile(ptr));
+
+                // A paused machine would still show the previous picture
+                if (this.paused) this.check(core._run());
+                this.restored = true;
+                this.savedWarpLine = '';
+                this.updateStatus();
+                this.updateSettings();
+                this.identifyDisks(snapshot);
+                this.showMessage('Snapshot restored');
+
+            } finally {
+                if (session === this.session) {
+                    this.busy = false;
+                    this.pending = undefined;
+                }
+            }
+        });
+    }
+
+    // Finds out which of the restored disks belong to the workspace. Others must not replace them.
+    private identifyDisks({ disks }: Snapshot) {
+        const startDisks = drivesWithDisk(this.script);
+        for (const [i, drive] of this.drives.entries()) {
+            const id = `df${i}`, disk = disks?.[id];
+            drive.name = disk?.name ?? this.defaultName(i);
+            if (this.keepsChanges && (drive.hasDisk ? disk?.kept : !startDisks.has(id))) this.kept.add(id); else this.kept.delete(id);
         }
     }
 

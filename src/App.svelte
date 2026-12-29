@@ -11,26 +11,32 @@
 
     const view = $derived(router.parts[0]);
     const isMachine = $derived(view === 'machine' || view === 'showcase');
+    const keyOf = (parts: string[]) => '#/' + parts.map(encodeURIComponent).join('/');
+    const key = $derived(keyOf(router.parts));
 
     // Doesn't depend on the library, because a running machine must not be replaced when the library changes
     const machine = $derived.by(() => {
-        const key = '#/' + router.parts.map(encodeURIComponent).join('/');
+        const key = keyOf(router.parts.slice(0, 2));
         if (!ready || !isMachine) return undefined;
         const result = untrack(() => library.find(key));
         return result && canStart(result) ? result : undefined;
     });
 
-    // Go to the hub if the machine doesn't exist
+    // The snapshot that is restored when the machine starts
+    const snapshot = $derived(machine && router.parts[2] ? untrack(() => library.findSnapshot(machine, key)) : undefined);
+    const missing = $derived(isMachine && (!machine || !!router.parts[2] && !snapshot));
+
+    // Go to the hub if the machine or the snapshot doesn't exist
     $effect(() => {
-        if (ready && isMachine && !machine) {
-            library.error = 'This machine is not available in this browser.';
+        if (ready && missing) {
+            library.error = `This ${machine ? 'snapshot' : 'machine'} is not available in this browser.`;
             router.open('#/');
         }
     });
 
-    // Select the machine the user returns from
+    // Select the item the user returns from
     $effect(() => {
-        if (machine) library.selected = machine.key;
+        if (machine && !missing) library.selected = key;
     });
 </script>
 
@@ -38,6 +44,6 @@
     <SiAmWindow />
 {:else if !isMachine}
     <HubWindow />
-{:else if machine}
-    {#key machine}<SiAmWindow {machine} />{/key}
+{:else if machine && !missing}
+    {#key key}<SiAmWindow {machine} {snapshot} />{/key}
 {/if}

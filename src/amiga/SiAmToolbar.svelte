@@ -26,6 +26,10 @@
         <SuBarButton symbol={deviceIcon(0)} text="Control Port 1" items={deviceItems(0)} />
         <SuBarButton symbol={deviceIcon(1)} text="Control Port 2" items={deviceItems(1)} />
     </SuBarGroup>
+    <SuBarGroup>
+        <SuBarButton symbol="download-simple" text="Take Snapshot" enabled={amiga.canTakeSnapshot} onclick={() => actions.takeSnapshot()} />
+        <SuBarButton symbol="upload-simple" text="Restore Latest Snapshot" enabled={amiga.canRestoreSnapshot} onclick={() => amiga.restoreLatestSnapshot()} />
+    </SuBarGroup>
     <div class="flex gap-1">
         <SuBarGroup>
             <SuBarButton symbol={actions.fullscreen ? 'corners-in' : 'corners-out'} text="Full Screen" right onclick={() => actions.toggleFullscreen()} />

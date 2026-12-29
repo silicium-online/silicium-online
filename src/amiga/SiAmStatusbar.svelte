@@ -34,7 +34,7 @@
             <SuSymbol symbol="speaker-slash" size={18} /><span class="text-small">Click for sound</span>
         </button>
     {/if}
-    <div class="flex-1"></div>
+    <div class="text-secondary text-small min-w-0 flex-1 truncate" role="status">{amiga.message}</div>
     {#if amiga.poweredOn && !amiga.paused}
         <span class="text-secondary text-tiny text-right tabular-nums">{amiga.mhz.toFixed(2)} MHz</span>
         <button aria-label="Toggle Warp Mode" class="flex" onclick={() => amiga.toggleWarp()}>{@render icon(amiga.warping ? warpOn : hourglass)}</button>
