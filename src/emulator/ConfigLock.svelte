@@ -2,7 +2,7 @@
 <script lang="ts">
     import SuSymbol from '../sulfur/SuSymbol.svelte';
 
-    let { locked, onclick }: { locked: boolean, onclick: () => void } = $props();
+    let { locked, on = locked, onclick }: { locked: boolean, on?: boolean, onclick: () => void } = $props();
 </script>
 
 <div class="flex items-center gap-2">
@@ -12,5 +12,5 @@
             <div>Click to power down and unlock.</div>
         </div>
     {/if}
-    <button aria-label={locked ? 'Power Off' : 'Power On'} title={locked ? 'Power Off' : 'Power On'} class="text-accent flex" {onclick}><SuSymbol symbol="power" size={28} /></button>
+    <button aria-label={on ? 'Power Off' : 'Power On'} title={on ? 'Power Off' : 'Power On'} class="text-accent flex" {onclick}><SuSymbol symbol="power" size={28} /></button>
 </div>

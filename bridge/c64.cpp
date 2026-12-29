@@ -11,13 +11,18 @@
 // the emulator has its own thread.
 
 #include "VirtualC64.h"
+#include "RomFile.h"
+#include "G64File.h"
+#include "FloppyDisk.h"
 #include "utl/io/Parser.h"
 #include <emscripten.h>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <fstream>
+#include <sstream>
 #include <string>
 
 using namespace vc64;
@@ -161,12 +166,6 @@ EMSCRIPTEN_KEEPALIVE const char *getLastError() { return lastError.c_str(); }
 // Machine
 //
 
-// Installs a Rom. The type is derived from the contents.
-EMSCRIPTEN_KEEPALIVE bool loadRom(const u8 *data, int size)
-{
-    return withFile("import.rom", data, size, [](auto &path) { emu->c64.loadRom(path); });
-}
-
 // Stores a file in the browser's memory, where the emulator can access it
 EMSCRIPTEN_KEEPALIVE bool writeFile(const char *path, const u8 *data, int size)
 {
@@ -273,14 +272,16 @@ EMSCRIPTEN_KEEPALIVE bool insertDisk(int nr, const char *name, const u8 *data, i
 EMSCRIPTEN_KEEPALIVE bool ejectDisk(int nr) { return guarded([&] { drive(nr).ejectDisk(); }); }
 EMSCRIPTEN_KEEPALIVE bool toggleProtection(int nr) { return guarded([&] { emu->put(Cmd::DSK_TOGGLE_WP, nr); }); }
 
-// Returns the disk as a D64 file
-EMSCRIPTEN_KEEPALIVE u8 *exportDisk(int nr, int *size)
+// Returns the disk as a D64 file, or as a G64 file, which preserves all of its tracks.
+// The emulator has to be paused for the latter.
+EMSCRIPTEN_KEEPALIVE u8 *exportDisk(int nr, bool g64, int *size)
 {
     u8 *result = nullptr;
-    const std::filesystem::path path = "/tmp/export.d64";
+    const std::filesystem::path path = g64 ? "/tmp/export.g64" : "/tmp/export.d64";
     guarded([&] {
 
-        drive(nr).save(path);
+        auto *disk = drive(nr).disk.get();
+        if (g64 && disk) G64File(*disk).writeToFile(path); else drive(nr).save(path);
         result = fileToBuffer(path, size);
     });
 
@@ -288,6 +289,9 @@ EMSCRIPTEN_KEEPALIVE u8 *exportDisk(int nr, int *size)
     std::filesystem::remove(path, ignored);
     return result;
 }
+
+// Tells the emulator that the current contents of a disk have been saved
+EMSCRIPTEN_KEEPALIVE bool markAsSaved(int nr) { return guarded([&] { emu->put(Cmd::DSK_UNMODIFIED, nr); }); }
 
 // Inserts a cartridge and resets the machine
 EMSCRIPTEN_KEEPALIVE bool attachCartridge(const char *name, const u8 *data, int size)
@@ -334,6 +338,86 @@ EMSCRIPTEN_KEEPALIVE bool setOption(const char *name, double value, int id)
         auto opt = utl::parseEnum<Opt, OptEnum>(name);
         id < 0 ? emu->set(opt, i64(value)) : emu->set(opt, i64(value), id);
     });
+}
+
+// Returns the factory setting of an option
+EMSCRIPTEN_KEEPALIVE double getDefault(const char *name, int id)
+{
+    double result = 0;
+    guarded([&] { result = double(VirtualC64::defaults.getFallback(utl::parseEnum<Opt, OptEnum>(name), id)); });
+    return result;
+}
+
+// Configures the hardware as in the given model
+EMSCRIPTEN_KEEPALIVE bool setModel(int model)
+{
+    return guarded([&] { emu->set(ModelPreset(model)); });
+}
+
+// Returns all settings in form of a script. The text is valid until the next call.
+EMSCRIPTEN_KEEPALIVE const char *exportConfig()
+{
+    static std::string text;
+    text.clear();
+    guarded([] {
+
+        std::ostringstream stream;
+        emu->exportConfig(stream);
+        text = stream.str();
+    });
+    return text.c_str();
+}
+
+
+//
+// Roms (the types are numbered as in RomType)
+//
+
+// Installs a Rom. The type is derived from the contents. Returns 0 if this fails.
+EMSCRIPTEN_KEEPALIVE int loadRom(const u8 *data, int size)
+{
+    int result = 0;
+    bool ok = withFile("import.rom", data, size, [&](auto &path) {
+
+        auto type = RomFile::romType(path);
+        if (!type) throw std::runtime_error("This file is not a Rom of the C64.");
+        emu->c64.loadRom(path);
+        result = int(*type);
+    });
+    return ok ? result : 0;
+}
+
+EMSCRIPTEN_KEEPALIVE bool installOpenRoms() { return guarded([] { emu->c64.installOpenRoms(); }); }
+EMSCRIPTEN_KEEPALIVE bool deleteRom(int type) { return guarded([&] { emu->c64.deleteRom(RomType(type)); }); }
+
+// Describes an installed Rom, one item per line. The first item is empty if there is none.
+EMSCRIPTEN_KEEPALIVE const char *getRomInfo(int type)
+{
+    static std::string text;
+    auto traits = emu->c64.getRomTraits(RomType(type));
+    auto str = [](const char *s) { return s ? s : ""; };
+
+    text = std::format("{}\n{}\n{}\n{}\n{}",
+                       traits.crc ? std::format("{:08X}", traits.crc) : "",
+                       str(traits.title), str(traits.revision), retro::vault::RomDateToString(traits.released),
+                       retro::vault::RomVendorEnum::key(traits.vendor));
+    return text.c_str();
+}
+
+// Returns the contents of a Rom
+EMSCRIPTEN_KEEPALIVE u8 *exportRom(int type, int *size)
+{
+    u8 *result = nullptr;
+    const std::filesystem::path path = "/tmp/export.rom";
+    guarded([&] {
+
+        emu->c64.saveRom(path, RomType(type));
+        result = fileToBuffer(path, size);
+    });
+
+    std::error_code ignored;
+    std::filesystem::remove(path, ignored);
+    return result;
 }
 
 

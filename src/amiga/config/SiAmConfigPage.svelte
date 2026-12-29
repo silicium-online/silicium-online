@@ -14,6 +14,6 @@
 </script>
 
 <SuSettingsPage {heading} {items}>
-    {#snippet accessory()}<ConfigLock locked={locks && amiga.poweredOn} onclick={() => amiga.powerOnOrOff()} />{/snippet}
+    {#snippet accessory()}<ConfigLock locked={locks && amiga.poweredOn} on={amiga.poweredOn} onclick={() => amiga.powerOnOrOff()} />{/snippet}
     {@render children()}
 </SuSettingsPage>

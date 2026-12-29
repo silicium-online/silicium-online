@@ -4,11 +4,15 @@ import { audio } from '../emulator/audio.svelte';
 import { loadCore } from '../emulator/core';
 import { saveFile } from '../emulator/files';
 import { Video } from '../emulator/video';
-import { library, type Machine } from '../hub/library.svelte';
-import type { RVMFile } from '../hub/rvm';
+import { changedSettings, scriptFile, type ModifiedDisk } from '../emulator/script';
+import { isWritable, library, type Machine } from '../hub/library.svelte';
+import { romLibrary, type RomInfo } from '../hub/roms.svelte';
+import { encode, type RVMFile } from '../hub/rvm';
 import type { C64Core } from './core';
 import { visibleArea } from './cutout';
 import { c64Keys, joystickKeys, mouseButtons, specialKeys } from './keys';
+import { noRoms, romSlots, type RomSlot } from './roms';
+import { drivesWithDisk, loadRomsFirst, storeDisks, storeSettings } from './workspace';
 
 export type Device = 'none' | 'mouse' | 'keys';
 export type Medium = { name: string, data: Uint8Array };
@@ -20,16 +24,36 @@ export type Drive = {
 // The places a medium can be put into
 export type Target = 'drive8' | 'drive9' | 'memory' | 'expansion' | 'datasette';
 
+// Larger files are no ROMs
+const maxRomSize = 1024 * 1024;
+
 const emptyDrive = (): Drive => ({
     name: '', connected: false, hasRom: false, hasDisk: false, modified: false, protected: false,
     red: false, green: false, spinning: false, writing: false, track: 0
 });
 const emptyTape = () => ({ connected: false, inserted: false, playing: false, motor: false, counter: 0 });
 
+// The options that are shown in the settings window
+const options = ['C64.WARP_MODE', 'C64.WARP_BOOT', 'C64.VSYNC', 'C64.SPEED_BOOST', 'C64.RUN_AHEAD',
+    'VICII.REVISION', 'VICII.GRAY_DOT_BUG', 'VICII.POWER_SAVE', 'VICII.SS_COLLISIONS', 'VICII.SB_COLLISIONS',
+    'SID.REV', 'SID.FILTER', 'SID.SAMPLING', 'SID.POWER_SAVE', 'CIA.REVISION', 'CIA.TIMER_B_BUG',
+    'GLUE_LOGIC', 'POWER_GRID', 'MEM.INIT_PATTERN', 'DAT.CONNECT', 'MOUSE.MODEL',
+    'AUTOFIRE.ENABLE', 'AUTOFIRE.BURSTS', 'AUTOFIRE.BULLETS', 'AUTOFIRE.DELAY',
+    'AUD.VOL0', 'AUD.VOL1', 'AUD.VOL2', 'AUD.VOL3', 'AUD.PAN0', 'AUD.PAN1', 'AUD.PAN2', 'AUD.PAN3', 'AUD.VOLL', 'AUD.VOLR',
+    'AUD.ASR', 'AUD.BUFFER_SIZE', 'MON.PALETTE', 'MON.BRIGHTNESS', 'MON.CONTRAST', 'MON.SATURATION',
+    'MON.HZOOM', 'MON.VZOOM', 'MON.HCENTER', 'MON.VCENTER', 'VID.WHITE_NOISE',
+
+    // Settings of a single chip or drive, whose number comes last
+    'SID.ENABLE:1', 'SID.ENABLE:2', 'SID.ENABLE:3', 'SID.ADDRESS:1', 'SID.ADDRESS:2', 'SID.ADDRESS:3',
+    'DRV.CONNECT:0', 'DRV.CONNECT:1', 'DRV.AUTO_CONFIG:0', 'DRV.AUTO_CONFIG:1', 'DRV.TYPE:0', 'DRV.TYPE:1', 'DRV.RAM:0', 'DRV.RAM:1',
+    'DRV.PARCABLE:0', 'DRV.PARCABLE:1', 'DRV.POWER_SAVE:0', 'DRV.POWER_SAVE:1'] as const;
+export type Option = typeof options[number];
+
 // The place of the machine in the emulator's memory
 const folder = '/machines/machine.rvm/';
 
 const warpModes = { never: 1, always: 2 };
+const warpLine = /^.*\bc64 set WARP_MODE\b.*$/m;
 
 class C64 {
 
@@ -42,9 +66,14 @@ class C64 {
     tape = $state(emptyTape());
     hasCartridge = $state(false);
 
+    // The settings, updated after each change
+    config = $state.raw({} as Record<Option, number>);
+    roms = $state.raw(noRoms());
+
     // The state of the page
     loaded = $state(false);
     starting = $state(false);               // The machine is being set up
+    saving = $state(false);                 // The settings are being saved
     media = $state.raw<Medium[]>([]);       // All media that belong to the machine
     mouseCaptured = $state(false);
     ports = $state<[Device, Device]>(['none', 'keys']);
@@ -60,8 +89,11 @@ class C64 {
     private ready: Promise<void> = Promise.resolve();
     private frame = 0;
     private timer = 0;
-    private whiteNoise = $state(false);     // Shown while the machine is switched off
-    private savedWarpMode?: number;         // Set while the warp mode of the machine is overridden
+    private original?: { config: string, roms: string };     // The settings that are stored in the machine
+    private script = '';                    // The setup script that is stored in the machine
+    private kept = $state([false, false]);  // Set for each drive with a disk that is saved with the machine
+    private openRoms: string[] = [];        // The checksums of the free ROMs
+    private savedWarpLine = '';             // Set while the warp mode of the settings is overridden
     private pal?: boolean;
     private refreshRate = 0;
     private frameTimes: number[] = [];
@@ -99,13 +131,18 @@ class C64 {
         this.check(core._launch());
         this.video = new Video(core, this.canvas, { sharp: true });
         this.updateSettings();
+        this.openRoms = this.installedRoms.map(({ crc }) => crc);
         this.loaded = true;
 
         if (rvm) {
 
+            if (this.keepsChanges) {
+                this.script = new TextDecoder().decode(rvm.find((file) => file.path === scriptFile)?.data);
+                this.kept = [true, true];
+            }
             this.media = rvm.filter((file) => file.path.startsWith('media/')).map(({ path, data }) => ({ name: path.slice(6), data }));
             this.drives.forEach((drive, i) => drive.name = `${this.machine!.manifest.name}${i ? ' (Drive 9)' : ''}`);
-            for (const { path, data } of rvm) {
+            for (const { path, data } of loadRomsFirst(rvm)) {
                 this.passText(folder + path, (name) => this.pass(data, (ptr, size) => core._writeFile(name, ptr, size)));
             }
             this.passText(folder.slice(0, -1), (path) => this.check(core._loadVm(path)));
@@ -135,11 +172,15 @@ class C64 {
         this.ready = Promise.resolve();
 
         this.poweredOn = this.paused = this.warping = this.loaded = this.starting = this.mouseCaptured = false;
-        this.hasCartridge = this.whiteNoise = false;
+        this.hasCartridge = this.saving = false;
         this.mhz = this.lastTick = this.refreshRate = 0;
         this.drives = [emptyDrive(), emptyDrive()];
         this.tape = emptyTape();
-        this.savedWarpMode = this.pal = undefined;
+        this.savedWarpLine = this.script = '';
+        this.kept = [false, false];
+        this.pal = this.original = undefined;
+        this.config = {} as Record<Option, number>;
+        this.roms = noRoms();
         this.frameTimes = [];
         this.media = [];
         this.machine = undefined;
@@ -202,20 +243,16 @@ class C64 {
     }
 
     // A machine that is switched off may show white noise
-    get showsNoise() { return this.loaded && !this.poweredOn && !this.starting && this.whiteNoise; }
+    get showsNoise() { return this.loaded && !this.poweredOn && !this.starting && !!this.config['VID.WHITE_NOISE']; }
 
     // Applies the settings that are not handled by the core
-    private updateSettings() {
-        this.whiteNoise = !!this.getOption('VID.WHITE_NOISE');
+    private updateVideo() {
+        const { config } = this;
         this.video.setCutout(visibleArea({
-            hZoom: this.getOption('MON.HZOOM'), vZoom: this.getOption('MON.VZOOM'),
-            hCenter: this.getOption('MON.HCENTER'), vCenter: this.getOption('MON.VCENTER')
+            hZoom: config['MON.HZOOM'], vZoom: config['MON.VZOOM'], hCenter: config['MON.HCENTER'], vCenter: config['MON.VCENTER']
         }, !!this.core._isPal()));
         this.video.draw(true);
     }
-
-    private getOption(name: string, id = 0) { return this.passText(name, (ptr) => this.core._getOption(ptr, id)); }
-    private setOption(name: string, value: number, id = 0) { this.passText(name, (ptr) => this.check(this.core._setOption(ptr, value, id))); }
 
     resize(width: number, height: number) {
         this.canvas.width = width;
@@ -240,7 +277,8 @@ class C64 {
 
             // Switch the machine on again to find out why this has failed
             if (progress === 2) this.perform(() => this.check(this.core._run()));
-            this.pal = undefined;
+            this.updateSettings();
+            if (this.keepsChanges) this.original = { config: this.exportConfig(), roms: this.romKey };
         }
         this.hasCartridge = !!next();
         this.tape.connected = !!next();
@@ -264,7 +302,7 @@ class C64 {
         const pal = !!this.core._isPal();
         if (pal !== this.pal) {
             this.pal = pal;
-            this.updateSettings();
+            this.updateVideo();
         }
     }
 
@@ -289,18 +327,218 @@ class C64 {
     hardReset() { return this.perform(() => this.check(this.core._hardReset())); }
     softReset() { return this.perform(() => this.check(this.core._softReset())); }
 
-    // Overrides the warp mode of the machine, or returns to it
+    // Overrides the warp mode of the settings, or returns to it
     toggleWarp() {
         return this.perform(() => {
             if (this.starting) return;
-            if (this.savedWarpMode === undefined) {
-                this.savedWarpMode = this.getOption('C64.WARP_MODE');
-                this.setOption('C64.WARP_MODE', this.warping ? warpModes.never : warpModes.always);
+            const configured = this.config['C64.WARP_MODE'];
+            if (this.savedWarpLine) {
+                this.writeOption('C64.WARP_MODE', configured);
+                this.savedWarpLine = '';
             } else {
-                this.setOption('C64.WARP_MODE', this.savedWarpMode);
-                this.savedWarpMode = undefined;
+                this.savedWarpLine = this.exportConfig().match(warpLine)![0];
+                this.writeOption('C64.WARP_MODE', this.warping ? warpModes.never : warpModes.always);
             }
         });
+    }
+
+    //
+    // Settings
+    //
+
+    private updateSettings() {
+        const config = {} as Record<Option, number>;
+        for (const option of options) config[option] = this.readOption(option);
+        if (this.savedWarpLine) config['C64.WARP_MODE'] = this.config['C64.WARP_MODE'];
+        this.config = config;
+        const roms = noRoms();
+        for (const slot of romSlots) roms[slot.type] = this.romInfo(slot);
+        this.roms = roms;
+        this.updateVideo();
+    }
+
+    private readOption(option: Option) {
+        const [name, id] = option.split(':');
+        return this.passText(name, (ptr) => this.core._getOption(ptr, Number(id ?? 0)));
+    }
+
+    // Changes an option of a single component, or of all components if the option has no number
+    private writeOption(option: Option, value: number) {
+        const [name, id] = option.split(':');
+        this.passText(name, (ptr) => this.check(this.core._setOption(ptr, value, Number(id ?? -1))));
+    }
+
+    setOption(option: Option, value: number) { return this.setOptions({ [option]: value }); }
+
+    setOptions(values: Partial<Record<Option, number>>) {
+        const changes = (Object.entries(values) as [Option, number][]).filter(([option, value]) => this.config[option] !== value);
+        if (changes.length === 0) return;
+        return this.perform(() => {
+            try {
+                for (const [option, value] of changes) {
+                    if (option === 'C64.WARP_MODE') this.savedWarpLine = '';
+                    this.writeOption(option, value);
+                }
+            } finally {
+                this.updateSettings();
+            }
+        });
+    }
+
+    // Returns the factory settings of some options
+    defaults(names: readonly Option[]) {
+        const result: Partial<Record<Option, number>> = {};
+        for (const option of names) {
+            const [name, id] = option.split(':');
+            result[option] = this.passText(name, (ptr) => this.core._getDefault(ptr, Number(id ?? 0)));
+        }
+        return result;
+    }
+
+    // Turns the machine into one of the models (see ModelPreset)
+    setModel(model: number) {
+        return this.perform(() => {
+            this.check(this.core._setModel(model));
+            this.updateSettings();
+        });
+    }
+
+    private exportConfig() {
+        const text = this.core.UTF8ToString(this.core._exportConfig());
+        return this.savedWarpLine ? text.replace(warpLine, () => this.savedWarpLine) : text;
+    }
+
+    //
+    // ROMs
+    //
+
+    private romInfo({ type, nr }: RomSlot): RomInfo | null {
+        const [crc, title, revision, released, vendor] = this.core.UTF8ToString(this.core._getRomInfo(nr)).split('\n');
+        return crc ? { crc, title, revision, released, vendor, type, platform: 'C64', ext: false } : null;
+    }
+
+    private get installedRoms() { return romSlots.flatMap(({ type }) => this.roms[type] ?? []); }
+    private get romKey() { return romSlots.map(({ type }) => this.roms[type]?.crc).join(' '); }
+
+    private readRom({ type }: RomInfo) {
+        return this.readFile((size) => this.core._exportRom(romSlots.find((slot) => slot.type === type)!.nr, size));
+    }
+
+    private isOpenRom({ crc }: RomInfo) { return this.openRoms.includes(crc); }
+
+    // Adds the installed ROMs of the user to the library, because they are about to be replaced
+    private async keepRoms() {
+        if (!this.machine || this.machine.isShowcase) return;
+        for (const info of this.installedRoms) {
+            if (!this.isOpenRom(info)) await romLibrary.add(info, this.readRom(info));
+        }
+    }
+
+    // Installs the free replacements. There is none for the ROM of the drives.
+    installOpenRoms() {
+        return this.perform(async () => {
+            await this.keepRoms();
+            if (!this.core) return;
+            this.check(this.core._installOpenRoms());
+            this.updateSettings();
+        });
+    }
+
+    // Installs a ROM of the user. The emulator finds out which one it is. Files are added to the library.
+    installRom(source: File | RomInfo) {
+        return this.perform(async () => {
+
+            const isFile = source instanceof File;
+            if (isFile && source.size > maxRomSize) throw new Error(`${source.name} is not a ROM.`);
+            const [data] = await Promise.all([isFile ? source.arrayBuffer().then((data) => new Uint8Array(data)) : romLibrary.read(source), this.keepRoms()]);
+            if (!this.core) return;
+
+            let nr = 0;
+            this.pass(data, (ptr, size) => nr = this.core._loadRom(ptr, size));
+            this.updateSettings();
+            const info = this.roms[romSlots.find((slot) => slot.nr === nr)!.type];
+            if (isFile && info && !this.isOpenRom(info)) await romLibrary.add(info, this.readRom(info));
+        });
+    }
+
+    // The drives don't work without their ROM, so they are disconnected
+    deleteRom({ type, nr }: RomSlot) {
+        return this.perform(async () => {
+            await this.keepRoms();
+            if (!this.core) return;
+            if (type === 'C64_VC1541') for (const drive of [0, 1] as const) this.writeOption(`DRV.CONNECT:${drive}`, 0);
+            this.check(this.core._deleteRom(nr));
+            this.updateSettings();
+        });
+    }
+
+    //
+    // Saving
+    //
+
+    // Changes are only saved for the user's own machines
+    get keepsChanges() { return !!this.machine && isWritable(this.machine); }
+    get isReadOnly() { return !!this.machine && !isWritable(this.machine); }
+
+    // The settings that have to be saved when the machine is closed
+    private get settings() {
+        const { original } = this;
+        if (!original || !this.loaded) return { lines: [], romsChanged: false };
+        return { lines: changedSettings(original.config, this.exportConfig()), romsChanged: this.romKey !== original.roms };
+    }
+
+    // Checks if there is something to save
+    get isModified() {
+        const { lines, romsChanged } = this.settings;
+        return this.savable.length > 0 || lines.length > 0 || romsChanged;
+    }
+
+    // Writes the modified disks and settings into the library. Throws an exception if this fails.
+    async save() {
+
+        const { session, machine } = this;
+        const running = this.poweredOn && !this.paused;
+        this.saving = true;
+        try {
+
+            // Don't interrupt a write access
+            for (let i = 0; i < 30 && this.drives.some((drive) => drive.writing); i++) await new Promise((r) => setTimeout(r, 100));
+            if (session !== this.session) return;
+
+            if (running) this.check(this.core._pause());
+            this.updateStatus();
+            const numbers = this.savable;
+            const disks: ModifiedDisk[] = numbers.map((nr) => ({ drive: `drive${nr}`, data: this.readDisk(nr - 8, true) }));
+            const { lines, romsChanged } = this.settings;
+            const original = { config: this.exportConfig(), roms: this.romKey };
+            const own = this.installedRoms.filter((info) => !this.isOpenRom(info));
+            const roms = romsChanged ? {
+                openRoms: own.length < this.installedRoms.length,
+                files: own.map((info) => ({ crc: info.crc, data: this.readRom(info) }))
+            } : undefined;
+
+            // Another tab may have changed the machine, so read the script again
+            const { script, paths } = await library.describe(machine!, scriptFile);
+            const first = storeSettings(script, paths, lines, roms);
+            const second = storeDisks(first.script, paths, disks);
+
+            // The script comes after the files it needs
+            const files = [...first.files, ...second.files];
+            if (second.script !== script) files.push({ path: scriptFile, data: encode(second.script) });
+            await library.update(machine!, files, [...first.removed, ...second.removed]);
+            if (session !== this.session) return;
+
+            // From now on, only save what changes after this point
+            for (const nr of numbers) this.check(this.core._markAsSaved(nr - 8));
+            this.script = second.script;
+            this.original = original;
+
+        } finally {
+            if (session === this.session) {
+                if (running) this.core._run();
+                this.saving = false;
+            }
+        }
     }
 
     //
@@ -321,42 +559,64 @@ class C64 {
                     case 'datasette':   return core._insertTape(path, ptr, size);
                 }
             }));
-            if (target === 'drive8') this.drives[0].name = name;
-            if (target === 'drive9') this.drives[1].name = name;
+            if (target === 'drive8' || target === 'drive9') {
+                const nr = target === 'drive8' ? 0 : 1;
+                this.drives[nr].name = name;
+                this.diskChanged(nr);
+            }
             if (target === 'memory') this.passText('run\n', (text) => core._typeText(text));
         });
     }
 
-    ejectDisk(nr: number) { return this.perform(() => this.check(this.core._ejectDisk(nr))); }
+    ejectDisk(nr: number) {
+        return this.perform(() => {
+            this.check(this.core._ejectDisk(nr));
+            this.diskChanged(nr);
+        });
+    }
+
+    // Don't replace the disk the machine starts with by a different one
+    private diskChanged(nr: number) {
+        if (drivesWithDisk(this.script).has(`drive${8 + nr}`)) this.kept[nr] = false;
+    }
+
     toggleWriteProtection(nr: number) { return this.perform(() => this.check(this.core._toggleProtection(nr))); }
 
-    connectDrive(nr: number, connected: boolean) {
-        return this.perform(() => this.setOption('DRV.CONNECT', connected ? 1 : 0, nr));
-    }
-
-    connectDatasette(connected: boolean) {
-        return this.perform(() => this.setOption('DAT.CONNECT', connected ? 1 : 0));
-    }
+    connectDrive(nr: number, connected: boolean) { return this.setOption(nr ? 'DRV.CONNECT:1' : 'DRV.CONNECT:0', connected ? 1 : 0); }
+    connectDatasette(connected: boolean) { return this.setOption('DAT.CONNECT', connected ? 1 : 0); }
 
     // Hands the disk over as a download
     exportDisk(nr: number) {
         return this.perform(() => {
 
-            const { core } = this;
-            const size = core._malloc(4);
-            const ptr = core._exportDisk(nr, size);
-            const length = core.HEAP32[size >> 2];
-            core._free(size);
-            this.check(ptr);
-            const data = core.HEAPU8.slice(ptr, ptr + length);
-            core._free(ptr);
+            const data = this.readDisk(nr);
             const name = this.drives[nr].name.replace(/\.[^.]*$/, '') || 'disk';
             saveFile(name + '.d64', new Blob([data], { type: 'application/octet-stream' }));
         });
     }
 
+    private readDisk(nr: number, g64 = false) { return this.readFile((size) => this.core._exportDisk(nr, g64 ? 1 : 0, size)); }
+
+    // Copies a file out of the emulator's memory. The function returns its address and stores the size.
+    private readFile(fn: (size: number) => number) {
+
+        const { core } = this;
+        const size = core._malloc(4);
+        const ptr = fn(size);
+        const length = core.HEAP32[size >> 2];
+        core._free(size);
+        this.check(ptr);
+        const data = core.HEAPU8.slice(ptr, ptr + length);
+        core._free(ptr);
+        return data;
+    }
+
     // The numbers of the drives with modified disks
     get modified() { return this.drives.flatMap((drive, i) => drive.hasDisk && drive.modified ? [8 + i] : []); }
+
+    // The ones that are saved when the machine is closed, and the ones that are lost
+    get savable() { return this.modified.filter((nr) => this.kept[nr - 8]); }
+    get unsavable() { return this.modified.filter((nr) => !this.kept[nr - 8]); }
 
     detachCartridge() { return this.perform(() => this.check(this.core._detachCartridge())); }
     ejectTape() { return this.perform(() => this.check(this.core._ejectTape())); }

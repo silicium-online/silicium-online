@@ -7,7 +7,8 @@ import { audio } from '../emulator/audio.svelte';
 import type { AmigaCore } from './core';
 import { isWritable, library, snapshotsOf, type Machine } from '../hub/library.svelte';
 import { manifestFile, snapshotFiles, snapshotFolder, type RVMFile, type Snapshot } from '../hub/rvm';
-import { changedSettings, drivesWithDisk, limitMemory, scriptFile, storeDisks, storeSettings, unpack, unpackDisks, type ModifiedDisk } from './workspace';
+import { changedSettings, scriptFile, type ModifiedDisk } from '../emulator/script';
+import { drivesWithDisk, limitMemory, storeDisks, storeSettings, unpack, unpackDisks } from './workspace';
 import { encode } from '../hub/rvm';
 import { romLibrary, type RomInfo } from '../hub/roms.svelte';
 import { aros, isBundled, type BundledRom } from './roms';
@@ -420,7 +421,7 @@ class Amiga {
     setModel(model: number) {
         return this.perform(async () => {
 
-            const [, free, ...roms] = await Promise.all([this.keepRoms(), this.fetchRoms(aros), ...romLibrary.roms.map((info) =>
+            const [, free, ...roms] = await Promise.all([this.keepRoms(), this.fetchRoms(aros), ...romLibrary.roms.filter(({ platform }) => platform === 'AMIGA').map((info) =>
                 romLibrary.read(info).then((data) => ({ info, data })))]);
             const { core } = this;
             if (!core) return;

@@ -3,10 +3,18 @@ import type { Core } from '../emulator/core';
 // The functions that are only exported by the C64 (see bridge/c64.cpp)
 export interface C64Core extends Core {
 
-    _loadRom(ptr: number, size: number): number;
 
     _getOption(name: number, id: number): number;
     _setOption(name: number, value: number, id: number): number;
+    _getDefault(name: number, id: number): number;
+    _setModel(model: number): number;
+    _exportConfig(): number;
+
+    _loadRom(ptr: number, size: number): number;            // Returns the type (see roms.ts), or 0
+    _installOpenRoms(): number;
+    _deleteRom(type: number): number;
+    _getRomInfo(type: number): number;
+    _exportRom(type: number, size: number): number;
 
     _isPal(): number;
     _setRefreshRate(hz: number): void;
@@ -14,7 +22,8 @@ export interface C64Core extends Core {
     _insertDisk(nr: number, name: number, ptr: number, size: number): number;
     _ejectDisk(nr: number): number;
     _toggleProtection(nr: number): number;
-    _exportDisk(nr: number, size: number): number;
+    _exportDisk(nr: number, g64: number, size: number): number;
+    _markAsSaved(nr: number): number;
     _attachCartridge(name: number, ptr: number, size: number): number;
     _detachCartridge(): number;
     _insertTape(name: number, ptr: number, size: number): number;

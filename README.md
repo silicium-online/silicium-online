@@ -29,10 +29,10 @@ doesn't run all programs. If you own a Kickstart ROM, you can add it in the sett
 of a machine. The browser keeps it for your other machines, too. The settings of the hub
 list all stored ROMs, and choose the model and the ROM of new machines.
 
-The support for the C64 is not complete yet. Changed settings, modified disks, and
-snapshots can't be saved, and ROMs can't be added. The C64 starts with the free
-[Open ROMs](https://github.com/MEGA65/open-roms). Disk drives need the original ROM of
-the VC1541, so they only work in imported machines that contain it.
+The C64 starts with the free [Open ROMs](https://github.com/MEGA65/open-roms). You can
+replace them by the original ones in the settings. The disk drives always need the
+original ROM of the VC1541. The support for the C64 is not complete yet. Snapshots
+can't be saved.
 
 ## Building from source
 

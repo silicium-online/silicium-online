@@ -1,6 +1,7 @@
 <!-- The window of SiC64 (see SiC64Window.qml) -->
 <script lang="ts">
     import { onMount } from 'svelte';
+    import { fade } from 'svelte/transition';
     import { router } from '../router.svelte';
     import type { Machine } from '../hub/library.svelte';
     import SuDialog from '../sulfur/SuDialog.svelte';
@@ -11,6 +12,7 @@
     import SiC64Statusbar from './SiC64Statusbar.svelte';
     import SiC64Canvas from './SiC64Canvas.svelte';
     import SiC64DropOverlay from './SiC64DropOverlay.svelte';
+    import SiC64ConfigWindow from './config/SiC64ConfigWindow.svelte';
     import { c64 } from './c64.svelte';
     import { actions } from './SiC64Actions.svelte';
     import help from '../assets/help.png';
@@ -18,8 +20,9 @@
 
     let { machine }: { machine?: Machine } = $props();
 
-    // Ask before changes are lost
+    // Save the settings before the machine is closed, or ask before changes are lost
     onMount(() => {
+        actions.showSettings = false;
         actions.request = null;
         actions.updateFullscreen();
         c64.error = '';
@@ -27,7 +30,7 @@
         return () => router.guard = undefined;
     });
 
-    const dialogOpen = $derived(!!actions.request || !!c64.error || actions.showAbout);
+    const dialogOpen = $derived(!!actions.request || !!c64.error || actions.showAbout || actions.showSettings);
 
     function onkey(e: KeyboardEvent, down: boolean) {
 
@@ -46,7 +49,7 @@
 
     // Nothing can be saved while the browser closes the page
     function onbeforeunload(e: BeforeUnloadEvent) {
-        if (c64.modified.length > 0) e.preventDefault();
+        if (c64.modified.length > 0 || c64.isModified) e.preventDefault();
     }
 </script>
 
@@ -62,7 +65,14 @@
     <SiC64Canvas {machine} />
     {#if !c64.poweredOn && !c64.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
     <SiC64DropOverlay />
+    {#if c64.saving}
+        <div class="text-huge absolute inset-0 z-30 flex items-center justify-center bg-black/80 font-bold text-white" transition:fade={{ duration: 200 }}>Saving...</div>
+    {/if}
 </SiWindow>
+
+{#if actions.showSettings}
+    <SiC64ConfigWindow />
+{/if}
 
 {#if c64.error}
     <SuDialog title="Something went wrong" text={c64.error} image={help} onclose={() => c64.error = ''} />

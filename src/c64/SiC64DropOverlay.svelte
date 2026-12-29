@@ -17,4 +17,4 @@
     ]);
 </script>
 
-<SiDropOverlay {zones} ondropped={(files, zone) => actions.insertFiles(files, zone as Target | undefined)} />
+<SiDropOverlay {zones} enabled={!actions.showSettings} ondropped={(files, zone) => actions.insertFiles(files, zone as Target | undefined)} />

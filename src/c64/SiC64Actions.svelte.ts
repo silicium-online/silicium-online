@@ -22,6 +22,8 @@ const targetsOf = (name: string): Target[] => targets[name.match(/\.([^.]*)$/)?.
 class Actions {
 
     showToolbar = $state(true);
+    showSettings = $state(false);
+    settingsPage = $state(0);                       // The window opens with the page that was shown last
     showAbout = $state(false);
     fullscreen = $state(false);
     private statusBar = $state<boolean>();          // Set if the user has shown or hidden the status bar
@@ -100,23 +102,45 @@ class Actions {
     // A drive doesn't work without a ROM
     private checkDrive(nr: number) {
         if (c64.drives[nr].hasRom) return true;
-        c64.error = `Drive ${8 + nr} can't be connected, because this machine has no ROM for it. ROMs can't be added to a C64 on this page yet.`;
+        this.request = {
+            title: `Drive ${8 + nr} needs a ROM.`,
+            text: 'The drives of the C64 only work with the original VC1541 ROM. If you own it, you can add it in the settings.',
+            okLabel: 'Open Settings', accept: () => { this.settingsPage = 0; this.showSettings = true; }
+        };
         return false;
     }
 
+    // A disconnected drive keeps its disk
     connectDrive(nr: number, connected: boolean) {
-        if (connected) {
-            if (this.checkDrive(nr)) c64.connectDrive(nr, true);
-        } else {
-            this.proceedWithUnsavedDisk([8 + nr], () => c64.connectDrive(nr, false));
-        }
+        if (!connected || this.checkDrive(nr)) c64.connectDrive(nr, connected);
     }
 
-    // Called before the machine is closed. Returns false if the user has to answer a question first.
+    // Called before the machine is closed. Returns false if this takes longer, or if the user has to answer a question first.
     mayClose(proceed: () => void) {
-        if (c64.modified.length === 0) return true;
-        this.proceedWithUnsavedDisk(c64.modified, proceed, 'Disks of the C64 can\'t be saved with the machine yet, but you can export them. ');
+
+        if (c64.saving) return false;
+        this.request = null;
+        if (c64.unsavable.length > 0) {
+            this.proceedWithUnsavedDisk(c64.unsavable, () => this.saveAndClose(proceed),
+                c64.isReadOnly ? 'This machine is read-only. ' : c64.keepsChanges ? 'Only the disks the machine starts with are saved. ' : '');
+            return false;
+        }
+        if (!c64.isModified) return true;
+        this.saveAndClose(proceed);
         return false;
+    }
+
+    private async saveAndClose(proceed: () => void) {
+        try {
+            if (c64.isModified) await c64.save();
+            proceed();
+        } catch (e) {
+            this.request = {
+                title: 'The machine can\'t be saved.',
+                text: `${(e as Error).message}\n\nYour changes will be lost if you proceed.`,
+                okLabel: 'Proceed', accept: proceed
+            };
+        }
     }
 
     toggleFullscreen() {

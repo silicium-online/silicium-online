@@ -19,6 +19,7 @@
 <div class="flex items-center justify-between">
     <div class="flex gap-1">
         <SuBarGroup><SuBarButton symbol="house" text="Back to the Hub" onclick={() => router.open('#/')} /></SuBarGroup>
+        <SuBarGroup><SuBarButton symbol="gear" text="Settings" enabled={c64.loaded && !c64.starting} onclick={() => actions.showSettings = true} /></SuBarGroup>
         <SuBarGroup><SuBarButton symbol="folder-open" text="Insert Medium" onclick={() => actions.choose()} /></SuBarGroup>
     </div>
     <SuBarGroup>
