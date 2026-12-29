@@ -1,0 +1,45 @@
+@import 'tailwindcss';
+@import './theme.css';
+
+@font-face {
+    font-family: 'Icons';
+    src: url('./assets/icons.woff') format('woff');
+}
+
+/* The font sizes and dimensions of Sulfur's Style.qml */
+@theme {
+    --font-sans: system-ui, sans-serif;
+    --font-icons: 'Icons';
+    --text-tiny: 10px;
+    --text-small: 11px;
+    --text-regular: 13px;
+    --text-large: 16px;
+    --text-huge: 20px;
+    --radius-su: 4px;
+}
+
+@layer base {
+    html, body, #app { height: 100%; overflow: hidden; }
+    body { font-size: var(--text-regular); color: var(--su-primary); background: var(--su-background); user-select: none; -webkit-user-select: none; }
+}
+
+/* The filled area of a push button (SuFill) */
+@utility su-fill {
+    background: linear-gradient(var(--su-widget-top), var(--su-widget-bottom));
+}
+@utility su-fill-down {
+    background: linear-gradient(var(--su-widget-elevated-top), var(--su-widget-elevated-bottom));
+}
+@utility su-fill-accent {
+    background: linear-gradient(var(--su-accent-top), var(--su-accent-bottom));
+}
+@utility su-fill-accent-down {
+    background: linear-gradient(var(--su-accent-elevated-top), var(--su-accent-elevated-bottom));
+}
+
+/* The frame of a push button (SuBezel) */
+@utility su-bezel {
+    border: 1px solid var(--su-widget-border);
+    border-radius: var(--radius-su);
+    box-shadow: 1px 1px 1px #00000040, inset 0 1px 0 light-dark(#ffffff80, #ffffff30);
+}

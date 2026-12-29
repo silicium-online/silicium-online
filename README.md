@@ -20,8 +20,52 @@ The original ROMs of the Amiga are not included. The free
 [AROS](https://github.com/aros-development-team/AROS) ROM is used instead, which
 doesn't run all programs.
 
+## Building from source
+
+You need [Node.js](https://nodejs.org) 22.12 or later, CMake, Ninja, and
+[Emscripten](https://emscripten.org) 4.0.10.
+
+Compile the emulator. This is only needed once, and after changes in `cores` or
+`bridge`:
+
+```bash
+emcmake cmake -S . -B build -G Ninja
+cmake --build build
+```
+
+Install the packages of the page and start a local web server, which shows all
+changes in `src` immediately:
+
+```bash
+npm ci --ignore-scripts
+npm run dev
+```
+
+`npm run check` looks for mistakes in the types, `npm run build` writes the
+finished page to `dist`, and `npm run preview` shows it.
+
+Any other web server has to send the headers `Cross-Origin-Opener-Policy:
+same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. Otherwise,
+browsers don't allow threads, and the emulator doesn't start.
+
+## Folders
+
+| Folder | Content |
+|---|---|
+| `cores` | The emulators and their libraries, copied from Silicium |
+| `bridge` | The functions the page calls, one file per emulator |
+| `public` | ROMs, showcases, and the compiled emulators |
+| `src/emulator` | Everything the emulators have in common |
+| `src/amiga` | The parts of the Amiga |
+| `src/sulfur` | The controls, modeled on Sulfur, the toolkit of Silicium |
+| `tools` | Scripts that create the colors and icons from Silicium's sources |
+
+The only difference between `cores` and the original is that `PAGE_SIZE` is
+called `PAGE_BYTES` in `Eeprom.h` and `Eeprom.cpp`, because Emscripten already
+uses the old name.
+
 ## License
 
 The app as a whole is distributed under the GNU General Public License v3. Parts
 of the code are available under more permissive licenses. See [LICENSE](LICENSE)
-for details.
+and [THIRD-PARTY.md](THIRD-PARTY.md) for details.

@@ -1,0 +1,32 @@
+<!-- A button in a bar. Has to be placed in a SuBarGroup. Opens a menu if items are given. -->
+<script lang="ts">
+    import SuSymbol from './SuSymbol.svelte';
+    import SuMenu from './SuMenu.svelte';
+    import type { Icon } from './icons';
+    import type { MenuItem } from './menu';
+
+    let { symbol, text, enabled = true, checked = false, items, right = false, onclick }: {
+        symbol: Icon, text: string, enabled?: boolean, checked?: boolean, items?: MenuItem[],
+        right?: boolean, onclick?: () => void } = $props();
+
+    let open = $state(false);
+    let root: HTMLElement;
+</script>
+
+<svelte:window onpointerdown={(e) => { if (!root.contains(e.target as Node)) open = false; }} />
+
+<div class="group relative" bind:this={root}>
+    <button aria-label={text} aria-haspopup={items ? 'menu' : undefined} disabled={!enabled}
+            class="active:su-fill-down flex h-5.5 w-7.5 items-center justify-center rounded-[3px]
+                   {!enabled ? 'text-disabled' : checked || open ? 'su-fill-accent text-accent-text' : ''}"
+            onclick={() => items ? open = !open : onclick?.()}>
+        <SuSymbol {symbol} />
+    </button>
+    {#if open && items}
+        <SuMenu {items} {right} onclose={() => open = false} />
+    {:else}
+        <!-- The tooltip (SuToolTip) -->
+        <div class="bg-background border-background-border text-small pointer-events-none absolute top-full z-40 mt-1 rounded-su border p-2
+                    whitespace-nowrap opacity-0 shadow transition-opacity group-hover:opacity-100 group-hover:delay-500 {right ? 'right-0' : 'left-0'}">{text}</div>
+    {/if}
+</div>

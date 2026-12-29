@@ -1,0 +1,39 @@
+<script lang="ts">
+    import SuBarGroup from '../sulfur/SuBarGroup.svelte';
+    import SuBarButton from '../sulfur/SuBarButton.svelte';
+    import type { Icon } from '../sulfur/icons';
+    import { amiga, type Device } from './amiga.svelte';
+    import { actions } from './SiAmActions.svelte';
+
+    const devices: { device: Device, name: string, icon: Icon }[] = [
+        { device: 'none', name: 'None', icon: 'prohibit' },
+        { device: 'mouse', name: 'Mouse', icon: 'mouse-simple' },
+        { device: 'keys', name: 'Cursor Keys and Space Bar', icon: 'joystick' }
+    ];
+    const deviceItems = (port: 0 | 1) => devices.map(({ device, name, icon }) =>
+        ({ text: name, icon, checked: amiga.ports[port] === device, action: () => amiga.connect(port, device) }));
+    const deviceIcon = (port: 0 | 1) => devices.find((d) => d.device === amiga.ports[port])!.icon;
+</script>
+
+<div class="flex items-center justify-between">
+    <SuBarGroup>
+        <SuBarButton symbol="folder-open" text="Insert Disk" onclick={() => actions.chooseDisk(0)} />
+    </SuBarGroup>
+    <SuBarGroup>
+        <SuBarButton symbol={deviceIcon(0)} text="Control Port 1" items={deviceItems(0)} />
+        <SuBarButton symbol={deviceIcon(1)} text="Control Port 2" items={deviceItems(1)} />
+    </SuBarGroup>
+    <div class="flex gap-1">
+        <SuBarGroup>
+            <SuBarButton symbol={actions.fullscreen ? 'corners-in' : 'corners-out'} text="Full Screen" right onclick={() => actions.toggleFullscreen()} />
+        </SuBarGroup>
+        <SuBarGroup>
+            <SuBarButton symbol={amiga.paused && amiga.poweredOn ? 'play-circle' : 'pause-circle'} text={amiga.paused && amiga.poweredOn ? 'Run' : 'Pause'} right
+                         enabled={amiga.poweredOn} onclick={() => amiga.runOrPause()} />
+        </SuBarGroup>
+        <SuBarGroup>
+            <SuBarButton symbol="arrows-clockwise" text="Reset" right enabled={amiga.poweredOn} onclick={() => amiga.hardReset()} />
+            <SuBarButton symbol="power" text={amiga.poweredOn ? 'Power Off' : 'Power On'} right onclick={() => amiga.powerOnOrOff()} />
+        </SuBarGroup>
+    </div>
+</div>
