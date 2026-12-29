@@ -32,9 +32,11 @@
         <SuBarButton symbol="upload-simple" text="Restore Latest Snapshot" enabled={c64.canRestoreSnapshot} onclick={() => c64.restoreLatestSnapshot()} />
     </SuBarGroup>
     <div class="flex gap-1">
-        <SuBarGroup>
-            <SuBarButton symbol={actions.fullscreen ? 'corners-in' : 'corners-out'} text="Full Screen" right onclick={() => actions.toggleFullscreen()} />
-        </SuBarGroup>
+        <div class="@max-[320px]:hidden">
+            <SuBarGroup>
+                <SuBarButton symbol={actions.fullscreen ? 'corners-in' : 'corners-out'} text="Full Screen" right onclick={() => actions.toggleFullscreen()} />
+            </SuBarGroup>
+        </div>
         <SuBarGroup>
             <SuBarButton symbol={c64.paused && c64.poweredOn ? 'play-circle' : 'pause-circle'} text={c64.paused && c64.poweredOn ? 'Run' : 'Pause'} right
                          enabled={c64.poweredOn} onclick={() => c64.runOrPause()} />

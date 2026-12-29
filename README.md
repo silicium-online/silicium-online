@@ -35,6 +35,8 @@ The C64 starts with the free [Open ROMs](https://github.com/MEGA65/open-roms). Y
 replace them by the original ones in the settings. The disk drives always need the
 original ROM of the VC1541.
 
+The Atari 2600 needs no ROMs. Its games come on cartridges, which are A26 or BIN files.
+
 ## Building from source
 
 You need [Node.js](https://nodejs.org) 22.12 or later, CMake, Ninja, and

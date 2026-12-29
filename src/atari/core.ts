@@ -19,5 +19,6 @@ export interface AtariCore extends Core {
     _pressKeypad(port: number, key: number, down: number): void;
 
     _getVideoTraits(): number;
+    _getPalette(): number;
     _setRefreshRate(hz: number): void;
 }

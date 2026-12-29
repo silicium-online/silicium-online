@@ -13,6 +13,7 @@
     import Si2600Statusbar from './Si2600Statusbar.svelte';
     import Si2600Canvas from './Si2600Canvas.svelte';
     import Si2600DropOverlay from './Si2600DropOverlay.svelte';
+    import Si2600ConfigWindow from './config/Si2600ConfigWindow.svelte';
     import { atari } from './atari.svelte';
     import { actions } from './Si2600Actions.svelte';
     import help from '../assets/help.png';
@@ -22,6 +23,7 @@
 
     // Save the changes before the machine is closed, or ask before changes are lost
     onMount(() => {
+        actions.showSettings = false;
         actions.request = null;
         actions.updateFullscreen();
         atari.error = '';
@@ -29,7 +31,7 @@
         return () => router.guard = undefined;
     });
 
-    const dialogOpen = $derived(!!actions.request || !!atari.error || actions.showAbout);
+    const dialogOpen = $derived(!!actions.request || !!atari.error || actions.showAbout || actions.showSettings);
 
     function onkey(e: KeyboardEvent, down: boolean) {
 
@@ -68,6 +70,10 @@
         <div class="text-huge absolute inset-0 z-30 flex items-center justify-center bg-black/80 font-bold text-white" transition:fade={{ duration: 200 }}>Saving...</div>
     {/if}
 </SiWindow>
+
+{#if actions.showSettings}
+    <Si2600ConfigWindow />
+{/if}
 
 {#if atari.error}
     <SuDialog title="Something went wrong" text={atari.error} image={help} onclose={() => atari.error = ''} />

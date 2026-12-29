@@ -4,18 +4,18 @@
     import { fly } from 'svelte/transition';
     import SuSymbol from '../../sulfur/SuSymbol.svelte';
     import OnboardingOptions from './OnboardingOptions.svelte';
-    import { onboarding, pages, type Option } from './onboarding.svelte';
+    import { onboarding, type Computer, type Option } from './onboarding.svelte';
     import amigaLogo from '../../assets/logo-amiga.webp';
     import atariLogo from '../../assets/logo-atari.webp';
     import c64Logo from '../../assets/logo-c64.webp';
 
     const computers: Option[] = [
-        { value: 'ATARI2600', text: 'Atari 2600', image: atariLogo, enabled: false },
+        { value: 'ATARI2600', text: 'Atari 2600', image: atariLogo },
         { value: 'C64', text: 'C64', image: c64Logo },
         { value: 'AMIGA', text: 'Amiga', image: amigaLogo }
     ];
 
-    const page = $derived(pages[onboarding.page]);
+    const page = $derived(onboarding.pages[onboarding.page]);
     const { name, logo } = $derived(onboarding.computer);
 
     const romText = $derived(onboarding.platform === 'AMIGA'
@@ -33,7 +33,7 @@
 {/snippet}
 
 {#snippet arrow(delta: 1 | -1)}
-    <button aria-label={delta > 0 ? 'Next Page' : 'Previous Page'} disabled={!pages[onboarding.page + delta]}
+    <button aria-label={delta > 0 ? 'Next Page' : 'Previous Page'} disabled={!onboarding.pages[onboarding.page + delta]}
             class="flex size-8 items-center justify-center rounded-su border border-white/25 bg-white/5 active:border-white active:bg-white/25 disabled:text-white/30"
             onclick={() => onboarding.goTo(onboarding.page + delta)}><SuSymbol symbol={delta > 0 ? 'caret-right' : 'caret-left'} size={24} /></button>
 {/snippet}
@@ -45,10 +45,14 @@
                 <div class="flex min-h-full flex-col items-center justify-evenly gap-5 p-5 max-sm:p-3">
                     {#if page === 'welcome'}
                         {@render header('Getting Started', 'We’ll have you ready in just a few steps. Start by selecting the computer you want to emulate.')}
-                        <OnboardingOptions label="Computer" options={computers} value={onboarding.platform} onselect={(value) => onboarding.platform = value as 'C64' | 'AMIGA'} />
+                        <OnboardingOptions label="Computer" options={computers} value={onboarding.platform} onselect={(value) => onboarding.platform = value as Computer} />
                     {:else if page === 'model'}
-                        {@render header('Model', `Please select the ${name} model you want to emulate.`, logo)}
-                        <OnboardingOptions label="Model" options={onboarding.modelOptions} columns={Math.min(4, onboarding.modelOptions.length)}
+                        {#if onboarding.platform === 'ATARI2600'}
+                            {@render header('TV Standard', 'The consoles sold in different regions produce different colors and frame rates. Automatic picks the one the game was made for.', logo)}
+                        {:else}
+                            {@render header('Model', `Please select the ${name} model you want to emulate.`, logo)}
+                        {/if}
+                        <OnboardingOptions label={onboarding.platform === 'ATARI2600' ? 'TV Standard' : 'Model'} options={onboarding.modelOptions} columns={Math.min(4, onboarding.modelOptions.length)}
                                            value={onboarding.model} onselect={(value) => onboarding.model = value} />
                     {:else if page === 'roms'}
                         {@render header('ROMs', romText, logo)}
@@ -71,7 +75,7 @@
     </div>
     <nav aria-label="Pages" class="flex items-center justify-center gap-2.5 p-3">
         {@render arrow(-1)}
-        {#each pages as _, i}
+        {#each onboarding.pages as _, i}
             <button aria-label="Page {i + 1}" aria-current={i === onboarding.page ? 'step' : undefined} class="flex size-4 items-center justify-center" onclick={() => onboarding.goTo(i)}>
                 <span class="size-2 rounded-full bg-white transition-opacity duration-250 {i === onboarding.page ? '' : 'opacity-40'}"></span>
             </button>

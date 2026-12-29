@@ -32,9 +32,11 @@
         <SuBarButton symbol="upload-simple" text="Restore Latest Snapshot" enabled={amiga.canRestoreSnapshot} onclick={() => amiga.restoreLatestSnapshot()} />
     </SuBarGroup>
     <div class="flex gap-1">
-        <SuBarGroup>
-            <SuBarButton symbol={actions.fullscreen ? 'corners-in' : 'corners-out'} text="Full Screen" right onclick={() => actions.toggleFullscreen()} />
-        </SuBarGroup>
+        <div class="@max-[320px]:hidden">
+            <SuBarGroup>
+                <SuBarButton symbol={actions.fullscreen ? 'corners-in' : 'corners-out'} text="Full Screen" right onclick={() => actions.toggleFullscreen()} />
+            </SuBarGroup>
+        </div>
         <SuBarGroup>
             <SuBarButton symbol={amiga.paused && amiga.poweredOn ? 'play-circle' : 'pause-circle'} text={amiga.paused && amiga.poweredOn ? 'Run' : 'Pause'} right
                          enabled={amiga.poweredOn} onclick={() => amiga.runOrPause()} />

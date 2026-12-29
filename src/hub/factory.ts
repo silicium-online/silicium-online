@@ -10,20 +10,20 @@ import { romLibrary, type RomInfo } from './roms.svelte';
 import { romFile, scriptFile, type Rom } from '../emulator/script';
 import { encode, now, stripIllegalCharacters, type Manifest, type Platform, type RVMFile } from './rvm';
 
-// The model is a ModelPreset. The ROM 'native' is the original one of the model.
-export type Spec = { platform: 'AMIGA' | 'C64', model: string, rom: string, name: string };
+// The model is a ModelPreset or the TV standard of an Atari. The ROM 'native' is the original one of the model.
+export type Spec = { platform: Platform, model: string, rom: string, name: string };
 export type NewMachine = { manifest: Manifest, files: RVMFile[] };
 
-type NewPlatform = Spec['platform'];
 type Medium = { name: string, data: Uint8Array<ArrayBuffer> };
 
-const suffixes: Record<NewPlatform, string[]> = {
+const suffixes: Record<Platform, string[]> = {
     AMIGA: ['adf', 'adz', 'dms'],
-    C64: ['d64', 'g64', 't64', 'prg', 'p00', 'crt', 'tap']
+    C64: ['d64', 'g64', 't64', 'prg', 'p00', 'crt', 'tap'],
+    ATARI2600: ['a26', 'bin']
 };
 
 // Larger files are something else
-const maxSize: Record<NewPlatform, number> = { AMIGA: 8 * 1024 * 1024, C64: 16 * 1024 * 1024 };
+const maxSize: Record<Platform, number> = { AMIGA: 8 * 1024 * 1024, C64: 16 * 1024 * 1024, ATARI2600: 512 * 1024 };
 
 const suffixOf = (name: string) => name.match(/\.([^.]*)$/)?.[1].toLowerCase() ?? '';
 
@@ -34,17 +34,33 @@ export function machineName(file: string) {
     return stripIllegalCharacters(name) || 'Untitled';
 }
 
-// Finds the computer the files are made for. Throws an exception with the reason if they can't be used.
-function platformOf(files: File[]): NewPlatform {
+// Many programs use BIN files, so they have to look like a cartridge of the Atari (see isAtariCartridge())
+async function isAtariCartridge(file: File) {
 
-    const platforms = files.map(({ name, size }) => {
+    if (file.size < 2048 || file.size % 1024) return false;
+    const start = new DataView(await file.slice(0, 4).arrayBuffer());
+    const vectors = new DataView(await file.slice(-4).arrayBuffer());
+    const reset = vectors.getUint16(0, true);
+
+    // Exclude the Kernal and character ROMs of the C64, and the Kickstart ROMs of the Amiga
+    if (file.size === 8192 && reset === 0xfce2 || start.getUint32(0) === 0x3c666e6e || start.getUint16(2) === 0x4ef9) return false;
+
+    // The program starts in the cartridge, i.e., at an address with bit 12 set
+    return (reset & 0x1000) !== 0;
+}
+
+// Finds the computer the files are made for. Throws an exception with the reason if they can't be used.
+async function platformOf(files: File[]): Promise<Platform> {
+
+    const platforms = await Promise.all(files.map(async (file) => {
+        const { name, size } = file;
         const suffix = suffixOf(name);
-        if (suffix === 'a26') throw new Error(`${name} is made for the Atari 2600, for which no machines can be created yet. Open one of the Atari showcases, and drop the file there.`);
-        const platform = (['AMIGA', 'C64'] as const).find((platform) => suffixes[platform].includes(suffix));
-        if (!platform) throw new Error(`${name} can't be used. Please choose an Amiga disk (ADF, ADZ, or DMS), or a disk, program, tape, or cartridge of the C64 (D64, G64, T64, PRG, P00, TAP, or CRT).`);
+        const platform = (['AMIGA', 'C64', 'ATARI2600'] as const).find((platform) => suffixes[platform].includes(suffix));
+        if (!platform) throw new Error(`${name} can't be used. Please choose an Amiga disk (ADF, ADZ, or DMS), a disk, program, tape, or cartridge of the C64 (D64, G64, T64, PRG, P00, TAP, or CRT), or a cartridge of the Atari 2600 (A26 or BIN).`);
         if (size > maxSize[platform]) throw new Error(`${name} is too large.`);
+        if (suffix === 'bin' && !await isAtariCartridge(file)) throw new Error(`${name} is no cartridge of the Atari 2600. ROMs are added in the settings of a machine.`);
         return platform;
-    });
+    }));
     if (new Set(platforms).size > 1) throw new Error('These files are made for different computers. Please choose the files of one computer.');
     return platforms[0];
 }
@@ -92,6 +108,15 @@ async function c64Setup(preset: string, rom: string) {
     ] };
 }
 
+// Returns the beginning of the setup script of a new Atari, which needs no ROMs
+async function atariSetup() { return { roms: [] as Rom[], lines: ['# Created with Silicium Online', ''] }; }
+
+// Selects the TV standard. Attaching a cartridge does this, too, so these lines have to be the last ones.
+const atariModel = (model: string) => model === 'AUTO' ? [] : ['tia set AUTO_DETECT false', `tia set REVISION ${model}`, ''];
+
+const setup = (platform: Platform, model: string, rom: string) =>
+    platform === 'AMIGA' ? amigaSetup(model, rom) : platform === 'C64' ? c64Setup(model, rom) : atariSetup();
+
 function newManifest(platform: Platform, name: string): Manifest {
     const time = now();
     return { format: 'retro-virtual-machine', version: '0.1b1', platform, name, created: time, modified: time, generation: 1 };
@@ -99,7 +124,8 @@ function newManifest(platform: Platform, name: string): Manifest {
 
 // Creates a machine without any media
 export async function emptyMachine({ platform, model, rom, name }: Spec): Promise<NewMachine> {
-    const { roms, lines } = await (platform === 'AMIGA' ? amigaSetup : c64Setup)(model, rom);
+    const { roms, lines } = await setup(platform, model, rom);
+    if (platform === 'ATARI2600') lines.push(...atariModel(model));
     return { manifest: newManifest(platform, name), files: [...romFiles(roms), { path: scriptFile, data: encode(lines.join('\n')) }] };
 }
 
@@ -141,24 +167,32 @@ function c64Media(media: Medium[]) {
     return { files, lines };
 }
 
+// Attaches the first cartridge of an Atari. It keeps its name, because the emulator takes the title of an unknown game
+// from there. Characters with a meaning in a script are replaced.
+function atariMedia([cartridge]: Medium[], model: string) {
+    const name = stripIllegalCharacters(cartridge.name).replace(/^\.+/, '').replace(/[{}#]/g, '_');
+    return { files: [{ path: `workspace/${name}`, data: cartridge.data }], lines: [`cartridge attach "${name}"`, '', ...atariModel(model)] };
+}
+
 // Creates a machine for the files of the user
 export async function machineFromFiles(files: File[]): Promise<NewMachine> {
 
-    const platform = platformOf(files);
+    const platform = await platformOf(files);
 
     // Sort them naturally, so that "disk2" comes before "disk10"
     const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
     const sorted = [...files].sort((a, b) => collator.compare(a.name, b.name));
     const media = await Promise.all(sorted.map(async (file) => ({ name: file.name, data: new Uint8Array(await file.arrayBuffer()) })));
 
-    const { amigaModel, amigaRom, c64Model, c64Rom } = preferences.emulator;
-    const { roms, lines } = await (platform === 'AMIGA' ? amigaSetup(amigaModel, amigaRom) : c64Setup(c64Model, c64Rom));
-    const inserted = platform === 'AMIGA' ? amigaMedia(media) : c64Media(media);
+    const { amigaModel, amigaRom, c64Model, c64Rom, atariModel } = preferences.emulator;
+    const [model, rom] = { AMIGA: [amigaModel, amigaRom], C64: [c64Model, c64Rom], ATARI2600: [atariModel, ''] }[platform];
+    const { roms, lines } = await setup(platform, model, rom);
+    const inserted = platform === 'AMIGA' ? amigaMedia(media) : platform === 'C64' ? c64Media(media) : atariMedia(media, model);
 
     const result: RVMFile[] = [
         ...romFiles(roms),
         ...inserted.files,
-        { path: scriptFile, data: encode([...lines, ...inserted.lines, ''].join('\n')) }
+        { path: scriptFile, data: encode([...lines, ...inserted.lines, ...inserted.lines.at(-1) ? [''] : []].join('\n')) }
     ];
 
     // Keep all files in the media folder. Two of them may have the same name.

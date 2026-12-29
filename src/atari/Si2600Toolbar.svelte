@@ -21,6 +21,7 @@
 <div class="flex items-center justify-between">
     <div class="flex gap-1">
         <SuBarGroup><SuBarButton symbol="house" text="Back to the Hub" onclick={() => router.open('#/')} /></SuBarGroup>
+        <SuBarGroup><SuBarButton symbol="gear" text="Settings" enabled={atari.loaded && !atari.starting} onclick={() => actions.showSettings = true} /></SuBarGroup>
         <div class="@max-[440px]:hidden"><SuBarGroup><SuBarButton symbol="folder-open" text="Attach Cartridge" onclick={() => actions.choose()} /></SuBarGroup></div>
     </div>
     <SuBarGroup>
@@ -38,9 +39,11 @@
         </SuBarGroup>
     </div>
     <div class="flex gap-1">
-        <SuBarGroup>
-            <SuBarButton symbol={actions.fullscreen ? 'corners-in' : 'corners-out'} text="Full Screen" right onclick={() => actions.toggleFullscreen()} />
-        </SuBarGroup>
+        <div class="@max-[320px]:hidden">
+            <SuBarGroup>
+                <SuBarButton symbol={actions.fullscreen ? 'corners-in' : 'corners-out'} text="Full Screen" right onclick={() => actions.toggleFullscreen()} />
+            </SuBarGroup>
+        </div>
         <SuBarGroup>
             <SuBarButton symbol={atari.paused && atari.poweredOn ? 'play-circle' : 'pause-circle'} text={atari.paused && atari.poweredOn ? 'Run' : 'Pause'} right
                          enabled={atari.poweredOn} onclick={() => atari.runOrPause()} />

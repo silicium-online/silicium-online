@@ -414,14 +414,28 @@ EMSCRIPTEN_KEEPALIVE void setRefreshRate(int hz)
     guarded([&] { emu->set(Opt::HOST_REFRESH_RATE, hz); });
 }
 
+// Selects the byte order expected by WebGL
+static void applyTextureFormat()
+{
+    if (updateFormat.exchange(false)) guarded([] { emu->set(Opt::HOST_TEX_FORMAT, i64(TexFormat::ABGR)); });
+}
+
+// Returns the 128 colors of the TIA, which depend on the video settings
+EMSCRIPTEN_KEEPALIVE const u32 *getPalette()
+{
+    static u32 result[128];
+    applyTextureFormat();
+    guarded([] { for (isize i = 0; i < 128; i++) result[i] = u32(emu->tia.getColor(i)); });
+    return result;
+}
+
 // Returns the latest picture. It is a copy, in which each line starts 34 texels later than in the
 // emulator. This puts the visible part in the middle of the line (see Si2600Renderer.cpp).
 EMSCRIPTEN_KEEPALIVE const u32 *lockTexture()
 {
     constexpr isize offset = 34;
 
-    // The byte order expected by WebGL
-    if (updateFormat.exchange(false)) guarded([] { emu->set(Opt::HOST_TEX_FORMAT, i64(TexFormat::ABGR)); });
+    applyTextureFormat();
 
     emu->withTexture([](const Texture &texture) {
 

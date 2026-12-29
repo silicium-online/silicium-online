@@ -7,6 +7,7 @@
     import SuDialog from '../../sulfur/SuDialog.svelte';
     import PrefPage from './PrefPage.svelte';
     import { preferences } from '../../preferences.svelte';
+    import { models as atariModels } from '../../atari/models';
     import { floppyModels, originalRom } from '../../amiga/models';
     import { models as c64Models } from '../../c64/models';
     import { originalRom as originalC64Rom, originalRoms } from '../../c64/roms';
@@ -41,6 +42,13 @@
 <PrefPage heading="Emulator Settings" group="emulator">
     <div class="grid md:grid-cols-2">
         <div>
+            <SuSettingsSection header="ATARI 2600">
+                <SuHelp text="The TV standard of the machine that is created when a cartridge is dropped onto the hub. Automatic picks the one the game was made for. Existing machines don't change.">
+                    <SuComboBox label="Quickstart" name="Quickstart Atari model" class="flex-1" value={values.atariModel}
+                                onselect={(atariModel) => preferences.set('emulator', { atariModel })}
+                                items={atariModels.map(({ name, preset }) => ({ text: name, value: preset }))} />
+                </SuHelp>
+            </SuSettingsSection>
             <SuSettingsSection header="COMMODORE 64">
                 <SuHelp text="The machine that is created when a disk, program, tape, or cartridge is dropped onto the hub. The original ROMs are only used if you own all four of them. Otherwise, the free Open ROMs are installed instead. Existing machines don't change.">
                     <SuComboBox label="Quickstart" name="Quickstart C64 model" class="flex-1" value={values.c64Model}

@@ -22,7 +22,8 @@ const settings = {
         c64Model: ['PAL', 'PAL_OLD', 'PAL_II'],
         c64Rom: ['native', 'openroms'],
         amigaModel: ['A500', 'A1000', 'A2000', 'A500P', 'A600', 'A1200', 'A3000', 'A4000'],
-        amigaRom: ['native', 'aros', 'kickslopstart', 'diag']
+        amigaRom: ['native', 'aros', 'kickslopstart', 'diag'],
+        atariModel: ['AUTO', 'NTSC', 'PAL', 'SECAM']
     }
 } as const;
 

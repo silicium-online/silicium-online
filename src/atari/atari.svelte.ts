@@ -23,8 +23,12 @@ const standards = ['NTSC', 'PAL', 'SECAM', 'NTSC50', 'PAL60', 'SECAM60'];
 
 const noCartridge = () => ({ inserted: false, title: '', type: '' });
 
-// The options that are used by the window
-const options = ['ATARI.WARP_MODE', 'TIA.REVISION', 'AUTOFIRE.ENABLE',
+// The options that are shown in the settings window
+const options = ['ATARI.WARP_MODE', 'ATARI.VSYNC', 'ATARI.SPEED_BOOST', 'ATARI.RUN_AHEAD',
+    'TIA.REVISION', 'TIA.AUTO_DETECT', 'TIA.COLLISIONS', 'MEM.INIT_PATTERN',
+    'AUTOFIRE.ENABLE', 'AUTOFIRE.BURSTS', 'AUTOFIRE.BULLETS', 'AUTOFIRE.DELAY',
+    'AUD.VOL0', 'AUD.VOL1', 'AUD.PAN0', 'AUD.PAN1', 'AUD.VOL_L', 'AUD.VOL_R', 'AUD.ASR', 'AUD.SAMPLING', 'AUD.BUFFER_SIZE',
+    'MON.PALETTE', 'MON.BRIGHTNESS', 'MON.CONTRAST', 'MON.SATURATION',
     'MON.HZOOM', 'MON.VZOOM', 'MON.HCENTER', 'MON.VCENTER', 'VID.WHITE_NOISE',
 
     // Settings of a single control port, whose number comes last
@@ -261,8 +265,9 @@ class Atari {
             this.starting = false;
             if (progress < 0) this.error = this.core.UTF8ToString(this.core._getLoadError());
 
-            // Switch the machine on again to find out why this has failed
-            if (progress === 2) this.perform(() => this.check(this.core._run()));
+            // Stay off until the user inserts a cartridge. If the machine didn't start, switch it on again to find out why.
+            if (!hasCartridge) this.perform(() => this.check(this.core._powerOff()));
+            else if (progress === 2) this.perform(() => this.check(this.core._run()));
             this.updateSettings();
             if (this.keepsChanges) this.original = this.setup;
             if (this.pending) this.restoreSnapshot(this.pending);
@@ -347,10 +352,27 @@ class Atari {
                     if (option === 'ATARI.WARP_MODE') this.savedWarpLine = '';
                     this.writeOption(option, value);
                 }
+                for (const port of [0, 1] as const) if (`PORT.DEVICE:${port}` in values || `PORT.AUTO_DETECT:${port}` in values) this.matchGame(port);
             } finally {
                 this.updateSettings();
             }
         });
+    }
+
+    // Returns the factory settings of some options
+    defaults(names: readonly Option[]) {
+        const result: Partial<Record<Option, number>> = {};
+        for (const option of names) {
+            const [name, id] = option.split(':');
+            result[option] = this.passText(name, (ptr) => this.core._getDefault(ptr, Number(id ?? 0)));
+        }
+        return result;
+    }
+
+    // The colors the TIA can produce with the current settings
+    get palette() {
+        const start = this.core._getPalette();
+        return Array.from({ length: 128 }, (_, i) => `rgb(${this.core.HEAPU8.subarray(start + 4 * i, start + 4 * i + 3).join(' ')})`);
     }
 
     private exportConfig() {
@@ -392,16 +414,17 @@ class Atari {
     detachCartridge() { return this.perform(() => this.check(this.core._detachCartridge())); }
 
     // Selects the controller that is connected to the console. Without a number, it is chosen to match the game.
-    async connectController(port: 0 | 1, controller?: number) {
+    connectController(port: 0 | 1, controller?: number) {
         this.releaseKeys();
-        const automatic = controller === undefined;
-        await this.setOption(`PORT.AUTO_DETECT:${port}`, automatic ? 1 : 0);
-        if (!automatic) return this.setOption(`PORT.DEVICE:${port}`, controller);
+        return this.setOptions(controller === undefined ? { [`PORT.AUTO_DETECT:${port}`]: 1 } : { [`PORT.AUTO_DETECT:${port}`]: 0, [`PORT.DEVICE:${port}`]: controller });
+    }
 
-        // The emulator chooses the controller when a cartridge is inserted
-        if (!this.cartridge.inserted) return;
+    // Connects the controller of the game, unless the user has chosen one. The emulator only does this when a
+    // cartridge is inserted.
+    private matchGame(port: 0 | 1) {
+        if (!this.cartridge.inserted || !this.readOption(`PORT.AUTO_DETECT:${port}`)) return;
         const needed = this.core.UTF8ToString(this.core._getCartridgeInfo()).split('\n')[3];
-        return this.setOption(`PORT.DEVICE:${port}`,
+        this.writeOption(`PORT.DEVICE:${port}`,
             needed === 'PADDLE' ? controllers.paddles : needed === 'KEYPAD' ? controllers.keypad : controllers.joystick);
     }
 

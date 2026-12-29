@@ -5,4 +5,4 @@
     import dropCrt from '../assets/drop-crt.png';
 </script>
 
-<SiDropOverlay zones={[{ id: 'cartridge', text: 'Cartridge', image: dropCrt }]} ondropped={(files) => actions.insertFiles(files)} />
+<SiDropOverlay zones={[{ id: 'cartridge', text: 'Cartridge', image: dropCrt }]} enabled={!actions.showSettings} ondropped={(files) => actions.insertFiles(files)} />
