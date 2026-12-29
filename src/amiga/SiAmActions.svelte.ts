@@ -2,7 +2,7 @@
 
 import { chooseFiles } from '../emulator/files';
 import { preferences } from '../preferences.svelte';
-import { amiga, type Disk } from './amiga.svelte';
+import { amiga, type Disk, type Option } from './amiga.svelte';
 
 export type Request = { title: string, text: string, okLabel: string, accept: () => void };
 
@@ -47,8 +47,9 @@ class Actions {
     insertFiles(nr: number, files: File[]) {
 
         // Fill up the drives that follow, too
-        const free = amiga.drives.slice(nr).filter((drive) => drive.connected).length;
-        const chosen = files.slice(0, Math.max(free, 1));
+        const free = [0, 1, 2, 3].filter((i) => i > nr && amiga.drives[i].connected);
+        const targets = [nr, ...free];
+        const chosen = files.slice(0, targets.length);
         if (chosen.length === 0) return;
 
         const large = chosen.find((file) => file.size > maxDiskSize);
@@ -60,13 +61,13 @@ class Actions {
         const start = !amiga.poweredOn;
         if (start) amiga.prepareAudio();
 
-        this.proceedWithUnsavedDisk(chosen.map((_, i) => nr + i), async () => {
+        this.proceedWithUnsavedDisk(chosen.map((_, i) => targets[i]), async () => {
 
             try {
                 const disks: Disk[] = await Promise.all(chosen.map(async (file) =>
                     ({ name: file.name, data: new Uint8Array(await file.arrayBuffer()) })));
                 amiga.error = '';
-                for (const [i, disk] of disks.entries()) await amiga.insertDisk(nr + i, disk);
+                for (const [i, disk] of disks.entries()) await amiga.insertDisk(targets[i], disk);
                 if (start && !amiga.error) await amiga.run();
             } catch (e) {
                 amiga.error = (e as Error).message;
@@ -86,6 +87,18 @@ class Actions {
     // Inserts one of the disks that belong to the machine
     insertMedium(nr: number, disk: Disk) {
         this.proceedWithUnsavedDisk([nr], () => amiga.insertDisk(nr, disk));
+    }
+
+    // Changes the settings of the drives. Disconnecting a hard drive removes its disk.
+    configureDrives(values: Partial<Record<Option, number>>) {
+
+        const nr = amiga.modifiedHardDrives.find((nr) => values[`HDC.CONNECT:${nr as 0 | 1 | 2 | 3}`] === 0);
+        if (nr === undefined) return void amiga.setOptions(values);
+        this.request = {
+            title: `Drive hd${nr} contains unsaved changes.`,
+            text: 'Your changes will be lost if you proceed.',
+            okLabel: 'Proceed', accept: () => void amiga.setOptions(values)
+        };
     }
 
     // Called before the machine is closed. Returns false if the user has to answer a question first.

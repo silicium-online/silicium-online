@@ -9,13 +9,23 @@
     import SiAmRomConfig from './SiAmRomConfig.svelte';
     import SiAmHardwareConfig from './SiAmHardwareConfig.svelte';
     import SiAmMemoryConfig from './SiAmMemoryConfig.svelte';
+    import SiAmDevicesConfig from './SiAmDevicesConfig.svelte';
+    import SiAmPerformanceConfig from './SiAmPerformanceConfig.svelte';
+    import SiAmCompatibilityConfig from './SiAmCompatibilityConfig.svelte';
+    import SiAmAudioConfig from './SiAmAudioConfig.svelte';
+    import SiAmVideoConfig from './SiAmVideoConfig.svelte';
     import { amiga } from '../amiga.svelte';
     import { actions } from '../SiAmActions.svelte';
 
     const pages: Page[] = [
         { name: 'Roms', icon: 'memory', view: SiAmRomConfig },
         { name: 'Hardware', icon: 'circuitry', view: SiAmHardwareConfig },
-        { name: 'Memory', icon: 'stack', view: SiAmMemoryConfig }
+        { name: 'Memory', icon: 'stack', view: SiAmMemoryConfig },
+        { name: 'Devices', icon: 'tree-structure', view: SiAmDevicesConfig },
+        { name: 'Performance', icon: 'gauge', view: SiAmPerformanceConfig },
+        { name: 'Compatibility', icon: 'sliders-horizontal', view: SiAmCompatibilityConfig },
+        { name: 'Audio', icon: 'music-note', view: SiAmAudioConfig },
+        { name: 'Video', icon: 'monitor', view: SiAmVideoConfig }
     ];
 </script>
 

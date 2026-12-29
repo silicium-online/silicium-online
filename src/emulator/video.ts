@@ -19,6 +19,7 @@ const fragmentShader = `#version 300 es
     precision highp float;
     uniform sampler2D longField, shortField;
     uniform int mode;
+    uniform vec2 brightness;        // Long field, short field
     in vec2 uv;
     out vec4 color;
     void main() {
@@ -28,16 +29,24 @@ const fragmentShader = `#version 300 es
         float center = floor(line - 0.5) + 0.5;
         float blend = clamp((line - center - 0.5) / max(fwidth(line), 0.0001) + 0.5, 0.0, 1.0);
         vec2 pos = vec2(uv.x, (mode == 2 ? floor(line) + 0.5 : center + blend) / height);
-        color = vec4((useLong ? texture(longField, pos) : texture(shortField, pos)).rgb, 1.0);
+        vec3 texel = useLong ? texture(longField, pos).rgb * brightness.x : texture(shortField, pos).rgb * brightness.y;
+        color = vec4(texel, 1.0);
     }`;
 
 export class Video {
 
     private gl: WebGL2RenderingContext;
     private mode: WebGLUniformLocation;
+    private brightness: WebGLUniformLocation;
+    private cutout: WebGLUniformLocation;
     private lastNr = -1;
+    private interlaced = false;
+    private flickerCount = 0;
 
-    constructor(private core: Core, canvas: HTMLCanvasElement, cutout: Cutout) {
+    // The loss of brightness of the two half pictures, which take turns (0 ... 1)
+    jitter = 0;
+
+    constructor(private core: Core, canvas: HTMLCanvasElement) {
 
         const gl = canvas.getContext('webgl2', { alpha: false, antialias: false });
         if (!gl) throw new Error('This browser does not support WebGL 2.');
@@ -67,14 +76,20 @@ export class Video {
         const location = (name: string) => gl.getUniformLocation(program, name)!;
         gl.uniform1i(location('longField'), 0);
         gl.uniform1i(location('shortField'), 1);
-        gl.uniform4f(location('cutout'), cutout.x / w, cutout.y / h, cutout.w / w, cutout.h / h);
+        this.cutout = location('cutout');
+        this.brightness = location('brightness');
         this.mode = location('mode');
     }
 
     // Browsers only allow a small number of contexts at the same time
     release() { this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
 
-    // Draws the latest picture if it is a new one
+    setCutout({ x, y, w, h }: Cutout) {
+        const width = this.core._texWidth(), height = this.core._texHeight();
+        this.gl.uniform4f(this.cutout, x / width, y / height, w / width, h / height);
+    }
+
+    // Draws the latest picture if it is a new one, or if it flickers
     draw(force = false) {
 
         const { core, gl } = this;
@@ -92,8 +107,17 @@ export class Video {
         }
         core._unlockTexture();
 
-        if (isNew || force) {
-            gl.uniform1i(this.mode, long === prevLong ? (long ? 1 : 0) : 2);
+        if (isNew) this.interlaced = long !== prevLong;
+        const flickers = this.interlaced && this.jitter > 0;
+
+        if (isNew || force || flickers) {
+
+            // Each half picture is dimmed for two refreshes of the screen
+            const dimLong = this.flickerCount % 4 < 2;
+            if (flickers) this.flickerCount++;
+            const weight = 1 - this.jitter;
+            gl.uniform2f(this.brightness, flickers && dimLong ? weight : 1, flickers && !dimLong ? weight : 1);
+            gl.uniform1i(this.mode, this.interlaced ? 2 : long ? 1 : 0);
             gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         }

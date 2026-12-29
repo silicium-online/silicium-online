@@ -23,7 +23,6 @@ export interface Core {
     _powerOff(): number;
     _hardReset(): number;
     _softReset(): number;
-    _setWarp(on: number): number;
     _getStatus(): number;
     _wakeUp(): void;
 

@@ -110,19 +110,19 @@ export function storeDisks(script: string, paths: string[], disks: ModifiedDisk[
 // Settings
 //
 
-// Matches lines such as 'mem set CHIP_RAM 512' and 'try { mem set CHIP_RAM 512 } # Chip RAM size'
-const setPattern = /^\s*(?:try\s*\{\s*)?(\w+)\s+set\s+([\w.]+)\s/i;
+// Matches lines such as 'mem set CHIP_RAM 512' and 'try { paula dc set SPEED 1 } # Drive speed'
+const setPattern = /^\s*(?:try\s*\{\s*)?(\w+(?:\s+\w+)?)\s+set\s+([\w.]+)\s/i;
 const initPattern = /^\s*(?:try\s*\{\s*)?\w+\s+(?:init|profile)\s/i;
 const romPattern = /^\s*(?:try\s*\{\s*)?mem\s+load\s+(?:rom|wom|ext)\s+(.+?)\s*\}?\s*(?:#.*)?$/i;
 
 // Identifies a setting. The section of the name is optional ('MEM.CHIP_RAM').
 function settingOf(line: string) {
     const match = line.match(setPattern);
-    return match ? `${match[1].toLowerCase()} ${match[2].toUpperCase().replace(/^.*\./, '')}` : '';
+    return match ? `${match[1].toLowerCase().replace(/\s+/, ' ')} ${match[2].toUpperCase().replace(/^.*\./, '')}` : '';
 }
 
-// Settings that belong to the browser or are switched in the toolbar are not a part of the machine
-const isExcluded = (setting: string) => /^(host|server|rshell) /.test(setting) || setting === 'amiga WARP_MODE';
+// Settings that belong to the browser are not a part of the machine
+const isExcluded = (setting: string) => /^(host|server|rshell) /.test(setting);
 
 // The most the browser is able to provide for the Z3 RAM (in KB). The desktop app offers 256 MB.
 export const maxZ3Ram = 128 * 1024;
@@ -151,8 +151,10 @@ export function storeSettings(script: string, paths: string[], settings: string[
     // The position after the last line that configures the machine
     const configEnd = () => lines.findLastIndex((line) => setPattern.test(line) || initPattern.test(line)) + 1;
 
-    for (const line of settings) {
+    for (const text of settings) {
 
+        // The shell takes a negative number for a flag, unless it is put in braces
+        const line = text.replace(/(\bset\s+[\w.]+\s+)(-\d+)/i, '$1{$2}');
         const setting = settingOf(line);
         const last = lines.findLastIndex((text) => settingOf(text) === setting);
 
@@ -161,6 +163,15 @@ export function storeSettings(script: string, paths: string[], settings: string[
             lines[last] = lines[last].includes('#') ? line : line.replace(/\s*#.*$/, '');
         } else {
             lines.splice(configEnd(), 0, line.replace(/\s*#.*$/, ''));
+        }
+
+        // Attaching a disk connects the drive. Skip this line for as long as the drive is disconnected.
+        const drive = setting.match(/^hdcon(\d) CONNECT$/)?.[1];
+        if (drive === undefined) continue;
+        const connected = /\bCONNECT\s+true\b/i.test(line);
+        for (const [i, text] of lines.entries()) {
+            const command = text.replace(/^# /, '');
+            if (command.match(pattern)?.[1].includes(`hd${drive}`)) lines[i] = connected ? command : `# ${command}`;
         }
     }
     if (!roms) return { script: lines.join('\n'), files: [], removed: [] };

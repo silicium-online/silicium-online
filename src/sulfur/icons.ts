@@ -35,6 +35,11 @@ export const icons = {
     'x-circle': '\ue4f8',
     'app-window': '\ue5da',
     'question': '\ue3e8',
+    'tree-structure': '\ue67c',
+    'gauge': '\ue628',
+    'sliders-horizontal': '\ue434',
+    'music-note': '\ue33c',
+    'monitor': '\ue32e',
 };
 
 export type Icon = keyof typeof icons;

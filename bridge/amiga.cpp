@@ -62,6 +62,9 @@ static std::atomic<int> loadJobs = 0;
 // The reason why loadVm() has failed. Written before the state is set.
 static std::string loadError;
 
+// The part of the picture that is used by the running program (see getViewport)
+static std::atomic<int> viewport[4];
+
 // Called by the emulator thread
 static void onMessage(const void *, Message msg, std::exception_ptr exception)
 {
@@ -88,6 +91,15 @@ static void onMessage(const void *, Message msg, std::exception_ptr exception)
             loadState = -1;
             break;
 
+        case Msg::VIEWPORT:
+
+            // As in the texture, the horizontal positions start with the first HBLANK cycle
+            viewport[0] = msg.viewport.hstrt - 8 * int(HBLANK_MIN);
+            viewport[1] = msg.viewport.vstrt;
+            viewport[2] = msg.viewport.hstop - 8 * int(HBLANK_MIN);
+            viewport[3] = msg.viewport.vstop;
+            break;
+
         case Msg::POWER_LED_ON:     powerLed = 2; break;
         case Msg::POWER_LED_DIM:    powerLed = 1; break;
         case Msg::POWER_LED_OFF:    powerLed = 0; break;
@@ -95,7 +107,7 @@ static void onMessage(const void *, Message msg, std::exception_ptr exception)
     }
 }
 
-static FloppyDriveAPI &drive(int nr) { return nr ? emu->df1 : emu->df0; }
+static FloppyDriveAPI &drive(int nr) { return nr == 0 ? emu->df0 : nr == 1 ? emu->df1 : nr == 2 ? emu->df2 : emu->df3; }
 static HardDriveAPI &hardDrive(int nr) { return nr == 0 ? emu->hd0 : nr == 1 ? emu->hd1 : nr == 2 ? emu->hd2 : emu->hd3; }
 
 // Copies a file into a buffer the page has to free
@@ -174,7 +186,7 @@ EMSCRIPTEN_KEEPALIVE bool insertAdf(int nr, const u8 *data, int size)
     return guarded([&] {
 
         emu->set(Opt::DRIVE_CONNECT, true, nr);
-        (nr ? emu->df1 : emu->df0).insert({ data, size_t(size) }, retro::vault::ImageFormat::ADF, false);
+        drive(nr).insert({ data, size_t(size) }, retro::vault::ImageFormat::ADF, false);
     });
 }
 
@@ -226,11 +238,6 @@ EMSCRIPTEN_KEEPALIVE bool powerOff() { return guarded([] { emu->powerOff(); }); 
 EMSCRIPTEN_KEEPALIVE bool hardReset() { return guarded([] { emu->hardReset(); }); }
 EMSCRIPTEN_KEEPALIVE bool softReset() { return guarded([] { emu->softReset(); }); }
 
-EMSCRIPTEN_KEEPALIVE bool setWarp(bool on)
-{
-    return guarded([&] { emu->set(Opt::AMIGA_WARP_MODE, i64(on ? Warp::ALWAYS : Warp::NEVER)); });
-}
-
 // Describes the state of the machine. The first numbers are the power state,
 // the pause state, the warp state, the power LED, the frequency in MHz, the
 // refresh rate, the CPU load, the fill level of the audio buffer, the progress
@@ -239,7 +246,7 @@ EMSCRIPTEN_KEEPALIVE bool setWarp(bool on)
 // flag, the motor, the write state, and the track.
 EMSCRIPTEN_KEEPALIVE const double *getStatus()
 {
-    static double status[10 + 2 * 7];
+    static double status[10 + 4 * 7];
     static double mhz = 0, then = 0;
     static i64 clock = 0;
 
@@ -268,7 +275,7 @@ EMSCRIPTEN_KEEPALIVE const double *getStatus()
     for (int i = 0; i < 4; i++) if (hardDrive(i).getFlag(DiskFlags::MODIFIED)) modified |= 1 << i;
     *p++ = modified;
 
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 4; i++) {
 
         auto info = drive(i).getInfo();
         *p++ = info.isConnected;
@@ -382,6 +389,14 @@ EMSCRIPTEN_KEEPALIVE bool setOption(const char *name, double value, int id)
         }
         assign(i64(value));
     });
+}
+
+// Returns the factory setting of an option
+EMSCRIPTEN_KEEPALIVE double getDefault(const char *name, int id)
+{
+    double result = 0;
+    guarded([&] { result = double(VAmiga::defaults.getFallback(utl::parseEnum<Opt, OptEnum>(name), id)); });
+    return result;
 }
 
 // Configures the hardware as in the given model. The core installs the Rom the model was
@@ -505,6 +520,16 @@ EMSCRIPTEN_KEEPALIVE const u32 *lockTexture()
     textureInfo[0] = int(nr);
     textureInfo[1] = lof;
     textureInfo[2] = prev;
+    return result;
+}
+
+// Describes which part of the texture is used. The first number is 1 for PAL and 0 for NTSC.
+// It is followed by the area the running program draws into (left, top, right, bottom).
+EMSCRIPTEN_KEEPALIVE const int *getViewport()
+{
+    static int result[5];
+    result[0] = emu->agnus.getTraits().isPAL;
+    for (int i = 0; i < 4; i++) result[i + 1] = viewport[i];
     return result;
 }
 

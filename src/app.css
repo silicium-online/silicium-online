@@ -75,3 +75,34 @@
     border-radius: var(--radius-su);
     box-shadow: 1px 1px 1px #00000040, inset 0 1px 0 light-dark(#ffffff80, #ffffff30);
 }
+
+/* A slider (SuSlider). The filled part is as long as the variable --pos says. */
+@utility su-slider {
+    appearance: none;
+    background: transparent;
+    --thumb: 14px;
+    --fill: var(--su-accent);
+    --end: calc(var(--thumb) / 2 + var(--pos) * (100% - var(--thumb)));
+    --track: linear-gradient(var(--direction, to right), var(--fill) var(--end), var(--su-inset-border) var(--end));
+
+    &:disabled { --fill: var(--su-disabled); }
+    &::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--track); }
+    &::-moz-range-track { height: 4px; border-radius: 2px; background: var(--track); }
+    &::-webkit-slider-thumb {
+        appearance: none; width: var(--thumb); height: var(--thumb); margin-top: -5px;
+        border-radius: 50%; border: 1px solid var(--su-widget-border); background: linear-gradient(var(--su-widget-top), var(--su-widget-bottom));
+    }
+    &::-moz-range-thumb {
+        width: 12px; height: 12px;
+        border-radius: 50%; border: 1px solid var(--su-widget-border); background: linear-gradient(var(--su-widget-top), var(--su-widget-bottom));
+    }
+
+    &[data-vertical] {
+        writing-mode: vertical-lr;
+        direction: rtl;
+        --direction: to top;
+    }
+    &[data-vertical]::-webkit-slider-runnable-track { width: 4px; height: 100%; }
+    &[data-vertical]::-moz-range-track { width: 4px; height: 100%; }
+    &[data-vertical]::-webkit-slider-thumb { margin-top: 0; margin-left: -5px; }
+}

@@ -64,7 +64,7 @@
     {#snippet statusBar()}<SiAmStatusbar />{/snippet}
     <SiAmCanvas {machine} />
     {#if !amiga.poweredOn}
-        {#if machine}<div class="absolute inset-0 bg-black"></div>{:else}<SiAmStart />{/if}
+        {#if !machine}<SiAmStart />{:else if !amiga.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
     {/if}
     <SiAmDropOverlay />
     {#if amiga.saving}

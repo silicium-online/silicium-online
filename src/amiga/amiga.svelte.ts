@@ -11,6 +11,7 @@ import { changedSettings, drivesWithDisk, limitMemory, scriptFile, storeDisks, s
 import { encode } from '../hub/rvm';
 import { romLibrary, type RomInfo } from '../hub/roms.svelte';
 import { aros, isBundled, type BundledRom } from './roms';
+import { visibleArea, type Viewport } from './cutout';
 import { amigaKeys, joystickKeys, mouseButtons } from './keys';
 
 export type Device = 'none' | 'mouse' | 'keys';
@@ -26,11 +27,24 @@ const emptyDrive = (): Drive =>
 // The options that are shown in the settings window
 const options = ['AMIGA.VIDEO_FORMAT', 'CPU.REVISION', 'CPU.OVERCLOCKING', 'CPU.COPROCESSOR', 'AGNUS.REVISION', 'DENISE.REVISION',
     'CIA.REVISION', 'RTC.MODEL', 'MOBO.MODEL', 'MEM.CHIP_RAM', 'MEM.SLOW_RAM', 'MEM.FAST_RAM', 'MEM.MOBO_RAM', 'MEM.Z3_RAM',
-    'MEM.EXT_START', 'MEM.RAM_INIT_PATTERN', 'MEM.UNMAPPING_TYPE'] as const;
+    'MEM.EXT_START', 'MEM.RAM_INIT_PATTERN', 'MEM.UNMAPPING_TYPE', 'MEM.SLOW_RAM_DELAY', 'MEM.SLOW_RAM_MIRROR',
+    'JOY.AUTOFIRE', 'JOY.AUTOFIRE_BURSTS', 'JOY.AUTOFIRE_BULLETS', 'JOY.AUTOFIRE_DELAY', 'SER.DEVICE',
+    'AMIGA.WARP_MODE', 'AMIGA.WARP_BOOT', 'AMIGA.VSYNC', 'AMIGA.SPEED_BOOST', 'AMIGA.RUN_AHEAD',
+    'CIA.IDLE_SLEEP', 'CIA.TODBUG', 'CIA.ECLOCK_SYNCING', 'DENISE.FRAME_SKIPPING', 'CLX_SPR_SPR', 'CLX_SPR_PLF', 'CLX_PLF_PLF',
+    'DC.SPEED', 'DC.LOCK_DSKSYNC', 'DC.AUTO_DSKSYNC', 'DRIVE.MECHANICS', 'AGNUS.PTR_DROPS', 'KBD.ACCURACY', 'BLITTER.ACCURACY',
+    'AUD.VOL0', 'AUD.VOL1', 'AUD.VOL2', 'AUD.VOL3', 'AUD.PAN0', 'AUD.PAN1', 'AUD.PAN2', 'AUD.PAN3', 'AUD.VOLL', 'AUD.VOLR',
+    'AUD.SAMPLING_METHOD', 'AUD.ASR', 'AUD.BUFFER_SIZE', 'AUD.FILTER_TYPE', 'AUD.FASTPATH',
+    'MON.PALETTE', 'MON.BRIGHTNESS', 'MON.CONTRAST', 'MON.SATURATION', 'MON.ZOOM', 'MON.HZOOM', 'MON.VZOOM',
+    'MON.CENTER', 'MON.HCENTER', 'MON.VCENTER', 'MON.FLICKER_FIXER', 'MON.FLICKER_JITTER', 'VID.WHITE_NOISE',
+
+    // Settings of a single drive or port, whose number comes last
+    'DRIVE.CONNECT:0', 'DRIVE.CONNECT:1', 'DRIVE.CONNECT:2', 'DRIVE.CONNECT:3', 'DRIVE.TYPE:0', 'DRIVE.TYPE:1', 'DRIVE.TYPE:2', 'DRIVE.TYPE:3',
+    'HDC.CONNECT:0', 'HDC.CONNECT:1', 'HDC.CONNECT:2', 'HDC.CONNECT:3', 'HDC.TYPE:0', 'HDC.TYPE:1', 'HDC.TYPE:2', 'HDC.TYPE:3',
+    'JOY.TYPE:0', 'JOY.TYPE:1'] as const;
 export type Option = typeof options[number];
 
-// The visible part of the picture (PAL)
-const cutout = { x: 320, y: 26, w: 1384, h: 286 };
+const warpModes = { never: 1, always: 2 };
+const warpLine = /^.*\bamiga set WARP_MODE\b.*$/m;
 
 class Amiga {
 
@@ -40,7 +54,7 @@ class Amiga {
     warping = $state(false);
     powerLed = $state(0);
     mhz = $state(0);
-    drives = $state([emptyDrive(), emptyDrive()]);
+    drives = $state([0, 1, 2, 3].map(emptyDrive));
     modifiedHardDrives = $state<number[]>([]);
 
     // The settings, updated after each change
@@ -73,6 +87,10 @@ class Amiga {
     private ready: Promise<void> = Promise.resolve();
     private frame = 0;
     private timer = 0;
+    private savedWarpLine = '';             // Set while the warp mode of the settings is overridden
+    private viewport = '';                  // The numbers returned by getViewport()
+    private refreshRate = 0;
+    private frameTimes: number[] = [];
     private session = 0;                    // Changes when the machine is closed
 
     // Loads the emulator in the background. All other functions wait for it. Each machine gets an
@@ -108,7 +126,8 @@ class Amiga {
         this.check(core._launch());
         this.pass(rom, (ptr, size) => core._loadRom(ptr, size));
         this.pass(ext, (ptr, size) => core._loadExt(ptr, size));
-        this.video = new Video(core, this.canvas, cutout);
+        this.video = new Video(core, this.canvas);
+        this.updateViewport();
         this.loaded = true;
 
         if (rvm) {
@@ -160,7 +179,10 @@ class Amiga {
 
         this.poweredOn = this.paused = this.warping = this.loaded = this.starting = this.silent = this.mouseCaptured = false;
         this.powerLed = this.mhz = this.lastTick = this.hardDriveMask = 0;
-        this.drives = [emptyDrive(), emptyDrive()];
+        this.drives = [0, 1, 2, 3].map(emptyDrive);
+        this.savedWarpLine = this.viewport = '';
+        this.refreshRate = 0;
+        this.frameTimes = [];
         this.media = [];
         this.modifiedHardDrives = [];
         this.kept.clear();
@@ -211,11 +233,47 @@ class Amiga {
     // Called once per screen refresh
     private tick = (now: number) => {
         this.frame = requestAnimationFrame(this.tick);
+        this.measureRefreshRate(now - this.lastTick);
         this.lastTick = now;
+        if (this.poweredOn || this.showsNoise) this.video.draw();
         if (!this.poweredOn && !this.starting) return;
-        if (this.poweredOn) this.video.draw();
         this.core._wakeUp();
     };
+
+    // The refresh rate of the screen, which is the speed of the emulator in VSYNC mode
+    private measureRefreshRate(duration: number) {
+
+        this.frameTimes.push(duration);
+        if (this.frameTimes.length < 60) return;
+        const rate = Math.round(1000 / this.frameTimes.sort((a, b) => a - b)[30]);
+        this.frameTimes = [];
+        if (rate > 0 && Math.abs(rate - this.refreshRate) > 1) this.core._setRefreshRate(this.refreshRate = rate);
+    }
+
+    // A machine that is switched off may show white noise
+    get showsNoise() { return this.loaded && !!this.machine && !this.poweredOn && !this.starting && !!this.config['VID.WHITE_NOISE']; }
+
+    // Applies the settings that are not handled by the core
+    private updateVideo() {
+
+        const { config } = this;
+        const [pal, left, top, right, bottom] = this.viewport.split(' ').map(Number);
+        const viewport: Viewport = { pal: pal !== 0, left, top, right, bottom };
+        this.video.jitter = config['MON.FLICKER_FIXER'] ? 0 : (config['MON.FLICKER_JITTER'] ?? 0) / 1000;
+        this.video.setCutout(visibleArea({
+            zoom: config['MON.ZOOM'] ?? 2, hZoom: config['MON.HZOOM'], vZoom: config['MON.VZOOM'],
+            automatic: config['MON.CENTER'] !== 0, hCenter: config['MON.HCENTER'], vCenter: config['MON.VCENTER']
+        }, viewport));
+        this.video.draw(true);
+    }
+
+    private updateViewport() {
+        const pos = this.core._getViewport() >> 2;
+        const viewport = this.core.HEAP32.slice(pos, pos + 5).join(' ');
+        if (viewport === this.viewport) return;
+        this.viewport = viewport;
+        this.updateVideo();
+    }
 
     resize(width: number, height: number) {
         this.canvas.width = width;
@@ -258,6 +316,7 @@ class Amiga {
             drive.writing = !!next();
             drive.track = next();
         }
+        this.updateViewport();
     }
 
     //
@@ -338,7 +397,21 @@ class Amiga {
 
     hardReset() { return this.perform(() => this.check(this.core._hardReset())); }
     softReset() { return this.perform(() => this.check(this.core._softReset())); }
-    toggleWarp() { return this.perform(() => this.check(this.core._setWarp(this.warping ? 0 : 1))); }
+
+    // Overrides the warp mode of the settings, or returns to it
+    toggleWarp() {
+        return this.perform(() => {
+            if (this.starting) return;
+            const configured = this.config['AMIGA.WARP_MODE'];
+            if (this.savedWarpLine) {
+                this.writeOption('AMIGA.WARP_MODE', configured);
+                this.savedWarpLine = '';
+            } else {
+                this.savedWarpLine = this.exportConfig().match(warpLine)![0];
+                this.writeOption('AMIGA.WARP_MODE', this.warping ? warpModes.never : warpModes.always);
+            }
+        });
+    }
 
     //
     // Settings
@@ -346,18 +419,47 @@ class Amiga {
 
     private updateSettings() {
         const config = {} as Record<Option, number>;
-        for (const name of options) this.passText(name, (ptr) => config[name] = this.core._getOption(ptr, 0));
+        for (const option of options) {
+            const [name, id] = option.split(':');
+            this.passText(name, (ptr) => config[option] = this.core._getOption(ptr, Number(id ?? 0)));
+        }
+        if (this.savedWarpLine) config['AMIGA.WARP_MODE'] = this.config['AMIGA.WARP_MODE'];
         this.config = config;
         [this.rom, this.ext] = [this.romInfo(false), this.romInfo(true)];
+        this.updateVideo();
     }
 
-    // Changes an option of all components that have it
-    setOption(name: Option, value: number) {
-        if (this.config[name] === value) return;
+    // Changes an option of a single component, or of all components if the option has no number
+    private writeOption(option: Option, value: number) {
+        const [name, id] = option.split(':');
+        this.passText(name, (ptr) => this.check(this.core._setOption(ptr, value, Number(id ?? -1))));
+    }
+
+    setOption(option: Option, value: number) { return this.setOptions({ [option]: value }); }
+
+    setOptions(values: Partial<Record<Option, number>>) {
+        const changes = (Object.entries(values) as [Option, number][]).filter(([option, value]) => this.config[option] !== value);
+        if (changes.length === 0) return;
         return this.perform(() => {
-            this.passText(name, (ptr) => this.check(this.core._setOption(ptr, value, -1)));
-            this.updateSettings();
+            try {
+                for (const [option, value] of changes) {
+                    if (option === 'AMIGA.WARP_MODE') this.savedWarpLine = '';
+                    this.writeOption(option, value);
+                }
+            } finally {
+                this.updateSettings();
+            }
         });
+    }
+
+    // Returns the factory settings of some options
+    defaults(names: readonly Option[]) {
+        const result: Partial<Record<Option, number>> = {};
+        for (const option of names) {
+            const [name, id] = option.split(':');
+            this.passText(name, (ptr) => result[option] = this.core._getDefault(ptr, Number(id ?? 0)));
+        }
+        return result;
     }
 
     // Turns the machine into one of the models (see ModelPreset)
@@ -380,7 +482,10 @@ class Amiga {
         });
     }
 
-    private exportConfig() { return this.core.UTF8ToString(this.core._exportConfig()); }
+    private exportConfig() {
+        const text = this.core.UTF8ToString(this.core._exportConfig());
+        return this.savedWarpLine ? text.replace(warpLine, () => this.savedWarpLine) : text;
+    }
 
     //
     // ROMs
