@@ -4,13 +4,11 @@
     import { fade } from 'svelte/transition';
     import SuBarGroup from '../sulfur/SuBarGroup.svelte';
     import SuBarButton from '../sulfur/SuBarButton.svelte';
-    import SuCommandBar from '../sulfur/SuCommandBar.svelte';
     import HubMenu from './HubMenu.svelte';
     import HubPreview from './HubPreview.svelte';
     import HubSplash from './HubSplash.svelte';
     import OnboardingView from './onboarding/OnboardingView.svelte';
-    import { layout } from '../layout.svelte';
-    import { preferences } from '../preferences.svelte';
+    import PageHeader from '../PageHeader.svelte';
     import { library } from './library.svelte';
     import { actions } from './HubActions.svelte';
     import { droppedItems } from './transfer';
@@ -41,16 +39,15 @@
 
 <svelte:window {ondragover} {ondrop} ondragleave={(e) => { if (!e.relatedTarget) dragging = false; }} />
 
-<SuCommandBar showToolbar={actions.showToolbar} compact={preferences.appearance.controls === 'compact'} bind:menuSelected={actions.menuSelected}>
+<PageHeader>
     {#snippet menu()}<HubMenu />{/snippet}
     {#snippet toolbar()}
         <div class="flex gap-1">
-            <SuBarGroup><SuBarButton symbol="sidebar-simple" text="Sidebar" onclick={() => layout.toggleSidebar()} /></SuBarGroup>
             <SuBarGroup><SuBarButton symbol="gear" text="Settings" onclick={() => actions.showSettings = true} /></SuBarGroup>
             <SuBarGroup><SuBarButton symbol="plus" text="New Virtual Machine" checked={actions.showAssistant} onclick={() => actions.toggleAssistant()} /></SuBarGroup>
         </div>
     {/snippet}
-</SuCommandBar>
+</PageHeader>
 <main class="page-content relative overflow-hidden bg-cover bg-center" style:background-image="url({background})">
     {#if actions.showAssistant}
         <OnboardingView />

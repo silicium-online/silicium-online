@@ -12,9 +12,9 @@ import type { AtariCore } from './core';
 import { visibleArea } from './cutout';
 import { buttonKeys, fire, joystickKeys, keypadKeys, switches, switchKeys } from './keys';
 import { changedSetup, mediaFormat, storeSetup, type Setup } from './workspace';
+import type { Device } from '../emulator/ports';
 
 // The device of the user that operates a controller
-export type Input = 'none' | 'mouse' | 'keys' | 'touch';
 
 // The controllers that can be connected to the console (numbered as in ControlPortDevice)
 export const controllers = { none: 0, joystick: 1, paddles: 2, keypad: 3 };
@@ -66,7 +66,7 @@ export class Atari {
     message = $state('');                   // Shown in the status bar for a moment
     media = $state.raw<Medium[]>([]);       // All media that belong to the machine
     mouseCaptured = $state(false);
-    ports = $state<[Input, Input]>([defaultJoystick(), 'none']);
+    ports = $state<[Device, Device]>([defaultJoystick(), 'none']);
     error = $state('');
 
     suspended = false;                      // The user visits the hub
@@ -765,7 +765,7 @@ export class Atari {
     //
 
     // Selects how the user operates a controller. Each input can only be used for one of them.
-    connect(port: 0 | 1, input: Input) {
+    connect(port: 0 | 1, input: Device) {
         this.releaseKeys();
         if (input !== 'none' && this.ports[1 - port] === input) this.ports[1 - port] = 'none';
         this.ports[port] = input;

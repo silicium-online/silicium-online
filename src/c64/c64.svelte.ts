@@ -15,8 +15,8 @@ import { visibleArea } from './cutout';
 import { c64Keys, joystickKeys, mouseButtons, specialKeys } from './keys';
 import { noRoms, romSlots, type RomSlot } from './roms';
 import { loadRomsFirst, mediaFormat, storeSettings } from './workspace';
+import type { Device } from '../emulator/ports';
 
-export type Device = 'none' | 'mouse' | 'keys' | 'touch';
 export type Drive = {
     name: string, connected: boolean, hasRom: boolean, hasDisk: boolean, modified: boolean, protected: boolean,
     red: boolean, green: boolean, spinning: boolean, writing: boolean, track: number

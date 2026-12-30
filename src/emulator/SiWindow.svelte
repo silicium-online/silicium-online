@@ -1,20 +1,19 @@
-<!-- The frame of all emulator windows: menu row, toolbar, screen, virtual keyboard or joystick, and status bar. The sidebar is a part of the page. -->
+<!-- The frame of all emulator windows: menus and toolbar, screen, virtual keyboard or joystick, and status bar. The sidebar is a part of the page. -->
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import SuCommandBar from '../sulfur/SuCommandBar.svelte';
-    import { preferences } from '../preferences.svelte';
+    import PageHeader from '../PageHeader.svelte';
 
-    let { menu, toolbar, statusBar, input, children, showToolbar = true, showStatusBar = true }: {
+    let { menu, toolbar, statusBar, input, children, showStatusBar = true }: {
         menu: Snippet, toolbar: Snippet, statusBar: Snippet, children: Snippet,
         input?: Snippet<[width: number, height: number]>,        // Is told how much space there is
-        showToolbar?: boolean, showStatusBar?: boolean
+        showStatusBar?: boolean
     } = $props();
 
     let width = $state(0);
     let height = $state(0);
 </script>
 
-<SuCommandBar {menu} {toolbar} {showToolbar} compact={preferences.appearance.controls === 'compact'} />
+<PageHeader {menu} {toolbar} />
 <div class="page-content flex flex-col">
     <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden" bind:clientWidth={width} bind:clientHeight={height}>
         <main class="relative min-h-0 flex-1 overflow-hidden">{@render children()}</main>

@@ -54,6 +54,7 @@ export const icons = {
     'arrow-fat-line-up': '\ue522',
     'arrow-line-right': '\ue064',
     'hand-tap': '\uec90',
+    'squares-four': '\ue464',
 };
 
 export type Icon = keyof typeof icons;

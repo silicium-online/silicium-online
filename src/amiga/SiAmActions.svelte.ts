@@ -13,7 +13,6 @@ const maxDiskSize = 8 * 1024 * 1024;
 
 export class Actions {
 
-    showToolbar = $state(true);
     showSettings = $state(false);
     showAbout = $state(false);
     showKeyboard = $state(false);

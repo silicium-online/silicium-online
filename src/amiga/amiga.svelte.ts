@@ -16,8 +16,8 @@ import { romLibrary, type RomInfo } from '../hub/roms.svelte';
 import { aros, isBundled, type BundledRom } from './roms';
 import { visibleArea, type Viewport } from './cutout';
 import { amigaKeys, joystickKeys, mouseButtons } from './keys';
+import type { Device } from '../emulator/ports';
 
-export type Device = 'none' | 'mouse' | 'keys' | 'touch';
 export type Disk = { name: string, data: Uint8Array };
 export type Drive = { name: string, connected: boolean, hasDisk: boolean, modified: boolean, protected: boolean, motor: boolean, writing: boolean, track: number };
 

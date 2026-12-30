@@ -2,6 +2,7 @@
     import SuMenuBar from '../sulfur/SuMenuBar.svelte';
     import { separator, type MenuItem } from '../sulfur/menu';
     import { layout } from '../layout.svelte';
+    import { portMenu } from '../emulator/ports';
     import type { Target } from './c64.svelte';
     import { useC64 } from './context';
 
@@ -70,7 +71,6 @@
             { text: 'Restore Latest Snapshot', enabled: c64.canRestoreSnapshot, action: () => c64.restoreLatestSnapshot() }
         ] },
         { title: 'View', items: [
-            { text: 'Toolbar', checked: actions.showToolbar, action: () => actions.showToolbar = !actions.showToolbar },
             { text: 'Sidebar', enabled: !layout.isPhone, checked: layout.showSidebar, action: () => layout.toggleSidebar() },
             { text: 'Status Bar', checked: actions.showStatusBar, action: () => actions.toggleStatusBar() },
             separator,
@@ -85,6 +85,7 @@
             separator,
             { text: 'Detach Cartridge', enabled: c64.hasCartridge, action: () => c64.detachCartridge() }
         ] },
+        portMenu(c64),
         { title: 'Keyboard', items: [
             { text: 'Virtual Keyboard', checked: actions.showKeyboard, action: () => actions.showKeyboard = !actions.showKeyboard },
             separator,

@@ -23,7 +23,6 @@ const targetsOf = (name: string): Target[] => targets[name.match(/\.([^.]*)$/)?.
 
 export class Actions {
 
-    showToolbar = $state(true);
     showSettings = $state(false);
     settingsPage = $state(0);                       // The window opens with the page that was shown last
     showAbout = $state(false);

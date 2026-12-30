@@ -2,6 +2,7 @@
     import SuMenuBar from '../sulfur/SuMenuBar.svelte';
     import { separator, type MenuItem } from '../sulfur/menu';
     import { layout } from '../layout.svelte';
+    import { portMenu } from '../emulator/ports';
     import { controllers } from './atari.svelte';
     import { switches } from './keys';
     import { useAtari } from './context';
@@ -12,7 +13,7 @@
     const ready = $derived(atari.loaded && !atari.starting);
 
     // The controllers that can be connected to the console
-    function portMenu(port: 0 | 1): MenuItem[] {
+    function controllerMenu(port: 0 | 1): MenuItem[] {
         const item = (text: string, controller: number): MenuItem => ({
             text, enabled: ready, checked: atari.config[`PORT.DEVICE:${port}`] === controller, action: () => atari.connectController(port, controller)
         });
@@ -48,7 +49,6 @@
             { text: 'Restore Latest Snapshot', enabled: atari.canRestoreSnapshot, action: () => atari.restoreLatestSnapshot() }
         ] },
         { title: 'View', items: [
-            { text: 'Toolbar', checked: actions.showToolbar, action: () => actions.showToolbar = !actions.showToolbar },
             { text: 'Sidebar', enabled: !layout.isPhone, checked: layout.showSidebar, action: () => layout.toggleSidebar() },
             { text: 'Status Bar', checked: actions.showStatusBar, action: () => actions.toggleStatusBar() },
             separator,
@@ -70,12 +70,13 @@
             { text: 'Detach Cartridge', enabled: atari.cartridge.inserted, action: () => atari.detachCartridge() }
         ] },
         { title: 'Controllers', items: [
-            ...portMenu(0),
+            ...controllerMenu(0),
             separator,
-            ...portMenu(1),
+            ...controllerMenu(1),
             separator,
             { text: 'Auto-fire', enabled: ready, checked: !!atari.config['AUTOFIRE.ENABLE'], action: () => atari.setOption('AUTOFIRE.ENABLE', atari.config['AUTOFIRE.ENABLE'] ? 0 : 1) }
-        ] }
+        ] },
+        portMenu(atari)
     ]);
 </script>
 

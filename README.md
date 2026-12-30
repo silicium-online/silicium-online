@@ -23,7 +23,7 @@ https://silicium-online.github.io.
   never change. New ones are added to it, so they can be inserted again later on.
 - The C64 and the Amiga have a virtual keyboard, which also works with a finger.
 - On phones and tablets, an on-screen joystick replaces the cursor keys. The buttons of the control ports
-  in the toolbar select the port it is connected to.
+  in the toolbar, or the Ports menu, select the port it is connected to.
 - On a touch screen, the picture of the Amiga and the C64 works like a trackpad if a mouse is connected.
   Slide to move the mouse, and tap to click. Tap and slide holds the left button down. Two fingers do
   the same with the right button, so a slide with two fingers opens the menus of the Workbench.

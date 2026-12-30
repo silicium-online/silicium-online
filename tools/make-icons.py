@@ -14,7 +14,8 @@ names = ['list', 'power', 'arrows-clockwise', 'play-circle', 'pause-circle', 'ch
          'gear', 'memory', 'circuitry', 'stack', 'trash', 'warning', 'x-circle',
          'app-window', 'question', 'tree-structure', 'gauge', 'sliders-horizontal', 'music-note', 'monitor', 'camera',
          'download-simple', 'upload-simple', 'flag-checkered', 'circle-half', 'keyboard', 'arrow-left', 'arrow-up',
-         'arrow-down', 'arrow-right', 'arrow-fat-up', 'arrow-fat-line-up', 'arrow-line-right', 'hand-tap']
+         'arrow-down', 'arrow-right', 'arrow-fat-up', 'arrow-fat-line-up', 'arrow-line-right', 'hand-tap',
+         'squares-four']
 
 here = pathlib.Path(__file__).resolve().parent.parent
 source = pathlib.Path(sys.argv[1]) / 'Sulfur/resources/fonts/Phosphor.ttf'

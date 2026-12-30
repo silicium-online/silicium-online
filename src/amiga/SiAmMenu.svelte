@@ -2,6 +2,7 @@
     import SuMenuBar from '../sulfur/SuMenuBar.svelte';
     import { separator, type MenuItem } from '../sulfur/menu';
     import { layout } from '../layout.svelte';
+    import { portMenu } from '../emulator/ports';
     import { useAmiga } from './context';
 
     const { amiga, actions } = useAmiga();
@@ -47,13 +48,13 @@
             { text: 'Restore Latest Snapshot', enabled: amiga.canRestoreSnapshot, action: () => amiga.restoreLatestSnapshot() }
         ] },
         { title: 'View', items: [
-            { text: 'Toolbar', checked: actions.showToolbar, action: () => actions.showToolbar = !actions.showToolbar },
             { text: 'Sidebar', enabled: !layout.isPhone, checked: layout.showSidebar, action: () => layout.toggleSidebar() },
             { text: 'Status Bar', checked: actions.showStatusBar, action: () => actions.toggleStatusBar() },
             separator,
             { text: 'Full Screen', checked: actions.fullscreen, action: () => actions.toggleFullscreen() }
         ] },
         ...amiga.drives.flatMap((drive, nr) => drive.connected ? [{ title: `Df${nr}`, items: driveMenu(nr) }] : []),
+        portMenu(amiga),
         { title: 'Keyboard', items: [
             { text: 'Virtual Keyboard', checked: actions.showKeyboard, action: () => actions.showKeyboard = !actions.showKeyboard },
             separator,
