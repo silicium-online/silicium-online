@@ -5,7 +5,9 @@
     import SiAmCheck from './SiAmCheck.svelte';
     import SiAmConfigPage from './SiAmConfigPage.svelte';
     import SiAmOption from './SiAmOption.svelte';
-    import { amiga } from '../amiga.svelte';
+    import { useAmiga } from '../context';
+
+    const { amiga } = useAmiga();
 
     const accuracy = $derived(amiga.config['BLITTER.ACCURACY']);
 </script>

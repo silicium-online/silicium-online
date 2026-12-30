@@ -4,12 +4,14 @@
     import ConfigLock from '../../emulator/ConfigLock.svelte';
     import SiRomDropView from '../../emulator/SiRomDropView.svelte';
     import { romLibrary, type RomInfo } from '../../hub/roms.svelte';
-    import { c64 } from '../c64.svelte';
     import { romSlots } from '../roms';
+    import { useC64 } from '../context';
     import mega from '../../assets/roms/mega.webp';
     import mos from '../../assets/roms/mos.webp';
     import plain from '../../assets/roms/plain.webp';
     import unknown from '../../assets/roms/unknown.webp';
+
+    const { c64 } = useC64();
 
     const image = (rom: RomInfo | null) => !rom ? plain : rom.vendor === 'MEGA65' ? mega : rom.vendor === 'COMMODORE' ? mos : unknown;
 

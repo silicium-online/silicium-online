@@ -6,8 +6,10 @@
     import SiC64Check from './SiC64Check.svelte';
     import SiC64ConfigPage from './SiC64ConfigPage.svelte';
     import SiC64Option from './SiC64Option.svelte';
-    import { c64 } from '../c64.svelte';
     import { models } from '../models';
+    import { useC64 } from '../context';
+
+    const { c64 } = useC64();
 
     // The revisions of the VICII, which determine the video format
     const isPal = $derived(c64.config['VICII.REVISION'] < 3);

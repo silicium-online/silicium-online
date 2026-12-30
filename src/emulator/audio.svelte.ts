@@ -43,8 +43,11 @@ class AudioOutput {
         core._setSampleRate(this.context!.sampleRate);
     }
 
-    // Has to be called before the emulator is closed
-    disconnect() {
+    // Has to be called before an emulator is paused or closed
+    disconnect(core?: Core) {
+
+        // Another machine may already be playing
+        if (this.source && this.source.core !== core) return;
         this.source = undefined;
         this.context?.suspend().catch(() => { });
         this.silent = false;

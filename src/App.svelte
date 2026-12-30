@@ -1,4 +1,4 @@
-<!-- Shows the sidebar and, next to it, the hub or the running machine, which remains in the background while the hub is shown -->
+<!-- Shows the sidebar and, next to it, the hub or one of the open machines. The others remain in the background. -->
 <script lang="ts">
     import { running } from './running.svelte';
     import { library } from './hub/library.svelte';
@@ -14,11 +14,10 @@
 
     const windows = { AMIGA: SiAmWindow, C64: SiC64Window, ATARI2600: Si2600Window };
 
-    const { opened, isVisible } = $derived(running);
-    const EmulatorWindow = $derived(windows[opened?.platform ?? 'AMIGA']);
+    const { visible, isVisible } = $derived(running);
 
     // The machine may have been renamed in the meantime
-    const machine = $derived(isVisible && opened?.machine ? library.find(opened.machine.key) ?? opened.machine : undefined);
+    const machine = $derived(visible?.machine && (library.find(visible.machine.key) ?? visible.machine));
 
     // The emulator needs the keyboard, unless a name is being edited in the sidebar
     function returnFocus() {
@@ -53,11 +52,10 @@
     {#if running.showsHub}
         <HubWindow />
     {/if}
-    {#if opened}
-        {#key opened.id}
-            <EmulatorWindow machine={opened.machine} snapshot={opened.snapshot} visible={isVisible} />
-        {/key}
-    {/if}
+    {#each running.machines as opened (opened.id)}
+        {const EmulatorWindow = $derived(windows[opened.platform])}
+        <EmulatorWindow {opened} visible={opened === visible} />
+    {/each}
     {#if layout.showSidebar}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (only returns the focus) -->
         <aside {ondragover} {ondragleave} {ondrop} onclick={returnFocus}>

@@ -4,7 +4,10 @@
     import SuSettingsPage from '../../sulfur/SuSettingsPage.svelte';
     import type { MenuItem } from '../../sulfur/menu';
     import ConfigLock from '../../emulator/ConfigLock.svelte';
-    import { atari, type Option } from '../atari.svelte';
+    import type { Option } from '../atari.svelte';
+    import { useAtari } from '../context';
+
+    const { atari } = useAtari();
 
     let { heading, options, children }: { heading: string, options: readonly Option[], children: Snippet } = $props();
 

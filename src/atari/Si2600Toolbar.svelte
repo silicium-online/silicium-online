@@ -3,9 +3,11 @@
     import SuBarButton from '../sulfur/SuBarButton.svelte';
     import type { Icon } from '../sulfur/icons';
     import { layout } from '../layout.svelte';
-    import { atari, type Input } from './atari.svelte';
-    import { actions } from './Si2600Actions.svelte';
+    import type { Input } from './atari.svelte';
     import { switches } from './keys';
+    import { useAtari } from './context';
+
+    const { atari, actions } = useAtari();
 
     const inputs: { input: Input, name: string, icon: Icon }[] = [
         { input: 'none', name: 'None', icon: 'prohibit' },

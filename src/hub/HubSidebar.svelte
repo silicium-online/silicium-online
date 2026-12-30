@@ -27,7 +27,6 @@
     let menu = $state.raw<{ machine: Machine, snapshot?: Snapshot, x: number, y: number } | null>(null);
     let list: HTMLElement;
 
-    // Keep the selected machine in sight
     // The arrow keys and the return key work as soon as the hub appears
     $effect(() => {
         if (running.isVisible) return;
@@ -37,6 +36,7 @@
         });
     });
 
+    // Keep the selected machine in sight
     $effect(() => {
         if (running.selected) tick().then(() => list?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
     });

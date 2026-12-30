@@ -2,8 +2,9 @@
     import SuMenuBar from '../sulfur/SuMenuBar.svelte';
     import { separator, type MenuItem } from '../sulfur/menu';
     import { layout } from '../layout.svelte';
-    import { amiga } from './amiga.svelte';
-    import { actions } from './SiAmActions.svelte';
+    import { useAmiga } from './context';
+
+    const { amiga, actions } = useAmiga();
 
     const on = $derived(amiga.poweredOn);
 

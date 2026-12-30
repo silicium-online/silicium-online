@@ -4,7 +4,10 @@
     import SuSettingsSection from '../../sulfur/SuSettingsSection.svelte';
     import SiC64ConfigPage from './SiC64ConfigPage.svelte';
     import SiC64Option from './SiC64Option.svelte';
-    import { c64, type Option } from '../c64.svelte';
+    import type { Option } from '../c64.svelte';
+    import { useC64 } from '../context';
+
+    const { c64 } = useC64();
 </script>
 
 {#snippet knob(text: string, option: Option, max: number)}

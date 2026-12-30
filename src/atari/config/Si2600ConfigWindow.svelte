@@ -6,8 +6,9 @@
     import Si2600PerformanceConfig from './Si2600PerformanceConfig.svelte';
     import Si2600AudioConfig from './Si2600AudioConfig.svelte';
     import Si2600VideoConfig from './Si2600VideoConfig.svelte';
-    import { atari } from '../atari.svelte';
-    import { actions } from '../Si2600Actions.svelte';
+    import { useAtari } from '../context';
+
+    const { atari, actions } = useAtari();
 
     const pages: Page[] = [
         { name: 'Hardware', icon: 'circuitry', view: Si2600HardwareConfig },

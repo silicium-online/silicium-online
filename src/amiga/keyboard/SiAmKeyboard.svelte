@@ -9,9 +9,11 @@
     import SiKeyboardSheet from '../../emulator/SiKeyboardSheet.svelte';
     import SiKeyCap from '../../emulator/SiKeyCap.svelte';
     import { VirtualKeyboard } from '../../emulator/virtual-keyboard.svelte';
-    import { amiga } from '../amiga.svelte';
     import { capsLock, isQualifier, keysOf, symbols } from './layouts';
+    import { useAmiga } from '../context';
     import logo from '../../assets/amiga-a.png';
+
+    const { amiga } = useAmiga();
 
     // The available space
     let { width, height, onclose }: { width: number, height: number, onclose: () => void } = $props();

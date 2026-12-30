@@ -3,8 +3,10 @@
     import SuBarButton from '../sulfur/SuBarButton.svelte';
     import type { Icon } from '../sulfur/icons';
     import { layout } from '../layout.svelte';
-    import { amiga, type Device } from './amiga.svelte';
-    import { actions } from './SiAmActions.svelte';
+    import type { Device } from './amiga.svelte';
+    import { useAmiga } from './context';
+
+    const { amiga, actions } = useAmiga();
 
     const devices: { device: Device, name: string, icon: Icon }[] = [
         { device: 'none', name: 'None', icon: 'prohibit' },

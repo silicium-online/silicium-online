@@ -1,7 +1,9 @@
 <!-- Shown while an Amiga without any disks is switched off -->
 <script lang="ts">
-    import { actions } from './SiAmActions.svelte';
+    import { useAmiga } from './context';
     import drop35 from '../assets/drop-35.png';
+
+    const { actions } = useAmiga();
 </script>
 
 <div class="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black p-4 text-center text-white">

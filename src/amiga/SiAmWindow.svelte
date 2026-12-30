@@ -3,9 +3,7 @@
     import { onMount } from 'svelte';
     import { fade } from 'svelte/transition';
     import { router } from '../router.svelte';
-    import { running } from '../running.svelte';
-    import type { Machine } from '../hub/library.svelte';
-    import type { Snapshot } from '../hub/rvm';
+    import type { Opened } from '../running.svelte';
     import SuDialog from '../sulfur/SuDialog.svelte';
     import { audio } from '../emulator/audio.svelte';
     import SiWindow from '../emulator/SiWindow.svelte';
@@ -17,22 +15,23 @@
     import SiAmDropOverlay from './SiAmDropOverlay.svelte';
     import SiAmKeyboard from './keyboard/SiAmKeyboard.svelte';
     import SiAmConfigWindow from './config/SiAmConfigWindow.svelte';
-    import { amiga } from './amiga.svelte';
-    import { actions } from './SiAmActions.svelte';
+    import { Amiga } from './amiga.svelte';
+    import { Actions } from './SiAmActions.svelte';
+    import { provideAmiga } from './context';
     import help from '../assets/help.png';
     import icon from '../assets/app-va.png';
 
-    // The window is invisible while the user visits the hub. Its dialogs are not, because it may have to be closed from there.
-    let { machine, snapshot, visible }: { machine?: Machine, snapshot?: Snapshot, visible: boolean } = $props();
+    const amiga = new Amiga();
+    const actions = new Actions(amiga);
+    provideAmiga({ amiga, actions });
+
+    // The window is invisible while the user visits the hub or another machine. Its dialogs are not, because it may have to be closed from there.
+    let { opened, visible }: { opened: Opened, visible: boolean } = $props();
+    const { machine, snapshot } = $derived(opened);
 
     onMount(() => {
-        actions.request = null;
-        actions.showSettings = false;
-        actions.showKeyboard = false;
         actions.updateFullscreen();
-        amiga.error = '';
-        running.emulator = actions;
-        return () => { if (running.emulator === actions) running.emulator = undefined; };
+        opened.emulator = actions;
     });
 
     // The address in the browser must be right while the user answers a question
@@ -92,7 +91,7 @@
 {#if amiga.error}
     <SuDialog title="Something went wrong" text={amiga.error} image={help} onclose={() => amiga.error = ''} />
 {:else if actions.request}
-    <SuDialog title={actions.request.title} text={(visible ? '' : `${machine?.manifest.name} is still running and has to be closed first. `) + actions.request.text} image={help} okLabel={actions.request.okLabel} otherLabel={actions.request.otherLabel} cancelable
+    <SuDialog title={actions.request.title} text={(visible ? '' : `${machine?.manifest.name} is still open and has to be closed first. `) + actions.request.text} image={help} okLabel={actions.request.okLabel} otherLabel={actions.request.otherLabel} cancelable
               onaccept={actions.request.accept} onother={actions.request.other} onclose={() => actions.request = null} />
 {:else if actions.showAbout}
     <SuDialog title="Silicium Online" text={'An early version.\n\nCopyright (C) Dirk W. Hoffmann'} image={icon} onclose={() => actions.showAbout = false} />

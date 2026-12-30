@@ -3,8 +3,10 @@
     import SuBarButton from '../sulfur/SuBarButton.svelte';
     import type { Icon } from '../sulfur/icons';
     import { layout } from '../layout.svelte';
-    import { c64, type Device } from './c64.svelte';
-    import { actions } from './SiC64Actions.svelte';
+    import type { Device } from './c64.svelte';
+    import { useC64 } from './context';
+
+    const { c64, actions } = useC64();
 
     const devices: { device: Device, name: string, icon: Icon }[] = [
         { device: 'none', name: 'None', icon: 'prohibit' },

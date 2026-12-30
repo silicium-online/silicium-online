@@ -2,7 +2,8 @@
     import SuBarGauge from '../sulfur/SuBarGauge.svelte';
     import SuSymbol from '../sulfur/SuSymbol.svelte';
     import { audio } from '../emulator/audio.svelte';
-    import { amiga, type Drive } from './amiga.svelte';
+    import type { Drive } from './amiga.svelte';
+    import { useAmiga } from './context';
     import ledRed from '../assets/led-red.png';
     import ledGreen from '../assets/led-green.png';
     import ledGray from '../assets/led-gray.png';
@@ -11,6 +12,8 @@
     import disk35wp from '../assets/disk-35-wp.png';
     import warpOn from '../assets/warp-on.png';
     import hourglass from '../assets/hourglass.png';
+
+    const { amiga } = useAmiga();
 
     // Red on write, green while the motor runs, otherwise gray
     const led = (drive: Drive) => drive.writing ? ledRed : drive.motor ? ledGreen : ledGray;

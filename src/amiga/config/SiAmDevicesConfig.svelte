@@ -8,8 +8,10 @@
     import SuWarning from '../../sulfur/SuWarning.svelte';
     import SiAmConfigPage from './SiAmConfigPage.svelte';
     import SiAmOption from './SiAmOption.svelte';
-    import { actions } from '../SiAmActions.svelte';
-    import { amiga, type Option } from '../amiga.svelte';
+    import type { Option } from '../amiga.svelte';
+    import { useAmiga } from '../context';
+
+    const { amiga, actions } = useAmiga();
 
     const config = $derived(amiga.config);
     const locked = $derived(amiga.poweredOn);

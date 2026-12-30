@@ -4,7 +4,10 @@
     import SuSettingsSection from '../../sulfur/SuSettingsSection.svelte';
     import Si2600ConfigPage from './Si2600ConfigPage.svelte';
     import Si2600Option from './Si2600Option.svelte';
-    import { atari, type Option } from '../atari.svelte';
+    import type { Option } from '../atari.svelte';
+    import { useAtari } from '../context';
+
+    const { atari } = useAtari();
 </script>
 
 {#snippet knob(text: string, option: Option, max: number)}

@@ -1,9 +1,10 @@
 <!-- Offers a drop zone for each drive -->
 <script lang="ts">
     import SiDropOverlay from '../emulator/SiDropOverlay.svelte';
-    import { amiga } from './amiga.svelte';
-    import { actions } from './SiAmActions.svelte';
+    import { useAmiga } from './context';
     import image from '../assets/drop-35.png';
+
+    const { amiga, actions } = useAmiga();
 
     const zones = $derived(amiga.drives.flatMap((drive, nr) => drive.connected ? [{ id: `${nr}`, text: `Df${nr}`, image }] : []));
 </script>

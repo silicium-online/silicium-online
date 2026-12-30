@@ -1,12 +1,14 @@
 <!-- Offers the drop zones of the C64 (see SiC64DropOverlay.qml) -->
 <script lang="ts">
     import SiDropOverlay from '../emulator/SiDropOverlay.svelte';
-    import { c64, type Target } from './c64.svelte';
-    import { actions } from './SiC64Actions.svelte';
+    import type { Target } from './c64.svelte';
+    import { useC64 } from './context';
     import drop525 from '../assets/drop-525.png';
     import dropMem from '../assets/drop-mem.png';
     import dropCrt from '../assets/drop-crt.png';
     import dropTape from '../assets/drop-tape.png';
+
+    const { c64, actions } = useC64();
 
     // The type of the file is unknown until it has been dropped
     const zones = $derived([

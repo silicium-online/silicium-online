@@ -3,7 +3,9 @@
     import SiCanvas from '../emulator/SiCanvas.svelte';
     import type { Machine } from '../hub/library.svelte';
     import type { Snapshot } from '../hub/rvm';
-    import { atari } from './atari.svelte';
+    import { useAtari } from './context';
+
+    const { atari } = useAtari();
 
     let { machine, snapshot }: { machine?: Machine, snapshot?: Snapshot } = $props();
 </script>

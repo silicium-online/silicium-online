@@ -7,8 +7,9 @@
     import SiC64PerformanceConfig from './SiC64PerformanceConfig.svelte';
     import SiC64AudioConfig from './SiC64AudioConfig.svelte';
     import SiC64VideoConfig from './SiC64VideoConfig.svelte';
-    import { c64 } from '../c64.svelte';
-    import { actions } from '../SiC64Actions.svelte';
+    import { useC64 } from '../context';
+
+    const { c64, actions } = useC64();
 
     const pages: Page[] = [
         { name: 'Roms', icon: 'memory', view: SiC64RomConfig },

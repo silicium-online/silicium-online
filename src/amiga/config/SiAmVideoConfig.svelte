@@ -3,7 +3,10 @@
     import SuKnob from '../../sulfur/SuKnob.svelte';
     import SiAmConfigPage from './SiAmConfigPage.svelte';
     import SiAmOption from './SiAmOption.svelte';
-    import { amiga, type Option } from '../amiga.svelte';
+    import type { Option } from '../amiga.svelte';
+    import { useAmiga } from '../context';
+
+    const { amiga } = useAmiga();
 
     const config = $derived(amiga.config);
     const colorAdjustable = $derived(config['MON.PALETTE'] !== 1);

@@ -2,10 +2,12 @@
     import SuBarGauge from '../sulfur/SuBarGauge.svelte';
     import SuSymbol from '../sulfur/SuSymbol.svelte';
     import { audio } from '../emulator/audio.svelte';
-    import { atari } from './atari.svelte';
+    import { useAtari } from './context';
     import cartridge from '../assets/cartridge.png';
     import warpOn from '../assets/warp-on.png';
     import hourglass from '../assets/hourglass.png';
+
+    const { atari } = useAtari();
 
     const running = $derived(atari.poweredOn && !atari.paused);
     const { inserted, title, type } = $derived(atari.cartridge);

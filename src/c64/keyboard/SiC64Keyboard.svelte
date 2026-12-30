@@ -3,9 +3,11 @@
     import SiKeyboardSheet from '../../emulator/SiKeyboardSheet.svelte';
     import SiKeyCap from '../../emulator/SiKeyCap.svelte';
     import { VirtualKeyboard } from '../../emulator/virtual-keyboard.svelte';
-    import { c64 } from '../c64.svelte';
     import { commodore, control, isGraphics, isQualifier, keysOf, labelOf, leftShift, rightShift, shiftLock, symbols, type Modifiers } from './layout';
+    import { useC64 } from '../context';
     import logo from '../../assets/chicken-lips.svg';
+
+    const { c64 } = useC64();
 
     // The available space
     let { width, height, onclose }: { width: number, height: number, onclose: () => void } = $props();

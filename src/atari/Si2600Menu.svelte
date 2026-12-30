@@ -2,9 +2,11 @@
     import SuMenuBar from '../sulfur/SuMenuBar.svelte';
     import { separator, type MenuItem } from '../sulfur/menu';
     import { layout } from '../layout.svelte';
-    import { atari, controllers } from './atari.svelte';
-    import { actions } from './Si2600Actions.svelte';
+    import { controllers } from './atari.svelte';
     import { switches } from './keys';
+    import { useAtari } from './context';
+
+    const { atari, actions } = useAtari();
 
     const on = $derived(atari.poweredOn);
     const ready = $derived(atari.loaded && !atari.starting);

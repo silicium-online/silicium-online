@@ -41,7 +41,7 @@ const folder = '/machines/machine.rvm/';
 const warpModes = { never: 0, always: 1 };
 const warpLine = /^.*\batari set WARP_MODE\b.*$/m;
 
-class Atari {
+export class Atari {
 
     // The state of the machine, updated several times per second
     poweredOn = $state(false);
@@ -147,14 +147,14 @@ class Atari {
     private stopUpdates() {
         cancelAnimationFrame(this.frame);
         clearInterval(this.timer);
-        audio.disconnect();
+        audio.disconnect(this.core);
     }
 
     // Pauses the machine while the user visits the hub. Returns a picture of the screen.
     suspend() {
         this.updateStatus();                // Saving has paused the machine for a moment
         this.continues = !this.paused;
-        if (document.pointerLockElement) document.exitPointerLock();
+        if (document.pointerLockElement === this.canvas) document.exitPointerLock();
         this.releaseKeys();
         this.video.draw(true);
         const picture = this.canvas.toDataURL('image/jpeg', 0.9);
@@ -176,7 +176,7 @@ class Atari {
     close() {
 
         this.session++;
-        if (document.pointerLockElement) document.exitPointerLock();
+        if (document.pointerLockElement === this.canvas) document.exitPointerLock();
         this.stopUpdates();
         if (this.loaded) {
             this.video.release();
@@ -333,7 +333,7 @@ class Atari {
 
     powerOnOrOff() {
         if (!this.poweredOn) return this.run();
-        if (document.pointerLockElement) document.exitPointerLock();
+        if (document.pointerLockElement === this.canvas) document.exitPointerLock();
         return this.perform(() => this.check(this.core._powerOff()));
     }
 
@@ -766,7 +766,7 @@ class Atari {
         this.releaseKeys();
         if (input !== 'none' && this.ports[1 - port] === input) this.ports[1 - port] = 'none';
         this.ports[port] = input;
-        if (!this.ports.includes('mouse') && document.pointerLockElement) document.exitPointerLock();
+        if (!this.ports.includes('mouse') && document.pointerLockElement === this.canvas) document.exitPointerLock();
     }
 
     captureMouse() {
@@ -793,5 +793,3 @@ class Atari {
         }
     }
 }
-
-export const atari = new Atari();

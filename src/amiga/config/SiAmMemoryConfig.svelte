@@ -6,8 +6,10 @@
     import ConfigLock from '../../emulator/ConfigLock.svelte';
     import SiAmConfigBox from './SiAmConfigBox.svelte';
     import SiAmOption from './SiAmOption.svelte';
-    import { amiga } from '../amiga.svelte';
     import { maxZ3Ram } from '../workspace';
+    import { useAmiga } from '../context';
+
+    const { amiga } = useAmiga();
 
     const config = $derived(amiga.config);
     const locked = $derived(amiga.poweredOn);

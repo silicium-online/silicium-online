@@ -5,8 +5,10 @@
     import ConfigLock from '../../emulator/ConfigLock.svelte';
     import SiAmConfigBox from './SiAmConfigBox.svelte';
     import SiAmOption from './SiAmOption.svelte';
-    import { amiga } from '../amiga.svelte';
     import { models } from '../models';
+    import { useAmiga } from '../context';
+
+    const { amiga } = useAmiga();
 
     type Info = [title: string, subtitle: string];
     const cpus: Info[] = [

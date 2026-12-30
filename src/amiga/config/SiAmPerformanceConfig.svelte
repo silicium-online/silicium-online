@@ -6,7 +6,9 @@
     import SiAmCheck from './SiAmCheck.svelte';
     import SiAmConfigPage from './SiAmConfigPage.svelte';
     import SiAmOption from './SiAmOption.svelte';
-    import { amiga } from '../amiga.svelte';
+    import { useAmiga } from '../context';
+
+    const { amiga } = useAmiga();
 
     const config = $derived(amiga.config);
     const frames = $derived(config['AMIGA.RUN_AHEAD']);

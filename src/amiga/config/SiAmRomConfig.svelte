@@ -5,8 +5,10 @@
     import SiRomDropView from '../../emulator/SiRomDropView.svelte';
     import SiAmOption from './SiAmOption.svelte';
     import { romLibrary, type RomInfo } from '../../hub/roms.svelte';
-    import { amiga } from '../amiga.svelte';
     import { bundledRoms } from '../roms';
+    import { useAmiga } from '../context';
+
+    const { amiga } = useAmiga();
 
     const images = import.meta.glob<string>('../../assets/roms/*.webp', { eager: true, import: 'default' });
     const vendors: Record<string, string> = {

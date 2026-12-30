@@ -6,7 +6,9 @@
     import SuSlider from '../../sulfur/SuSlider.svelte';
     import Si2600ConfigPage from './Si2600ConfigPage.svelte';
     import Si2600Option from './Si2600Option.svelte';
-    import { atari } from '../atari.svelte';
+    import { useAtari } from '../context';
+
+    const { atari } = useAtari();
 
     const config = $derived(atari.config);
 

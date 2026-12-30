@@ -57,7 +57,7 @@ const folder = '/machines/machine.rvm/';
 const warpModes = { never: 1, always: 2 };
 const warpLine = /^.*\bc64 set WARP_MODE\b.*$/m;
 
-class C64 {
+export class C64 {
 
     // The state of the machine, updated several times per second
     poweredOn = $state(false);
@@ -171,14 +171,14 @@ class C64 {
     private stopUpdates() {
         cancelAnimationFrame(this.frame);
         clearInterval(this.timer);
-        audio.disconnect();
+        audio.disconnect(this.core);
     }
 
     // Pauses the machine while the user visits the hub. Returns a picture of the screen.
     suspend() {
         this.updateStatus();                // Saving has paused the machine for a moment
         this.continues = !this.paused;
-        if (document.pointerLockElement) document.exitPointerLock();
+        if (document.pointerLockElement === this.canvas) document.exitPointerLock();
         this.releaseKeys();
         this.video.draw(true);
         const picture = this.canvas.toDataURL('image/jpeg', 0.9);
@@ -200,7 +200,7 @@ class C64 {
     close() {
 
         this.session++;
-        if (document.pointerLockElement) document.exitPointerLock();
+        if (document.pointerLockElement === this.canvas) document.exitPointerLock();
         this.stopUpdates();
         if (this.loaded) {
             this.video.release();
@@ -364,7 +364,7 @@ class C64 {
 
     powerOnOrOff() {
         if (!this.poweredOn) return this.run();
-        if (document.pointerLockElement) document.exitPointerLock();
+        if (document.pointerLockElement === this.canvas) document.exitPointerLock();
         return this.perform(() => this.check(this.core._powerOff()));
     }
 
@@ -937,7 +937,7 @@ class C64 {
         this.releaseKeys();
         if (device !== 'none' && this.ports[1 - port] === device) this.ports[1 - port] = 'none';
         this.ports[port] = device;
-        if (!this.ports.includes('mouse') && document.pointerLockElement) document.exitPointerLock();
+        if (!this.ports.includes('mouse') && document.pointerLockElement === this.canvas) document.exitPointerLock();
     }
 
     captureMouse() {
@@ -959,5 +959,3 @@ class C64 {
         if (this.mouseCaptured && port >= 0 && action) this.core._triggerMouse(port, down ? action.press : action.release);
     }
 }
-
-export const c64 = new C64();

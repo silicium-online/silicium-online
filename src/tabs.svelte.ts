@@ -1,18 +1,18 @@
-// Tells the other tabs of the browser which machine is open in this one, and in which state it is
+// Tells the other tabs of the browser which machines are open in this one, and in which state they are
 
 import { SvelteMap } from 'svelte/reactivity';
 
 export type State = 'off' | 'paused' | 'running';
 type Status = { key: string, state: State };                            // The key identifies the machine
-type Message = { tab: string, status?: Status, isNew?: boolean };       // Without a status, no machine is open
+type Message = { tab: string, machines: Status[], isNew?: boolean };
 
 const lockOf = (tab: string) => `tab/${tab}`;
 
 class Tabs {
 
-    private others = new SvelteMap<string, Status>();
+    private others = new SvelteMap<string, Status[]>();
     private known = new Set<string>();
-    private status?: Status;
+    private machines: Status[] = [];
     private readonly id = crypto.randomUUID();
     private readonly channel = new BroadcastChannel('tabs');
 
@@ -28,13 +28,13 @@ class Tabs {
     }
 
     private send(isNew = false) {
-        this.channel.postMessage({ tab: this.id, status: this.status, isNew } satisfies Message);
+        this.channel.postMessage({ tab: this.id, machines: this.machines, isNew } satisfies Message);
     }
 
-    private receive({ tab, status, isNew }: Message) {
+    private receive({ tab, machines, isNew }: Message) {
 
-        if (status) this.others.set(tab, status); else this.others.delete(tab);
-        if (isNew && this.status) this.send();
+        this.others.set(tab, machines);
+        if (isNew && this.machines.length > 0) this.send();
 
         // Wait for the end of the other tab
         if (this.known.has(tab)) return;
@@ -42,15 +42,15 @@ class Tabs {
         navigator.locks?.request(lockOf(tab), () => { this.others.delete(tab); this.known.delete(tab); }).catch(() => { });
     }
 
-    announce(status?: Status) {
-        if (status?.key === this.status?.key && status?.state === this.status?.state) return;
-        this.status = status;
+    announce(machines: Status[]) {
+        if (JSON.stringify(machines) === JSON.stringify(this.machines)) return;
+        this.machines = machines;
         this.send();
     }
 
     // Returns the state of a machine that is open in another tab
     stateOf(key: string): State | undefined {
-        return [...this.others.values()].find((status) => status.key === key)?.state;
+        return [...this.others.values()].flat().find((status) => status.key === key)?.state;
     }
 }
 

@@ -2,8 +2,10 @@
     import SuMenuBar from '../sulfur/SuMenuBar.svelte';
     import { separator, type MenuItem } from '../sulfur/menu';
     import { layout } from '../layout.svelte';
-    import { c64, type Target } from './c64.svelte';
-    import { actions } from './SiC64Actions.svelte';
+    import type { Target } from './c64.svelte';
+    import { useC64 } from './context';
+
+    const { c64, actions } = useC64();
 
     const on = $derived(c64.poweredOn);
 

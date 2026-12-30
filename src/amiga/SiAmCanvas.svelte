@@ -3,7 +3,9 @@
     import SiCanvas from '../emulator/SiCanvas.svelte';
     import type { Machine } from '../hub/library.svelte';
     import type { Snapshot } from '../hub/rvm';
-    import { amiga } from './amiga.svelte';
+    import { useAmiga } from './context';
+
+    const { amiga } = useAmiga();
 
     let { machine, snapshot }: { machine?: Machine, snapshot?: Snapshot } = $props();
 </script>

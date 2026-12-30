@@ -6,7 +6,9 @@
     import SiC64Check from './SiC64Check.svelte';
     import SiC64ConfigPage from './SiC64ConfigPage.svelte';
     import SiC64Option from './SiC64Option.svelte';
-    import { c64 } from '../c64.svelte';
+    import { useC64 } from '../context';
+
+    const { c64 } = useC64();
 
     const config = $derived(c64.config);
     const frames = $derived(config['C64.RUN_AHEAD']);

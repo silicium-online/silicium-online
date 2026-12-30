@@ -22,10 +22,9 @@ https://silicium-online.github.io.
   as well as modified disks and changed settings. The originals in its media folder
   never change. New ones are added to it, so they can be inserted again later on.
 - The C64 and the Amiga have a virtual keyboard, which also works with a finger.
-- A machine runs next to the sidebar, which can be hidden. If you select another one, the running
-  machine is paused until you resume it. To run several
-  machines at the same time, open them in different browser tabs. The sidebar shows which ones
-  are running or paused.
+- A machine runs next to the sidebar, which can be hidden. Up to four machines stay open at the
+  same time. Click one of them in the sidebar to switch to it, while the others are paused. To run
+  several machines at once, open them in different browser tabs. On a phone, only one machine can be open.
 - Snapshots save the state of a running machine. They are stored inside of the machine
   and can be restored later on, here or in the desktop app.
 - Machines can be exchanged with the desktop app. Drop an RVM or a zipped RVM onto

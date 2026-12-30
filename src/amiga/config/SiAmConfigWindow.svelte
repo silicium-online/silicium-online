@@ -14,8 +14,9 @@
     import SiAmCompatibilityConfig from './SiAmCompatibilityConfig.svelte';
     import SiAmAudioConfig from './SiAmAudioConfig.svelte';
     import SiAmVideoConfig from './SiAmVideoConfig.svelte';
-    import { amiga } from '../amiga.svelte';
-    import { actions } from '../SiAmActions.svelte';
+    import { useAmiga } from '../context';
+
+    const { amiga, actions } = useAmiga();
 
     const pages: Page[] = [
         { name: 'Roms', icon: 'memory', view: SiAmRomConfig },

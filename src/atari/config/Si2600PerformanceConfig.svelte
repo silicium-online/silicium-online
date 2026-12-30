@@ -6,7 +6,9 @@
     import Si2600Check from './Si2600Check.svelte';
     import Si2600ConfigPage from './Si2600ConfigPage.svelte';
     import Si2600Option from './Si2600Option.svelte';
-    import { atari } from '../atari.svelte';
+    import { useAtari } from '../context';
+
+    const { atari } = useAtari();
 
     const config = $derived(atari.config);
     const frames = $derived(config['ATARI.RUN_AHEAD']);

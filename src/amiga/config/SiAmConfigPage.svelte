@@ -3,8 +3,10 @@
     import type { Snippet } from 'svelte';
     import SuSettingsPage from '../../sulfur/SuSettingsPage.svelte';
     import ConfigLock from '../../emulator/ConfigLock.svelte';
-    import { actions } from '../SiAmActions.svelte';
-    import { amiga, type Option } from '../amiga.svelte';
+    import type { Option } from '../amiga.svelte';
+    import { useAmiga } from '../context';
+
+    const { amiga, actions } = useAmiga();
 
     let { heading, options, locks = false, children }: { heading: string, options: readonly Option[], locks?: boolean, children: Snippet } = $props();
 

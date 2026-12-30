@@ -1,18 +1,11 @@
-// The machine that is open. It stays open while the user visits the hub, so there are two questions:
-// which view is shown (see router.svelte.ts), and which machine is running.
+// The machines that are open. They stay open while the user visits the hub or another machine, but only the one on the
+// screen runs. The address of the page tells which one this is (see router.svelte.ts).
 
 import { router } from './router.svelte';
 import { tabs, type State } from './tabs.svelte';
+import { audio } from './emulator/audio.svelte';
 import { library, type Machine } from './hub/library.svelte';
 import type { Platform, Snapshot } from './hub/rvm';
-
-type Opened = {
-    id: number,                         // Differs each time a machine is opened
-    path: string,                       // The address that leads to the running machine
-    platform: Platform,
-    machine?: Machine,                  // Missing if an empty computer has been opened
-    snapshot?: Snapshot                 // Restored when the machine starts
-};
 
 // The part of the emulator windows that is needed here
 export type Emulator = {
@@ -26,6 +19,30 @@ export type Emulator = {
     // Saves the changes. Returns false if this takes longer, or if the user has to answer a question. Calls 'proceed' in this case.
     mayClose: (proceed: () => void) => boolean
 };
+
+type Target = { platform: Platform, machine?: Machine, snapshot?: Snapshot };
+
+export class Opened {
+
+    readonly platform: Platform;
+    readonly machine?: Machine;             // Missing if an empty computer has been opened
+    readonly snapshot?: Snapshot;           // Restored when the machine starts
+    picture = $state('');                   // The screen at the moment the user has left the machine
+    emulator = $state.raw<Emulator>();      // Set by the window of the emulator
+
+    // The id differs each time a machine is opened. The path is the address that leads to it.
+    constructor(readonly id: number, public path: string, { platform, machine, snapshot }: Target, readonly unlock: () => void) {
+        this.platform = platform;
+        this.machine = machine;
+        this.snapshot = snapshot;
+    }
+
+    get state() { return this.emulator?.state ?? 'off'; }
+}
+
+// Each machine reserves up to 256 MB. Phones have less memory, so they replace the open machine.
+const maxMachines = 4;
+const isPhone = () => Math.min(screen.width, screen.height) < 600;
 
 const emptyComputers: Record<string, Platform> = { amiga: 'AMIGA', c64: 'C64', atari: 'ATARI2600' };
 
@@ -41,72 +58,85 @@ const lockOf = (machine?: Machine) => machine && navigator.locks ? machine.key :
 
 class Running {
 
-    opened = $state.raw<Opened>();
-    picture = $state('');               // The screen of the machine at the moment the user has left it
-    emulator = $state.raw<Emulator>();               // Set by the window of the emulator
+    machines = $state.raw<Opened[]>([]);
+    private current = $state.raw<Opened>();         // The machine that was shown last
 
     readonly showsHub = $derived(isHub(router.path));
-    readonly isVisible = $derived(!!this.opened && !this.showsHub);
+    readonly visible = $derived(this.showsHub ? undefined : this.current);
+    readonly isVisible = $derived(!!this.visible);
 
     private busy = false;
+    private restarts = false;           // The next machine is started again, even if it is open
     private count = 0;
-    private unlock?: () => void;
     private selection = '';             // Selected in the hub as soon as the emulator has made way for it
 
     constructor() {
 
         $effect.root(() => {
-            $effect(() => {
-                const key = this.opened?.machine?.key;
-                tabs.announce(key ? { key, state: this.emulator?.state ?? 'off' } : undefined);
-            });
+            $effect(() => tabs.announce(this.machines.flatMap(({ machine, state }) => machine ? { key: machine.key, state } : [])));
         });
         library.ready.then(async () => {
-            if (!isHub(router.path)) await this.enter(router.path);
+            if (!isHub(router.path)) {
+                const next = this.find(router.path);
+                if (next) await this.enter(next, router.path); else router.commit('#/');
+            }
             router.guard = (target) => this.change(target);
             router.follow();
         });
     }
 
-    // Checks if this is the running machine
-    is(machine: Machine | undefined) { return !!machine && machine.key === this.opened?.machine?.key; }
+    openedOf(machine: Machine | undefined) { return machine && this.machines.find((opened) => opened.machine?.key === machine.key); }
+
+    // Checks if a machine is open in this tab
+    is(machine: Machine | undefined) { return !!this.openedOf(machine); }
+
+    // Checks if a machine is on the screen
+    isShown(machine: Machine) { return !!this.visible && this.visible === this.openedOf(machine); }
 
     // The state of a machine that is open in this tab or in another one
     stateOf(machine: Machine): { state: State, isHere: boolean } | undefined {
-        if (this.is(machine)) return { state: this.emulator?.state ?? 'off', isHere: true };
-        const state = tabs.stateOf(machine.key);
-        return state && { state, isHere: false };
+        const state = this.openedOf(machine)?.state;
+        if (state) return { state, isHere: true };
+        const other = tabs.stateOf(machine.key);
+        return other && { state: other, isHere: false };
     }
 
     // Restores a snapshot, even if the machine is running and has been started with the same one
     restore(target: string) {
-        if (this.opened?.machine) this.opened = { ...this.opened, path: '' };
+        this.restarts = true;
         if (target === router.path) void this.change(target); else router.open(target);
     }
 
-    // Selects a machine or a snapshot in the sidebar. The hub shows it, unless it is the machine on the screen.
+    // Called when a machine or a snapshot has been clicked in the sidebar. Open machines continue, all others are shown in the hub.
     select(key: string) {
+
+        const opened = this.machines.find(({ machine }) => machine?.key === key);
+        if (opened) {
+            if (opened === this.visible) return;
+            audio.prepare();
+            return router.open(opened.path);
+        }
         if (!this.isVisible) { library.selected = key; return; }
-        if (key === this.opened?.machine?.key) return;
         this.selection = key;
         router.open('#/');
     }
 
     // The item that is highlighted in the sidebar
-    readonly selected = $derived(this.isVisible ? this.opened?.machine?.key ?? '' : library.selected);
+    readonly selected = $derived(this.visible ? this.visible.machine?.key ?? '' : library.selected);
 
-    // Closes the machine without saving anything
-    private discard() {
-        this.opened = undefined;
-        this.picture = '';
-        this.unlock?.();
-        this.unlock = undefined;
+    // Closes a machine without saving anything
+    private discard(opened: Opened) {
+        this.machines = this.machines.filter((other) => other !== opened);
+        if (this.current === opened) this.current = undefined;
+        opened.unlock();
     }
 
     async remove(machine: Machine) {
-        if (this.is(machine)) {
-            this.discard();
-            if (!this.showsHub) router.commit('#/');
+        const opened = this.openedOf(machine);
+        if (opened) {
+            const { visible } = this;
+            this.discard(opened);
+            if (opened === visible) router.commit('#/');
         } else if (await this.isTaken(machine)) return;
         await library.remove(machine);
     }
@@ -123,55 +153,75 @@ class Running {
 
     private async go(target: string) {
 
-        const { opened, emulator, selection } = this;
+        const { visible, selection, restarts } = this;
         this.selection = '';
+        this.restarts = false;
+
         if (isHub(target)) {
-            if (this.showsHub) return router.commit(target);
-            const picture = opened?.machine && await emulator?.suspend();
-            if (!picture) return this.close(() => this.leave(target, selection));
-            this.picture = picture;
-            library.selected = selection || opened!.machine!.key;
-            this.opened = { ...opened!, path: opened!.path || opened!.machine!.key };
-            return router.commit(target);
+            if (!visible) return router.commit(target);
+            return this.hide(visible, () => {
+                if (selection) library.selected = selection;
+                else if (visible.machine && this.is(visible.machine)) library.selected = visible.machine.key;
+                router.commit(target);
+            });
         }
 
-        // Return to the running machine
-        if (opened && (target === opened.path || opened.path && target === opened.machine?.key)) {
-            this.opened = { ...opened, path: target };
-            router.commit(target);
-            return emulator?.resume();
+        // Return to an open machine
+        const own = this.machines.find(({ path, machine }) => target === path || target === machine?.key);
+        if (own && !restarts) {
+            const show = () => {
+                own.path = target;
+                this.current = own;
+                router.commit(target);
+                own.emulator?.resume();
+            };
+            return visible && visible !== own ? this.hide(visible, show) : show();
         }
 
-        // Don't close the running machine if the other one can't be opened
+        // Keep everything as it is if the machine can't be opened
         const next = this.find(target);
+        const replaced = isPhone() ? this.machines[0] : this.openedOf(next?.machine);
         if (!next || !this.is(next.machine) && await this.isTaken(next.machine)) return router.stay();
-        if (!opened) return this.enter(target);
-        this.close(() => void this.enter(target));
+
+        // The visible machine doesn't count if it is closed anyway
+        const remaining = this.machines.filter((opened) => opened !== visible || opened.machine && opened.state !== 'off');
+        if (!replaced && remaining.length >= maxMachines) {
+            library.error = `You can keep up to ${maxMachines} machines open. To close one of them, switch it off and go back to the hub.`;
+            return router.stay();
+        }
+
+        const enter = () => this.enter(next, target);
+        const proceed = () => this.visible ? this.hide(this.visible, enter) : enter();
+        return replaced ? this.close(replaced, proceed) : proceed();
     }
 
-    private close(proceed: () => void) {
-        if (!this.opened || !this.emulator || this.emulator.mayClose(proceed)) proceed();
+    // Pauses a machine. It is closed if it is switched off, or if it is an empty computer.
+    private async hide(opened: Opened, proceed: () => void | Promise<void>) {
+        const picture = opened.machine && await opened.emulator?.suspend();
+        if (!picture) return this.close(opened, proceed);
+        opened.picture = picture;
+        return proceed();
     }
 
-    private leave(target: string, selection: string) {
-        this.discard();
-        if (selection) library.selected = selection;
-        router.commit(target);
+    // Closes a machine after saving its changes. The user may have to answer a question first.
+    private close(opened: Opened, proceed: () => void | Promise<void>) {
+        const finish = () => { this.discard(opened); return proceed(); };
+        if (!opened.emulator || opened.emulator.mayClose(finish)) return finish();
     }
 
-    // Opens a machine. The previous one has already been saved.
-    private async enter(target: string) {
+    private async enter(next: Target, target: string) {
 
-        this.discard();
-        const next = this.find(target);
-        if (!next || !await this.lock(next.machine)) return router.commit('#/');
-        this.opened = { ...next, id: ++this.count, path: target };
+        const unlock = await this.lock(next.machine);
+        if (!unlock) return router.commit('#/');
+        const opened = new Opened(++this.count, target, next, unlock);
+        this.machines = [...this.machines, opened];
+        this.current = opened;
         if (next.machine) library.selected = target;
         router.commit(target);
     }
 
     // Finds the machine that belongs to an address, and reports an error if there is none
-    private find(target: string): Omit<Opened, 'id' | 'path'> | undefined {
+    private find(target: string): Target | undefined {
 
         const parts = partsOf(target);
         const platform = emptyComputers[parts[0]];
@@ -197,21 +247,19 @@ class Running {
         return taken;
     }
 
-    // Reserves a machine for this tab. The browser releases it when the tab is closed.
-    private async lock(machine?: Machine) {
+    // Reserves a machine for this tab. The browser releases it when the tab is closed. Returns a function that releases it earlier.
+    private async lock(machine?: Machine): Promise<(() => void) | undefined> {
 
         const name = lockOf(machine);
-        if (!name) return true;
+        if (!name) return () => { };
 
         // Wait a moment, because the page may just have been loaded again
-        const locked = await new Promise<boolean>((resolve) => {
-            navigator.locks.request(name, { signal: AbortSignal.timeout(1000) }, () => {
-                resolve(true);
-                return new Promise<void>((release) => this.unlock = release);
-            }).catch(() => resolve(false));
+        const unlock = await new Promise<(() => void) | undefined>((resolve) => {
+            navigator.locks.request(name, { signal: AbortSignal.timeout(1000) }, () => new Promise<void>((release) => resolve(release)))
+                .catch(() => resolve(undefined));
         });
-        if (!locked) this.reportTaken(machine!);
-        return locked;
+        if (!unlock) this.reportTaken(machine!);
+        return unlock;
     }
 }
 

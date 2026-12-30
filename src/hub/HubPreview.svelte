@@ -16,8 +16,8 @@
     const meta = $derived(machine.manifest.meta);
     const name = $derived(snapshot ? snapshotName(snapshot) : machine.manifest.name);
     const { created, modified } = $derived(snapshot ?? machine.manifest);
-    const isRunning = $derived(!snapshot && running.is(machine));
-    const startText = $derived(snapshot ? 'Restore' : isRunning ? 'Resume' : 'Start');
+    const opened = $derived(snapshot ? undefined : running.openedOf(machine));
+    const startText = $derived(snapshot ? 'Restore' : opened ? 'Resume' : 'Start');
     const date = (time: number) => new Date(time * 1000).toLocaleDateString(undefined, { dateStyle: 'long' });
 
     let screenshot = $state<string>();
@@ -25,7 +25,7 @@
 
     // A running machine shows its current screen
     $effect(() => {
-        if (isRunning && running.picture) return void (screenshot = running.picture);
+        if (opened?.picture) return void (screenshot = opened.picture);
         let url = '', gone = false;
         library.screenshot(machine, snapshot).then((result) => {
             url = result;
@@ -63,7 +63,7 @@
     <!-- A link, so that it can be opened in a new tab -->
     <a href={snapshot ? snapshotKey(machine, snapshot) : machine.key} aria-label={startText} title={startText} draggable="false" class="overlay-box group flex w-20 shrink-0 items-center justify-center" 
        onclick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); actions.start(machine, snapshot); }}>
-        <span class="flex transition-transform group-hover:scale-105"><SuSymbol symbol={snapshot || isRunning ? 'play-circle' : 'power'} size={64} /></span>
+        <span class="flex transition-transform group-hover:scale-105"><SuSymbol symbol={snapshot || opened ? 'play-circle' : 'power'} size={64} /></span>
     </a>
     <div class="overlay-box flex min-w-0 flex-1 flex-col justify-center px-3 text-[16px]">
         <div class="flex items-center">

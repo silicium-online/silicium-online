@@ -4,7 +4,10 @@
     import SuSettingsPage from '../../sulfur/SuSettingsPage.svelte';
     import type { MenuItem } from '../../sulfur/menu';
     import ConfigLock from '../../emulator/ConfigLock.svelte';
-    import { c64, type Option } from '../c64.svelte';
+    import type { Option } from '../c64.svelte';
+    import { useC64 } from '../context';
+
+    const { c64 } = useC64();
 
     let { heading, options, extraItems = [], children }: { heading: string, options: readonly Option[], extraItems?: MenuItem[], children: Snippet } = $props();
 

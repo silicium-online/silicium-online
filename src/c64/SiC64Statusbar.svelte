@@ -2,7 +2,7 @@
     import SuBarGauge from '../sulfur/SuBarGauge.svelte';
     import SuSymbol from '../sulfur/SuSymbol.svelte';
     import { audio } from '../emulator/audio.svelte';
-    import { c64 } from './c64.svelte';
+    import { useC64 } from './context';
     import ledRed from '../assets/led-round-red.png';
     import ledGreen from '../assets/led-round-green.png';
     import ledGray from '../assets/led-round-gray.png';
@@ -12,6 +12,8 @@
     import cartridge from '../assets/cartridge.png';
     import warpOn from '../assets/warp-on.png';
     import hourglass from '../assets/hourglass.png';
+
+    const { c64 } = useC64();
 
     const running = $derived(c64.poweredOn && !c64.paused);
 </script>
