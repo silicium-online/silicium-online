@@ -13,6 +13,8 @@ import type { Snapshot } from './rvm';
 class Actions {
 
     showAbout = $state(false);
+    showToolbar = $state(true);
+    showStatusBar = $state(true);
     showImpressum = $state(false);
     showSettings = $state(false);
     showAssistant = $state(false);              // Covers the selected machine
@@ -78,6 +80,8 @@ class Actions {
         if (snapshot) library.expanded[machine.key] = true;
         library.selected = this.editing = snapshot ? snapshotKey(machine, snapshot) : machine.key;
     }
+
+    toggleStatusBar() { this.showStatusBar = !this.showStatusBar; }
 
     toggleFullscreen() {
         const change = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();

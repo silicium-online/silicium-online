@@ -1,13 +1,13 @@
 <!-- Two buttons that show and hide the toolbar and the status bar (see SiChrome.qml). They are a part of the toolbar. If it is
-     hidden, they float above the screen in the same place, so the toolbar can be brought back. -->
+     hidden, they float above the content in the same place, so the toolbar can be brought back. -->
 <script lang="ts">
-    import SuBarGroup from '../sulfur/SuBarGroup.svelte';
-    import SuBarButton from '../sulfur/SuBarButton.svelte';
-    import SuSymbol from '../sulfur/SuSymbol.svelte';
-    import { layout } from '../layout.svelte';
+    import SuBarGroup from './sulfur/SuBarGroup.svelte';
+    import SuBarButton from './sulfur/SuBarButton.svelte';
+    import SuSymbol from './sulfur/SuSymbol.svelte';
+    import { layout } from './layout.svelte';
 
     let { actions, floating = false }: {
-        actions: { showToolbar: boolean, showStatusBar: boolean, toggleStatusBar: () => void }, floating?: boolean } = $props();
+        actions: { showToolbar: boolean, toggleStatusBar: () => void }, floating?: boolean } = $props();
 
     // On a phone, there is no space for the second button. The View menu offers the same. The icon of the sidebar is turned.
     const buttons = $derived([

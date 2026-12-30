@@ -13,5 +13,4 @@
         <SuButton onclick={() => actions.chooseMedia()}>Choose a File...</SuButton>
     </div>
     <p class="text-small text-white/60">Your files stay on this computer.</p>
-    <button class="text-small absolute right-3 bottom-2 text-white/60 hover:text-white" onclick={() => actions.showImpressum = true}>Impressum</button>
 </div>

@@ -14,7 +14,6 @@
     import ledOff from '../assets/led-round-gray.png';
     import ledPaused from '../assets/led-round-yellow.png';
     import ledRunning from '../assets/led-round-green.png';
-    import github from '../assets/github.svg';
 
     const icons = { AMIGA: amigaCore, C64: c64Core, ATARI2600: atariCore };
 
@@ -145,11 +144,6 @@
             {/if}
         {/each}
     </div>
-    <a href="https://github.com/silicium-online/silicium-online" target="_blank" rel="noopener"
-       class="text-tertiary hover:text-primary text-tiny flex items-center gap-1.5 p-2 max-sm:hidden">
-        <span class="size-5 bg-current" style:mask={`url("${github}") center / contain no-repeat`}></span>
-        <span>Silicium Online<br>An early version</span>
-    </a>
 </div>
 
 {#if menu}

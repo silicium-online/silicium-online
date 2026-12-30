@@ -1,5 +1,5 @@
-<!-- The row at the top of the page. The left part belongs to the sidebar and is as wide. It contains the button of the sidebar
-     and, if there are icons and menus, a burger button that switches between both (see AppearancePrefs.svelte). -->
+<!-- The row at the top of the page. The left part belongs to the sidebar and is as wide. The right part shows the icons,
+     the menus, or a burger button that switches between both (see AppearancePrefs.svelte). -->
 <script lang="ts">
     import type { Snippet } from 'svelte';
     import SuBarGroup from './sulfur/SuBarGroup.svelte';
@@ -18,9 +18,9 @@
 </script>
 
 {#if showToolbar || layout.showSidebar}
-    <header class="bg-toolbar border-toolbar-border z-20 flex min-h-11.5 border-b {showToolbar ? '' : 'justify-self-start'}">
+    <header class="bg-toolbar border-toolbar-border z-20 flex min-h-11.5 border-b {showToolbar ? '' : 'justify-self-start max-sm:hidden'}">
         <!-- Belongs to the sidebar. On a phone, the sidebar is located below the header, and the row isn't divided. -->
-        <div class="flex shrink-0 items-center gap-1 py-2 pl-2 {layout.showSidebar ? 'sm:bg-surface sm:border-surface-border sm:w-64 sm:border-r' : ''}">
+        <div class="flex shrink-0 items-center py-2 pl-2 {layout.showSidebar ? 'sm:bg-surface sm:border-toolbar sm:w-64 sm:border-r' : ''}">
             <SuBarGroup>
                 {#if layout.isPhone && running.isVisible}
                     <SuBarButton symbol="house" text="Back to the Hub" onclick={() => layout.showHub()} />
@@ -28,12 +28,12 @@
                     <SuBarButton symbol="sidebar-simple" text="Sidebar" onclick={() => layout.toggleSidebar()} />
                 {/if}
             </SuBarGroup>
-            {#if controls === 'combined'}
-                <SuBarGroup><SuBarButton symbol="list" text={showsMenu ? 'Show Icons' : 'Show Menus'} enabled={showToolbar} onclick={() => layout.showsMenu = !showsMenu} /></SuBarGroup>
-            {/if}
         </div>
         {#if showToolbar}
             <div class="flex min-w-0 flex-1 items-center gap-1 py-2 pr-2 {layout.showSidebar ? 'pl-1 sm:pl-2' : 'pl-1'}">
+                {#if controls === 'combined'}
+                    <SuBarGroup><SuBarButton symbol="list" text={showsMenu ? 'Show Icons' : 'Show Menus'} onclick={() => layout.showsMenu = !showsMenu} /></SuBarGroup>
+                {/if}
                 {#if showsMenu}
                     <div class="min-w-0 flex-1">{@render menu()}</div>
                 {:else}

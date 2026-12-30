@@ -25,7 +25,9 @@
         { title: 'Machine', items: machineItems(snapshot ? undefined : library.current) },
         { title: 'Snapshot', items: snapshotItems(library.current, snapshot) },
         { title: 'View', items: [
+            { text: 'Toolbar', checked: actions.showToolbar, action: () => actions.showToolbar = !actions.showToolbar },
             { text: 'Sidebar', checked: layout.showSidebar, action: () => layout.toggleSidebar() },
+            { text: 'Status Bar', checked: actions.showStatusBar, action: () => actions.toggleStatusBar() },
             separator,
             { text: snapshot ? 'Previous Snapshot' : 'Previous Machine', enabled: !!library.neighbor(-1), action: () => library.step(-1) },
             { text: snapshot ? 'Next Snapshot' : 'Next Machine', enabled: !!library.neighbor(1), action: () => library.step(1) },
