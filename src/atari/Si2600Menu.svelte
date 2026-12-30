@@ -1,7 +1,7 @@
 <script lang="ts">
     import SuMenuBar from '../sulfur/SuMenuBar.svelte';
     import { separator, type MenuItem } from '../sulfur/menu';
-    import { router } from '../router.svelte';
+    import { layout } from '../layout.svelte';
     import { atari, controllers } from './atari.svelte';
     import { actions } from './Si2600Actions.svelte';
     import { switches } from './keys';
@@ -30,7 +30,7 @@
             separator,
             { text: 'Settings...', enabled: ready, action: () => actions.showSettings = true },
             separator,
-            { text: 'Back to the Hub', action: () => router.open('#/') }
+            { text: 'Back to the Hub', action: () => layout.showHub() }
         ] },
         { title: 'Edit', items: [
             { text: 'Capture Mouse', enabled: on && atari.ports.includes('mouse'), action: () => atari.captureMouse() },
@@ -47,6 +47,7 @@
         ] },
         { title: 'View', items: [
             { text: 'Toolbar', checked: actions.showToolbar, action: () => actions.showToolbar = !actions.showToolbar },
+            { text: 'Sidebar', enabled: !layout.isPhone, checked: layout.showSidebar, action: () => layout.toggleSidebar() },
             { text: 'Status Bar', checked: actions.showStatusBar, action: () => actions.toggleStatusBar() },
             separator,
             { text: 'Full Screen', checked: actions.fullscreen, action: () => actions.toggleFullscreen() }

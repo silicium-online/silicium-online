@@ -28,8 +28,17 @@
     let list: HTMLElement;
 
     // Keep the selected machine in sight
+    // The arrow keys and the return key work as soon as the hub appears
     $effect(() => {
-        if (library.selected) tick().then(() => list?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
+        if (running.isVisible) return;
+        tick().then(() => {
+            const element = document.activeElement;
+            if (!actions.editing && (element === document.body || list?.contains(element))) list?.focus({ preventScroll: true });
+        });
+    });
+
+    $effect(() => {
+        if (running.selected) tick().then(() => list?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
     });
 
     function openMenu(e: MouseEvent, machine: Machine, snapshot?: Snapshot) {
@@ -40,7 +49,7 @@
     }
 
     function onkeydown(e: KeyboardEvent) {
-        if (actions.editing) return;
+        if (actions.editing || running.isVisible) return;
         const { current, currentSnapshot } = library;
         switch (e.key) {
             case 'ArrowDown':   library.walk(1); break;
@@ -63,7 +72,7 @@
     function finishEditing(machine: Machine, snapshot?: Snapshot, name?: string) {
         actions.editing = '';
         if (name !== undefined) snapshot ? library.renameSnapshot(machine, snapshot, name) : library.rename(machine, name);
-        list.focus();
+        if (!running.isVisible) list.focus();
     }
 
     const focus = (input: HTMLInputElement) => { input.focus(); input.select(); };
@@ -72,11 +81,11 @@
 <svelte:window onpointerdown={(e) => { if (!(e.target as Element).closest('#item-menu')) menu = null; }} />
 
 <!-- A machine, or one of its snapshots -->
-{#snippet row(machine: Machine, snapshot: Snapshot | undefined, key: string, name: string, isSelected = key === library.selected)}
+{#snippet row(machine: Machine, snapshot: Snapshot | undefined, key: string, name: string, isSelected = key === running.selected)}
     <!-- svelte-ignore a11y_click_events_have_key_events (handled by the list) -->
     <div role="option" aria-selected={isSelected} tabindex="-1"
          class="flex h-6.5 cursor-default items-center gap-1 rounded-su pr-1 {snapshot ? 'pl-11' : 'pl-5.5'} {isSelected ? 'bg-accent text-accent-text' : 'hover:bg-background'}"
-         onclick={() => { library.selected = key; actions.showAssistant = false; }} ondblclick={() => actions.start(machine, snapshot)}
+         onclick={() => { running.select(key); actions.showAssistant = false; }} ondblclick={() => actions.start(machine, snapshot)}
          oncontextmenu={(e) => openMenu(e, machine, snapshot)}>
         {#if snapshot}
             <span class="flex w-4.5 shrink-0 justify-center {isSelected ? '' : 'text-tertiary'}"><SuSymbol symbol="camera" size={16} /></span>

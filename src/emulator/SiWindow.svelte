@@ -1,4 +1,4 @@
-<!-- The frame of all emulator windows: menu row, toolbar, screen, virtual keyboard, and status bar -->
+<!-- The frame of all emulator windows: menu row, toolbar, screen, virtual keyboard, and status bar. The sidebar is a part of the page. -->
 <script lang="ts">
     import type { Snippet } from 'svelte';
     import SuCommandBar from '../sulfur/SuCommandBar.svelte';
@@ -14,8 +14,8 @@
     let height = $state(0);
 </script>
 
-<div class="flex h-full flex-col">
-    <SuCommandBar {menu} {toolbar} {showToolbar} compact={preferences.appearance.controls === 'compact'} />
+<SuCommandBar {menu} {toolbar} {showToolbar} compact={preferences.appearance.controls === 'compact'} />
+<div class="page-content flex flex-col">
     <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden" bind:clientWidth={width} bind:clientHeight={height}>
         <main class="relative min-h-0 flex-1 overflow-hidden">{@render children()}</main>
         {@render keyboard?.(width, height)}

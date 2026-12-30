@@ -11,11 +11,14 @@
     let active = $state(false);
     let zone = $state<string>();
 
+    // The sidebar handles files itself
+    const isOutside = (e: DragEvent) => !!(e.target as Element).closest?.('aside');
+
     function ondragover(e: DragEvent) {
         if (!e.dataTransfer?.types.includes('Files')) return;
         e.preventDefault();
         if (!enabled) return;
-        active = true;
+        active = !isOutside(e);
         zone = (e.target as Element).closest?.<HTMLElement>('[data-zone]')?.dataset.zone;
     }
 

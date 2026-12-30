@@ -32,7 +32,7 @@ const emptyComputers: Record<string, Platform> = { amiga: 'AMIGA', c64: 'C64', a
 const partsOf = (path: string) => {
     try { return path.replace(/^#?\/?/, '').split('/').map(decodeURIComponent); } catch { return ['']; }
 };
-const isHub = (path: string) => !['machine', 'showcase', ...Object.keys(emptyComputers)].includes(partsOf(path)[0]);
+export const isHub = (path: string) => !['machine', 'showcase', ...Object.keys(emptyComputers)].includes(partsOf(path)[0]);
 const keyOf = (parts: string[]) => '#/' + parts.map(encodeURIComponent).join('/');
 
 // A machine can only be open in one tab. Otherwise, two tabs could save it at the same time. Showcases are never
@@ -51,6 +51,7 @@ class Running {
     private busy = false;
     private count = 0;
     private unlock?: () => void;
+    private selection = '';             // Selected in the hub as soon as the emulator has made way for it
 
     constructor() {
 
@@ -77,10 +78,22 @@ class Running {
         return state && { state, isHere: false };
     }
 
-    // Makes sure that opening the machine starts it again
-    forget() {
+    // Restores a snapshot, even if the machine is running and has been started with the same one
+    restore(target: string) {
         if (this.opened?.machine) this.opened = { ...this.opened, path: '' };
+        if (target === router.path) void this.change(target); else router.open(target);
     }
+
+    // Selects a machine or a snapshot in the sidebar. The hub shows it, unless it is the machine on the screen.
+    select(key: string) {
+        if (!this.isVisible) { library.selected = key; return; }
+        if (key === this.opened?.machine?.key) return;
+        this.selection = key;
+        router.open('#/');
+    }
+
+    // The item that is highlighted in the sidebar
+    readonly selected = $derived(this.isVisible ? this.opened?.machine?.key ?? '' : library.selected);
 
     // Closes the machine without saving anything
     private discard() {
@@ -91,8 +104,10 @@ class Running {
     }
 
     async remove(machine: Machine) {
-        if (this.is(machine)) this.discard();
-        else if (await this.isTaken(machine)) return;
+        if (this.is(machine)) {
+            this.discard();
+            if (!this.showsHub) router.commit('#/');
+        } else if (await this.isTaken(machine)) return;
         await library.remove(machine);
     }
 
@@ -108,13 +123,15 @@ class Running {
 
     private async go(target: string) {
 
-        const { opened, emulator } = this;
+        const { opened, emulator, selection } = this;
+        this.selection = '';
         if (isHub(target)) {
             if (this.showsHub) return router.commit(target);
             const picture = opened?.machine && await emulator?.suspend();
-            if (!picture) return this.close(() => this.leave(target));
+            if (!picture) return this.close(() => this.leave(target, selection));
             this.picture = picture;
-            library.selected = opened!.machine!.key;
+            library.selected = selection || opened!.machine!.key;
+            this.opened = { ...opened!, path: opened!.path || opened!.machine!.key };
             return router.commit(target);
         }
 
@@ -136,8 +153,9 @@ class Running {
         if (!this.opened || !this.emulator || this.emulator.mayClose(proceed)) proceed();
     }
 
-    private leave(target: string) {
+    private leave(target: string, selection: string) {
         this.discard();
+        if (selection) library.selected = selection;
         router.commit(target);
     }
 

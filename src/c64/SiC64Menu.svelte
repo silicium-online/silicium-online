@@ -1,7 +1,7 @@
 <script lang="ts">
     import SuMenuBar from '../sulfur/SuMenuBar.svelte';
     import { separator, type MenuItem } from '../sulfur/menu';
-    import { router } from '../router.svelte';
+    import { layout } from '../layout.svelte';
     import { c64, type Target } from './c64.svelte';
     import { actions } from './SiC64Actions.svelte';
 
@@ -52,7 +52,7 @@
             separator,
             { text: 'Settings...', enabled: c64.loaded && !c64.starting, action: () => actions.showSettings = true },
             separator,
-            { text: 'Back to the Hub', action: () => router.open('#/') }
+            { text: 'Back to the Hub', action: () => layout.showHub() }
         ] },
         { title: 'Edit', items: [
             { text: 'Capture Mouse', enabled: on && c64.ports.includes('mouse'), action: () => c64.captureMouse() },
@@ -69,6 +69,7 @@
         ] },
         { title: 'View', items: [
             { text: 'Toolbar', checked: actions.showToolbar, action: () => actions.showToolbar = !actions.showToolbar },
+            { text: 'Sidebar', enabled: !layout.isPhone, checked: layout.showSidebar, action: () => layout.toggleSidebar() },
             { text: 'Status Bar', checked: actions.showStatusBar, action: () => actions.toggleStatusBar() },
             separator,
             { text: 'Full Screen', checked: actions.fullscreen, action: () => actions.toggleFullscreen() }

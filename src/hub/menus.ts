@@ -9,7 +9,7 @@ export function machineItems(machine: Machine | undefined): MenuItem[] {
 
     const own = !!machine && !machine.isShowcase;
     return [
-        { text: running.is(machine) ? 'Resume' : 'Start', enabled: !!machine, action: () => actions.start(machine) },
+        { text: running.is(machine) ? 'Resume' : 'Start', enabled: !!machine && !(running.is(machine) && running.isVisible), action: () => actions.start(machine) },
         { text: 'Open in New Tab', enabled: !!machine && !running.is(machine), action: () => actions.openInNewTab(machine!) },
         separator,
         { text: 'Rename', enabled: !!machine && isWritable(machine), action: () => actions.rename(machine!) },

@@ -44,7 +44,9 @@
 
         if (!visible) return;
         audio.unblock();
-        if (dialogOpen) return;
+
+        // The user edits a name in the sidebar or answers a question
+        if (dialogOpen || (e.target as Element).closest?.('aside, dialog')) return;
 
         // Leave the shortcuts of the browser alone, such as Command+R
         if (e.metaKey && !e.code.startsWith('Meta')) return;
@@ -66,7 +68,7 @@
                onblur={() => amiga.releaseKeys()} onpointerup={() => { if (visible) audio.unblock(); }} />
 <svelte:document onfullscreenchange={() => actions.updateFullscreen()} />
 
-<div class="h-full" hidden={!visible}>
+<div class={visible ? 'contents' : 'hidden'}>
     <SiWindow showToolbar={actions.showToolbar} showStatusBar={actions.showStatusBar}>
         {#snippet menu()}<SiAmMenu />{/snippet}
         {#snippet toolbar()}<SiAmToolbar />{/snippet}

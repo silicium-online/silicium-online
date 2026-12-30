@@ -2,7 +2,7 @@
     import SuBarGroup from '../sulfur/SuBarGroup.svelte';
     import SuBarButton from '../sulfur/SuBarButton.svelte';
     import type { Icon } from '../sulfur/icons';
-    import { router } from '../router.svelte';
+    import { layout } from '../layout.svelte';
     import { atari, type Input } from './atari.svelte';
     import { actions } from './Si2600Actions.svelte';
     import { switches } from './keys';
@@ -20,7 +20,13 @@
 <!-- On a small phone, the row is too narrow for all buttons. The menus offer the same. -->
 <div class="flex items-center justify-between">
     <div class="flex gap-1">
-        <SuBarGroup><SuBarButton symbol="house" text="Back to the Hub" onclick={() => router.open('#/')} /></SuBarGroup>
+        <SuBarGroup>
+            {#if layout.isPhone}
+                <SuBarButton symbol="house" text="Back to the Hub" onclick={() => layout.showHub()} />
+            {:else}
+                <SuBarButton symbol="sidebar-simple" text="Sidebar" onclick={() => layout.toggleSidebar()} />
+            {/if}
+        </SuBarGroup>
         <SuBarGroup><SuBarButton symbol="gear" text="Settings" enabled={atari.loaded && !atari.starting} onclick={() => actions.showSettings = true} /></SuBarGroup>
         <div class="@max-[440px]:hidden"><SuBarGroup><SuBarButton symbol="folder-open" text="Attach Cartridge" onclick={() => actions.choose()} /></SuBarGroup></div>
     </div>

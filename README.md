@@ -22,7 +22,8 @@ https://silicium-online.github.io.
   as well as modified disks and changed settings. The originals in its media folder
   never change. New ones are added to it, so they can be inserted again later on.
 - The C64 and the Amiga have a virtual keyboard, which also works with a finger.
-- A machine is paused while you visit the hub, and continues when you return. To run several
+- A machine runs next to the sidebar, which can be hidden. If you select another one, the running
+  machine is paused until you resume it. To run several
   machines at the same time, open them in different browser tabs. The sidebar shows which ones
   are running or paused.
 - Snapshots save the state of a running machine. They are stored inside of the machine

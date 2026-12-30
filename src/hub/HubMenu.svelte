@@ -1,6 +1,7 @@
 <script lang="ts">
     import SuMenuBar from '../sulfur/SuMenuBar.svelte';
     import { separator } from '../sulfur/menu';
+    import { layout } from '../layout.svelte';
     import { library } from './library.svelte';
     import { actions } from './HubActions.svelte';
     import { machineItems, snapshotItems } from './menus';
@@ -25,7 +26,7 @@
         { title: 'Snapshot', items: snapshotItems(library.current, snapshot) },
         { title: 'View', items: [
             { text: 'Toolbar', checked: actions.showToolbar, action: () => actions.showToolbar = !actions.showToolbar },
-            { text: 'Sidebar', checked: actions.showSidebar, action: () => actions.showSidebar = !actions.showSidebar },
+            { text: 'Sidebar', checked: layout.showSidebar, action: () => layout.toggleSidebar() },
             separator,
             { text: snapshot ? 'Previous Snapshot' : 'Previous Machine', enabled: !!library.neighbor(-1), action: () => library.step(-1) },
             { text: snapshot ? 'Next Snapshot' : 'Next Machine', enabled: !!library.neighbor(1), action: () => library.step(1) },

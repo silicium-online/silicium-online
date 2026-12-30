@@ -1,6 +1,7 @@
 // Central definition of all actions of the hub (see HubActions.qml)
 
 import { router } from '../router.svelte';
+import { layout } from '../layout.svelte';
 import { running } from '../running.svelte';
 import { audio } from '../emulator/audio.svelte';
 import { chooseFiles } from '../emulator/files';
@@ -13,7 +14,6 @@ class Actions {
 
     showToolbar = $state(true);
     menuSelected = $state(false);               // Selects the visible row in compact mode
-    showSidebar = $state(true);
     showAbout = $state(false);
     showImpressum = $state(false);
     showSettings = $state(false);
@@ -29,8 +29,7 @@ class Actions {
 
         // Browsers only allow sound if it is requested right after the click
         audio.prepare();
-        if (snapshot) running.forget();
-        router.open(snapshot ? snapshotKey(machine, snapshot) : machine.key);
+        if (snapshot) running.restore(snapshotKey(machine, snapshot)); else router.open(machine.key);
     }
 
     openInNewTab(machine: Machine, snapshot?: Snapshot) {
@@ -77,7 +76,7 @@ class Actions {
 
     rename(machine: Machine, snapshot?: Snapshot) {
         if (!isWritable(machine)) return;
-        this.showSidebar = true;
+        layout.showSidebar = true;
         if (snapshot) library.expanded[machine.key] = true;
         library.selected = this.editing = snapshot ? snapshotKey(machine, snapshot) : machine.key;
     }
