@@ -11,9 +11,17 @@
     import amigaCore from '../assets/amiga-core.png';
     import c64Core from '../assets/c64-core.png';
     import atariCore from '../assets/atari-core.png';
+    import ledOff from '../assets/led-round-gray.png';
+    import ledPaused from '../assets/led-round-yellow.png';
+    import ledRunning from '../assets/led-round-green.png';
     import github from '../assets/github.svg';
 
     const icons = { AMIGA: amigaCore, C64: c64Core, ATARI2600: atariCore };
+
+    // The states of the machines that are open in this tab or in others
+    const leds = {
+        off: { image: ledOff, text: 'Switched off' }, paused: { image: ledPaused, text: 'Paused' }, running: { image: ledRunning, text: 'Running' }
+    };
 
     let collapsed = $state<Record<string, boolean>>({});
     let menu = $state.raw<{ machine: Machine, snapshot?: Snapshot, x: number, y: number } | null>(null);
@@ -98,8 +106,12 @@
         {:else}
             <span class="min-w-0 flex-1 truncate" title={name}>{name}</span>
         {/if}
-        {#if !snapshot && running.is(machine)}
-            <span class="flex shrink-0 translate-y-px {isSelected ? '' : 'text-accent'}" role="img" aria-label="Running" title="Running"><SuSymbol symbol="play-circle" size={16} /></span>
+        {#if !snapshot}
+            {const status = $derived(running.stateOf(machine))}
+            {#if status}
+                {const text = $derived(leds[status.state].text + (status.isHere ? '' : ' in another tab'))}
+                <img src={leds[status.state].image} alt={text} title={text} class="size-4 shrink-0">
+            {/if}
         {/if}
     </div>
 {/snippet}

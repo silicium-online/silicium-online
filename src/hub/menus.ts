@@ -10,7 +10,7 @@ export function machineItems(machine: Machine | undefined): MenuItem[] {
     const own = !!machine && !machine.isShowcase;
     return [
         { text: running.is(machine) ? 'Resume' : 'Start', enabled: !!machine, action: () => actions.start(machine) },
-        { text: 'Open in New Tab', enabled: !!machine && (machine.isShowcase || !running.is(machine)), action: () => actions.openInNewTab(machine!) },
+        { text: 'Open in New Tab', enabled: !!machine && !running.is(machine), action: () => actions.openInNewTab(machine!) },
         separator,
         { text: 'Rename', enabled: !!machine && isWritable(machine), action: () => actions.rename(machine!) },
         { text: 'Clone', enabled: !!machine, action: () => library.clone(machine!) },
@@ -26,7 +26,7 @@ export function snapshotItems(machine: Machine | undefined, snapshot: Snapshot |
     const writable = !!machine && !!snapshot && isWritable(machine);
     return [
         { text: 'Restore', enabled: !!machine && !!snapshot, action: () => actions.start(machine, snapshot) },
-        { text: 'Open in New Tab', enabled: !!machine && !!snapshot && (machine.isShowcase || !running.is(machine)), action: () => actions.openInNewTab(machine!, snapshot) },
+        { text: 'Open in New Tab', enabled: !!machine && !!snapshot && !running.is(machine), action: () => actions.openInNewTab(machine!, snapshot) },
         separator,
         { text: 'Rename', enabled: writable, action: () => actions.rename(machine!, snapshot) },
         separator,

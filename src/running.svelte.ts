@@ -2,6 +2,7 @@
 // which view is shown (see router.svelte.ts), and which machine is running.
 
 import { router } from './router.svelte';
+import { tabs, type State } from './tabs.svelte';
 import { library, type Machine } from './hub/library.svelte';
 import type { Platform, Snapshot } from './hub/rvm';
 
@@ -15,6 +16,8 @@ type Opened = {
 
 // The part of the emulator windows that is needed here
 export type Emulator = {
+
+    readonly state: State,
 
     // Saves the changes and pauses the machine. Returns a picture of the screen, or nothing if the machine has to be closed.
     suspend: () => Promise<string | undefined>,
@@ -32,14 +35,15 @@ const partsOf = (path: string) => {
 const isHub = (path: string) => !['machine', 'showcase', ...Object.keys(emptyComputers)].includes(partsOf(path)[0]);
 const keyOf = (parts: string[]) => '#/' + parts.map(encodeURIComponent).join('/');
 
-// Two tabs must not save the same machine. Showcases are never changed.
-const lockOf = (machine?: Machine) => machine && !machine.isShowcase && navigator.locks ? `machine/${machine.id}` : undefined;
+// A machine can only be open in one tab. Otherwise, two tabs could save it at the same time. Showcases are never
+// saved, but follow the same rule.
+const lockOf = (machine?: Machine) => machine && navigator.locks ? machine.key : undefined;
 
 class Running {
 
     opened = $state.raw<Opened>();
     picture = $state('');               // The screen of the machine at the moment the user has left it
-    emulator?: Emulator;                // Set by the window of the emulator
+    emulator = $state.raw<Emulator>();               // Set by the window of the emulator
 
     readonly showsHub = $derived(isHub(router.path));
     readonly isVisible = $derived(!!this.opened && !this.showsHub);
@@ -49,6 +53,13 @@ class Running {
     private unlock?: () => void;
 
     constructor() {
+
+        $effect.root(() => {
+            $effect(() => {
+                const key = this.opened?.machine?.key;
+                tabs.announce(key ? { key, state: this.emulator?.state ?? 'off' } : undefined);
+            });
+        });
         library.ready.then(async () => {
             if (!isHub(router.path)) await this.enter(router.path);
             router.guard = (target) => this.change(target);
@@ -58,6 +69,13 @@ class Running {
 
     // Checks if this is the running machine
     is(machine: Machine | undefined) { return !!machine && machine.key === this.opened?.machine?.key; }
+
+    // The state of a machine that is open in this tab or in another one
+    stateOf(machine: Machine): { state: State, isHere: boolean } | undefined {
+        if (this.is(machine)) return { state: this.emulator?.state ?? 'off', isHere: true };
+        const state = tabs.stateOf(machine.key);
+        return state && { state, isHere: false };
+    }
 
     // Makes sure that opening the machine starts it again
     forget() {

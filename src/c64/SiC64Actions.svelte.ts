@@ -118,6 +118,9 @@ class Actions {
         if (!connected || this.checkDrive(nr)) c64.connectDrive(nr, connected);
     }
 
+    // Shown in the hub
+    get state() { return !c64.poweredOn ? 'off' : c64.paused ? 'paused' : 'running'; }
+
     // Called when the user goes to the hub. Saves the changes and pauses the machine. Returns a picture of the screen,
     // or nothing if the machine has to be closed, because it is switched off or not ready.
     async suspend() {

@@ -104,6 +104,9 @@ class Actions {
         };
     }
 
+    // Shown in the hub
+    get state() { return !amiga.poweredOn ? 'off' : amiga.paused ? 'paused' : 'running'; }
+
     // Called when the user goes to the hub. Saves the changes and pauses the machine. Returns a picture of the screen,
     // or nothing if the machine has to be closed, because it is switched off or not ready.
     async suspend() {
