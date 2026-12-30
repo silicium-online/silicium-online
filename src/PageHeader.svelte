@@ -20,7 +20,7 @@
 {#if showToolbar || layout.showSidebar}
     <header class="bg-toolbar border-toolbar-border z-20 flex min-h-11.5 border-b {showToolbar ? '' : 'justify-self-start max-sm:hidden'}">
         <!-- Belongs to the sidebar. On a phone, the sidebar is located below the header, and the row isn't divided. -->
-        <div class="flex shrink-0 items-center py-2 pl-2 {layout.showSidebar ? 'sm:bg-surface sm:border-toolbar sm:w-64 sm:border-r' : ''}">
+        <div class="border-toolbar-border flex shrink-0 items-center py-2 pl-2 {layout.showSidebar ? 'sm:w-64 sm:border-r' : ''}">
             <SuBarGroup>
                 {#if layout.isPhone && running.isVisible}
                     <SuBarButton symbol="house" text="Back to the Hub" onclick={() => layout.showHub()} />
