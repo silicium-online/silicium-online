@@ -69,7 +69,7 @@
 <svelte:document onfullscreenchange={() => actions.updateFullscreen()} />
 
 <div class={visible ? 'contents' : 'hidden'}>
-    <SiWindow {actions}>
+    <SiWindow {opened} {actions}>
         {#snippet menu()}<SiAmMenu />{/snippet}
         {#snippet toolbar()}<SiAmToolbar />{/snippet}
         {#snippet statusBar()}<SiAmStatusbar />{/snippet}

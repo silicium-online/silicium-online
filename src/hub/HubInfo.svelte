@@ -1,4 +1,5 @@
-<!-- Tells more about the selected machine or snapshot (see HubInfo.qml). It is shown on top of the screenshot. -->
+<!-- Tells more about the selected machine or snapshot (see HubInfo.qml). It is shown on top of the screenshot,
+     or on top of the screen if the machine is running. -->
 <script lang="ts">
     import { fade } from 'svelte/transition';
     import { running } from '../running.svelte';
@@ -6,7 +7,10 @@
     import { library, type Machine } from './library.svelte';
     import type { Snapshot } from './rvm';
 
-    let { machine, snapshot }: { machine: Machine, snapshot?: Snapshot } = $props();
+    let { machine, snapshot, fills = false }: {
+        machine: Machine, snapshot?: Snapshot,
+        fills?: boolean                     // There is no panel at the bottom
+    } = $props();
 
     let details = $state.raw<Details>();
     let storage = $state.raw<Row[]>([]);
@@ -52,7 +56,7 @@
 
 <div class="absolute inset-0 bg-black/80"></div>
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (makes the text scrollable with the keyboard) -->
-<div tabindex="0" role="region" aria-label="Info" class="absolute inset-x-0 top-0 bottom-28 overflow-y-auto p-6 text-white outline-none max-sm:p-4">
+<div tabindex="0" role="region" aria-label="Info" class="absolute inset-x-0 top-0 {fills ? 'bottom-0' : 'bottom-28'} overflow-y-auto p-6 text-white outline-none max-sm:p-4">
     {#if error}
         <p class="text-large text-center">{error}</p>
     {:else if details}

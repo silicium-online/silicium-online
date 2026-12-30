@@ -3,8 +3,14 @@
     import type { ComponentProps, Snippet } from 'svelte';
     import PageHeader from '../PageHeader.svelte';
     import BarToggles from '../BarToggles.svelte';
+    import HubInfo from '../hub/HubInfo.svelte';
+    import { actions as hub } from '../hub/HubActions.svelte';
+    import { library } from '../hub/library.svelte';
+    import { layout } from '../layout.svelte';
+    import { running, type Opened } from '../running.svelte';
 
-    let { menu, toolbar, statusBar, input, children, actions }: {
+    let { opened, menu, toolbar, statusBar, input, children, actions }: {
+        opened: Opened,
         menu: Snippet, toolbar: Snippet, statusBar: Snippet, children: Snippet,
         input?: Snippet<[width: number, height: number]>,        // Is told how much space there is
         actions: ComponentProps<typeof BarToggles>['actions'] & { showStatusBar: boolean }
@@ -12,6 +18,10 @@
 
     let width = $state(0);
     let height = $state(0);
+
+    // The info view is closed with a button above the sidebar. The machine is replaced in the library if it is saved.
+    const showsInfo = $derived(hub.showInfo && layout.showSidebar && opened === running.visible);
+    const machine = $derived(opened.machine && (library.find(opened.machine.key) ?? opened.machine));
 </script>
 
 <PageHeader {menu} {toolbar} showToolbar={actions.showToolbar}>
@@ -19,7 +29,10 @@
 </PageHeader>
 <div class="page-content flex flex-col">
     <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden" bind:clientWidth={width} bind:clientHeight={height}>
-        <main class="relative min-h-0 flex-1 overflow-hidden">{@render children()}</main>
+        <main class="relative min-h-0 flex-1 overflow-hidden">
+            {@render children()}
+            {#if showsInfo && machine}<HubInfo {machine} fills />{/if}
+        </main>
         {@render input?.(width, height)}
         {#if !actions.showToolbar}<BarToggles {actions} floating />{/if}
     </div>

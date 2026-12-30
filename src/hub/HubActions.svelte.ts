@@ -17,7 +17,7 @@ class Actions {
     showStatusBar = $state(true);
     showImpressum = $state(false);
     showSettings = $state(false);
-    showInfo = $state(false);                               // Shows details about the selected machine
+    showInfo = $state(false);                               // Shows details about the selected machine, or the one on the screen
     showAssistant = $state(false);              // Covers the selected machine
     editing = $state('');                                   // The machine or snapshot whose name is being edited
     deleting = $state.raw<Machine | null>(null);            // The machine the user is asked about
@@ -38,7 +38,10 @@ class Actions {
     }
 
     // Damaged machines have a page of their own
-    get canShowInfo() { return !!library.current && !library.current.damage && !this.showAssistant; }
+    get canShowInfo() {
+        if (running.visible) return !!running.visible.machine;
+        return !!library.current && !library.current.damage && !this.showAssistant;
+    }
 
     // Shows the assistant for new machines
     createMachine() {

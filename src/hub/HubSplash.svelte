@@ -18,6 +18,7 @@
 <div class="absolute inset-0 overflow-y-auto text-white">
     <div class="flex min-h-full flex-col items-center justify-center gap-6 p-6 text-center">
         <img src={logo} alt="Silicium" class="max-h-[40dvh] w-1/2 max-w-120 object-contain">
+        <p class="text-[14px] text-white/60">Welcome to the world of friendly emulation.</p>
         <div class="text-large border-t border-white/20">
             {#each tasks as { symbol, text, action } (symbol)}
                 <div class={row}>

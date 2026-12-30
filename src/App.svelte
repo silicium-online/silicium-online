@@ -1,5 +1,6 @@
 <!-- Shows the sidebar and, next to it, the hub or one of the open machines. The others remain in the background. -->
 <script lang="ts">
+    import { untrack } from 'svelte';
     import { running } from './running.svelte';
     import { library } from './hub/library.svelte';
     import { layout } from './layout.svelte';
@@ -26,6 +27,12 @@
     }
 
     $effect(() => { if (isVisible) returnFocus(); });
+
+    // The info view belongs to what is on the screen
+    $effect(() => {
+        visible;
+        untrack(() => hub.showInfo = false);
+    });
 
     // While the hub is visible, it handles all files itself. Otherwise, only the ones dropped onto the sidebar are meant for it.
     let dragging = $state(false);

@@ -11,15 +11,14 @@
     import amigaCore from '../assets/amiga-core.png';
     import c64Core from '../assets/c64-core.png';
     import atariCore from '../assets/atari-core.png';
-    import ledOff from '../assets/led-round-gray.png';
     import ledPaused from '../assets/led-round-yellow.png';
     import ledRunning from '../assets/led-round-green.png';
 
     const icons = { AMIGA: amigaCore, C64: c64Core, ATARI2600: atariCore };
 
-    // The states of the machines that are open in this tab or in others
+    // The states of the machines that are open in this tab or in others. Machines that are switched off look like all others.
     const leds = {
-        off: { image: ledOff, text: 'Switched off' }, paused: { image: ledPaused, text: 'Paused' }, running: { image: ledRunning, text: 'Running' }
+        paused: { image: ledPaused, text: 'Paused' }, running: { image: ledRunning, text: 'Running' }
     };
 
     let collapsed = $state<Record<string, boolean>>({});
@@ -128,7 +127,7 @@
         {/if}
         {#if !snapshot}
             {const status = $derived(running.stateOf(machine))}
-            {#if status}
+            {#if status && status.state !== 'off'}
                 {const text = $derived(leds[status.state].text + (status.isHere ? '' : ' in another tab'))}
                 <img src={leds[status.state].image} alt={text} title={text} class="size-4 shrink-0">
             {/if}
