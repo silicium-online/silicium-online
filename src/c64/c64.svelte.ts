@@ -3,6 +3,7 @@
 import { audio } from '../emulator/audio.svelte';
 import { loadCore } from '../emulator/core';
 import { saveFile } from '../emulator/files';
+import { defaultJoystick, TouchStick } from '../emulator/touch-stick';
 import { Video } from '../emulator/video';
 import { InsertedMedia } from '../emulator/media';
 import { changedSettings, scriptFile, type Medium } from '../emulator/script';
@@ -15,7 +16,7 @@ import { c64Keys, joystickKeys, mouseButtons, specialKeys } from './keys';
 import { noRoms, romSlots, type RomSlot } from './roms';
 import { loadRomsFirst, mediaFormat, storeSettings } from './workspace';
 
-export type Device = 'none' | 'mouse' | 'keys';
+export type Device = 'none' | 'mouse' | 'keys' | 'touch';
 export type Drive = {
     name: string, connected: boolean, hasRom: boolean, hasDisk: boolean, modified: boolean, protected: boolean,
     red: boolean, green: boolean, spinning: boolean, writing: boolean, track: number
@@ -82,7 +83,7 @@ export class C64 {
     message = $state('');                   // Shown in the status bar for a moment
     media = $state.raw<Medium[]>([]);       // All media that belong to the machine
     mouseCaptured = $state(false);
-    ports = $state<[Device, Device]>(['none', 'keys']);
+    ports = $state<[Device, Device]>(['none', defaultJoystick()]);
     error = $state('');
 
     suspended = false;                      // The user visits the hub
@@ -94,6 +95,7 @@ export class C64 {
     private canvas!: HTMLCanvasElement;
     private lastTick = 0;
     private pressed = new Set<string>();
+    private stick = new TouchStick(joystickKeys, (action) => this.core._triggerJoystick(this.ports.indexOf('touch'), action));
     private typed = '';                     // The key that is held down on the C64's keyboard
     private ready: Promise<void> = Promise.resolve();
     private frame = 0;
@@ -226,7 +228,7 @@ export class C64 {
         this.frameTimes = [];
         this.media = [];
         this.machine = undefined;
-        this.ports = ['none', 'keys'];
+        this.ports = ['none', defaultJoystick()];
         this.pressed.clear();
     }
 
@@ -904,6 +906,7 @@ export class C64 {
     // keyboard are left alone, unless the user has typed something else in the meantime.
     releaseKeys() {
         if (!this.loaded) return;
+        this.stick.release();
         const port = this.ports.indexOf('keys');
         for (const code of this.pressed) {
             if (port >= 0 && joystickKeys[code]) this.core._triggerJoystick(port, joystickKeys[code].release);
@@ -940,6 +943,10 @@ export class C64 {
         if (!this.ports.includes('mouse') && document.pointerLockElement === this.canvas) document.exitPointerLock();
     }
 
+    // The on-screen joystick. The directions are -1, 0, or 1.
+    moveStick(x: number, y: number) { if (this.loaded) this.stick.move(x, y); }
+    pressFire(down: boolean) { if (this.loaded) this.stick.press(down); }
+
     captureMouse() {
         if (this.poweredOn && this.ports.includes('mouse')) {
 
@@ -950,12 +957,12 @@ export class C64 {
 
     moveMouse(dx: number, dy: number) {
         const port = this.ports.indexOf('mouse');
-        if (this.mouseCaptured && port >= 0) this.core._moveMouse(port, dx, dy);
+        if (this.loaded && port >= 0) this.core._moveMouse(port, dx, dy);
     }
 
     mouseButton(button: number, down: boolean) {
         const port = this.ports.indexOf('mouse');
         const action = mouseButtons[button];
-        if (this.mouseCaptured && port >= 0 && action) this.core._triggerMouse(port, down ? action.press : action.release);
+        if (this.loaded && port >= 0 && action) this.core._triggerMouse(port, down ? action.press : action.release);
     }
 }

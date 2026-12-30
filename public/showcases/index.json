@@ -184,9 +184,10 @@
   "files": [
    "LICENSE.txt",
    "manifest.json",
+   "workspace/aros-20260820-ext.bin",
+   "workspace/aros-20260820-rom.bin",
    "workspace/config.retrosh",
    "workspace/df0.adf",
-   "workspace/kickslopstart-00-02-72.rom",
    "workspace/screenshot.png"
   ]
  },

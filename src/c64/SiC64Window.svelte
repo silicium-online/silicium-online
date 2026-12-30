@@ -6,6 +6,7 @@
     import type { Opened } from '../running.svelte';
     import SuDialog from '../sulfur/SuDialog.svelte';
     import { audio } from '../emulator/audio.svelte';
+    import SiTouchJoystick from '../emulator/SiTouchJoystick.svelte';
     import SiWindow from '../emulator/SiWindow.svelte';
     import SiC64Menu from './SiC64Menu.svelte';
     import SiC64Toolbar from './SiC64Toolbar.svelte';
@@ -77,7 +78,13 @@
         {#snippet menu()}<SiC64Menu />{/snippet}
         {#snippet toolbar()}<SiC64Toolbar />{/snippet}
         {#snippet statusBar()}<SiC64Statusbar />{/snippet}
-        {#snippet keyboard(width, height)}{#if visible && actions.showKeyboard}<SiC64Keyboard {width} {height} onclose={() => actions.showKeyboard = false} />{/if}{/snippet}
+        {#snippet input(width, height)}
+            {#if visible && actions.showKeyboard}
+                <SiC64Keyboard {width} {height} onclose={() => actions.showKeyboard = false} />
+            {:else if visible && c64.poweredOn && c64.ports.includes('touch')}
+                <SiTouchJoystick {width} {height} onmove={(x, y) => c64.moveStick(x, y)} onfire={(down) => c64.pressFire(down)} />
+            {/if}
+        {/snippet}
         <SiC64Canvas {machine} {snapshot} />
         {#if !c64.poweredOn && !c64.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
         {#if visible}<SiC64DropOverlay />{/if}

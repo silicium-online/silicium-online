@@ -10,7 +10,7 @@
     let { machine, snapshot }: { machine?: Machine, snapshot?: Snapshot } = $props();
 </script>
 
-<SiCanvas mouseCaptured={amiga.mouseCaptured}
+<SiCanvas mouseCaptured={amiga.mouseCaptured} touchable={amiga.poweredOn && amiga.ports.includes('mouse')}
           onopen={(canvas) => amiga.open(canvas, machine, snapshot)}
           onclose={() => amiga.close()}
           onresize={(w, h) => amiga.resize(w, h)}

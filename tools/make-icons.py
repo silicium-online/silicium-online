@@ -14,7 +14,7 @@ names = ['list', 'power', 'arrows-clockwise', 'play-circle', 'pause-circle', 'ch
          'gear', 'memory', 'circuitry', 'stack', 'trash', 'warning', 'x-circle',
          'app-window', 'question', 'tree-structure', 'gauge', 'sliders-horizontal', 'music-note', 'monitor', 'camera',
          'download-simple', 'upload-simple', 'flag-checkered', 'circle-half', 'keyboard', 'arrow-left', 'arrow-up',
-         'arrow-down', 'arrow-right', 'arrow-fat-up', 'arrow-fat-line-up', 'arrow-line-right']
+         'arrow-down', 'arrow-right', 'arrow-fat-up', 'arrow-fat-line-up', 'arrow-line-right', 'hand-tap']
 
 here = pathlib.Path(__file__).resolve().parent.parent
 source = pathlib.Path(sys.argv[1]) / 'Sulfur/resources/fonts/Phosphor.ttf'
@@ -37,6 +37,14 @@ options = subset.Options(layout_features=[], flavor='woff2')
 subsetter = subset.Subsetter(options)
 subsetter.populate(unicodes=[glyphs[n] for n in names])
 subsetter.subset(font)
+
+# Subsetting removes the invisible points at the left edge of the icons. Without them, the left margins of the font
+# are wrong, and the icons aren't centered.
+for name, (width, _) in list(font['hmtx'].metrics.items()):
+    glyph = font['glyf'][name]
+    glyph.recalcBounds(font['glyf'])
+    font['hmtx'][name] = (width, getattr(glyph, 'xMin', 0))
+
 try:
     import brotli
     font.flavor, target = 'woff2', 'icons.woff2'

@@ -4,6 +4,7 @@ import { audio } from '../emulator/audio.svelte';
 import { loadCore } from '../emulator/core';
 import { InsertedMedia } from '../emulator/media';
 import { scriptFile, type Medium } from '../emulator/script';
+import { defaultJoystick, TouchStick } from '../emulator/touch-stick';
 import { Video } from '../emulator/video';
 import { isWritable, library, snapshotsOf, type Machine } from '../hub/library.svelte';
 import { encode, manifestFile, snapshotFiles, snapshotFolder, type RVMFile, type Snapshot } from '../hub/rvm';
@@ -13,7 +14,7 @@ import { buttonKeys, fire, joystickKeys, keypadKeys, switches, switchKeys } from
 import { changedSetup, mediaFormat, storeSetup, type Setup } from './workspace';
 
 // The device of the user that operates a controller
-export type Input = 'none' | 'mouse' | 'keys';
+export type Input = 'none' | 'mouse' | 'keys' | 'touch';
 
 // The controllers that can be connected to the console (numbered as in ControlPortDevice)
 export const controllers = { none: 0, joystick: 1, paddles: 2, keypad: 3 };
@@ -65,7 +66,7 @@ export class Atari {
     message = $state('');                   // Shown in the status bar for a moment
     media = $state.raw<Medium[]>([]);       // All media that belong to the machine
     mouseCaptured = $state(false);
-    ports = $state<[Input, Input]>(['keys', 'none']);
+    ports = $state<[Input, Input]>([defaultJoystick(), 'none']);
     error = $state('');
 
     suspended = false;                      // The user visits the hub
@@ -77,6 +78,7 @@ export class Atari {
     private canvas!: HTMLCanvasElement;
     private lastTick = 0;
     private pressed = new Map<string, () => void>();        // The keys that are held down, and how to release them
+    private stick = new TouchStick(joystickKeys, (action) => this.triggerTouch(action));
     private ready: Promise<void> = Promise.resolve();
     private frame = 0;
     private timer = 0;
@@ -199,7 +201,7 @@ export class Atari {
         this.media = [];
         this.inserted = this.track([]);
         this.machine = undefined;
-        this.ports = ['keys', 'none'];
+        this.ports = [defaultJoystick(), 'none'];
         this.pressed.clear();
     }
 
@@ -751,6 +753,7 @@ export class Atari {
     // Browsers don't report the release of a key while another window is active
     releaseKeys() {
         if (!this.loaded) return;
+        this.stick.release();
         for (const [code, release] of [...this.pressed]) {
             this.pressed.delete(code);
             release();
@@ -767,6 +770,24 @@ export class Atari {
         if (input !== 'none' && this.ports[1 - port] === input) this.ports[1 - port] = 'none';
         this.ports[port] = input;
         if (!this.ports.includes('mouse') && document.pointerLockElement === this.canvas) document.exitPointerLock();
+    }
+
+    // The on-screen joystick. The directions are -1, 0, or 1.
+    moveStick(x: number, y: number) { if (this.loaded) this.stick.move(x, y); }
+    pressFire(down: boolean) { if (this.loaded) this.stick.press(down); }
+
+    private triggerTouch(action: number) {
+        const port = this.ports.indexOf('touch') as 0 | 1;
+        if (!this.touchesPaddle) this.core._triggerJoystick(port, action);
+        else if (action === fire.press || action === fire.release) this.core._pressPaddle(port, 0, action === fire.press ? 1 : 0);
+    }
+
+    // Tells if the on-screen joystick controls a paddle
+    get touchesPaddle() { return this.ports.includes('touch') && this.controller(this.ports.indexOf('touch') as 0 | 1) === controllers.paddles; }
+
+    // 200 points turn the knob from one end to the other
+    turnStick(dx: number) {
+        if (this.loaded && this.touchesPaddle && !this.paused) this.core._movePaddle(this.ports.indexOf('touch'), 0, dx / 100);
     }
 
     captureMouse() {

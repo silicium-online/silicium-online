@@ -11,7 +11,8 @@
     const devices: { device: Device, name: string, icon: Icon }[] = [
         { device: 'none', name: 'None', icon: 'prohibit' },
         { device: 'mouse', name: 'Mouse', icon: 'mouse-simple' },
-        { device: 'keys', name: 'Cursor Keys and Space Bar', icon: 'joystick' }
+        { device: 'keys', name: 'Cursor Keys and Space Bar', icon: 'joystick' },
+        { device: 'touch', name: 'On-Screen Joystick', icon: 'hand-tap' }
     ];
     const deviceItems = (port: 0 | 1) => devices.map(({ device, name, icon }) =>
         ({ text: name, icon, checked: c64.ports[port] === device, action: () => c64.connect(port, device) }));

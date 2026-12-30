@@ -53,6 +53,7 @@ export const icons = {
     'arrow-fat-up': '\ue52e',
     'arrow-fat-line-up': '\ue522',
     'arrow-line-right': '\ue064',
+    'hand-tap': '\uec90',
 };
 
 export type Icon = keyof typeof icons;

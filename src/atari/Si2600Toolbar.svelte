@@ -12,7 +12,8 @@
     const inputs: { input: Input, name: string, icon: Icon }[] = [
         { input: 'none', name: 'None', icon: 'prohibit' },
         { input: 'mouse', name: 'Mouse', icon: 'mouse-simple' },
-        { input: 'keys', name: 'Cursor Keys and Space Bar', icon: 'joystick' }
+        { input: 'keys', name: 'Cursor Keys and Space Bar', icon: 'joystick' },
+        { input: 'touch', name: 'On-Screen Joystick', icon: 'hand-tap' }
     ];
     const inputItems = (port: 0 | 1) => inputs.map(({ input, name, icon }) =>
         ({ text: name, icon, checked: atari.ports[port] === input, action: () => atari.connect(port, input) }));

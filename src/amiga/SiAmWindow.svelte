@@ -6,6 +6,7 @@
     import type { Opened } from '../running.svelte';
     import SuDialog from '../sulfur/SuDialog.svelte';
     import { audio } from '../emulator/audio.svelte';
+    import SiTouchJoystick from '../emulator/SiTouchJoystick.svelte';
     import SiWindow from '../emulator/SiWindow.svelte';
     import SiAmMenu from './SiAmMenu.svelte';
     import SiAmToolbar from './SiAmToolbar.svelte';
@@ -72,7 +73,13 @@
         {#snippet menu()}<SiAmMenu />{/snippet}
         {#snippet toolbar()}<SiAmToolbar />{/snippet}
         {#snippet statusBar()}<SiAmStatusbar />{/snippet}
-        {#snippet keyboard(width, height)}{#if visible && actions.showKeyboard}<SiAmKeyboard {width} {height} onclose={() => actions.showKeyboard = false} />{/if}{/snippet}
+        {#snippet input(width, height)}
+            {#if visible && actions.showKeyboard}
+                <SiAmKeyboard {width} {height} onclose={() => actions.showKeyboard = false} />
+            {:else if visible && amiga.poweredOn && amiga.ports.includes('touch')}
+                <SiTouchJoystick {width} {height} onmove={(x, y) => amiga.moveStick(x, y)} onfire={(down) => amiga.pressFire(down)} />
+            {/if}
+        {/snippet}
         <SiAmCanvas {machine} {snapshot} />
         {#if !amiga.poweredOn}
             {#if !machine}<SiAmStart />{:else if !amiga.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}

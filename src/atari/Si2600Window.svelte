@@ -6,6 +6,7 @@
     import type { Opened } from '../running.svelte';
     import SuDialog from '../sulfur/SuDialog.svelte';
     import { audio } from '../emulator/audio.svelte';
+    import SiTouchJoystick from '../emulator/SiTouchJoystick.svelte';
     import SiWindow from '../emulator/SiWindow.svelte';
     import Si2600Menu from './Si2600Menu.svelte';
     import Si2600Toolbar from './Si2600Toolbar.svelte';
@@ -70,6 +71,12 @@
         {#snippet menu()}<Si2600Menu />{/snippet}
         {#snippet toolbar()}<Si2600Toolbar />{/snippet}
         {#snippet statusBar()}<Si2600Statusbar />{/snippet}
+        {#snippet input(width, height)}
+            {#if visible && atari.poweredOn && atari.ports.includes('touch')}
+                <SiTouchJoystick {width} {height} onmove={(x, y) => atari.moveStick(x, y)} onfire={(down) => atari.pressFire(down)}
+                                 onturn={atari.touchesPaddle ? (dx) => atari.turnStick(dx) : undefined} />
+            {/if}
+        {/snippet}
         <Si2600Canvas {machine} {snapshot} />
         {#if !atari.poweredOn && !atari.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
         {#if visible}<Si2600DropOverlay />{/if}

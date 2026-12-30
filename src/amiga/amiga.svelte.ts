@@ -2,6 +2,7 @@
 
 import { fetchBytes, loadCore } from '../emulator/core';
 import { saveFile } from '../emulator/files';
+import { defaultJoystick, TouchStick } from '../emulator/touch-stick';
 import { Video } from '../emulator/video';
 import { audio } from '../emulator/audio.svelte';
 import type { AmigaCore } from './core';
@@ -16,7 +17,7 @@ import { aros, isBundled, type BundledRom } from './roms';
 import { visibleArea, type Viewport } from './cutout';
 import { amigaKeys, joystickKeys, mouseButtons } from './keys';
 
-export type Device = 'none' | 'mouse' | 'keys';
+export type Device = 'none' | 'mouse' | 'keys' | 'touch';
 export type Disk = { name: string, data: Uint8Array };
 export type Drive = { name: string, connected: boolean, hasDisk: boolean, modified: boolean, protected: boolean, motor: boolean, writing: boolean, track: number };
 
@@ -77,7 +78,7 @@ export class Amiga {
     restored = $state(false);               // The disks and settings come from a snapshot
     message = $state('');                   // Shown in the status bar for a moment
     mouseCaptured = $state(false);
-    ports = $state<[Device, Device]>(['mouse', 'keys']);
+    ports = $state<[Device, Device]>(['mouse', defaultJoystick()]);
     error = $state('');
 
     suspended = false;                      // The user visits the hub
@@ -92,6 +93,7 @@ export class Amiga {
     private hardDriveMask = 0;
     private lastTick = 0;
     private pressed = new Set<string>();
+    private stick = new TouchStick(joystickKeys, (action) => this.core._triggerJoystick(this.ports.indexOf('touch'), action));
     private ready: Promise<void> = Promise.resolve();
     private frame = 0;
     private timer = 0;
@@ -230,7 +232,7 @@ export class Amiga {
         this.pending = undefined;
         this.showMessage('');
         this.machine = undefined;
-        this.ports = ['mouse', 'keys'];
+        this.ports = ['mouse', defaultJoystick()];
         this.pressed.clear();
     }
 
@@ -876,6 +878,7 @@ export class Amiga {
     // keyboard, such as Caps Lock, are left alone.
     releaseKeys() {
         if (!this.loaded) return;
+        this.stick.release();
         const port = this.ports.indexOf('keys');
         for (const code of this.pressed) {
             if (port >= 0 && joystickKeys[code]) this.core._triggerJoystick(port, joystickKeys[code].release);
@@ -903,6 +906,10 @@ export class Amiga {
         if (!this.ports.includes('mouse') && document.pointerLockElement === this.canvas) document.exitPointerLock();
     }
 
+    // The on-screen joystick. The directions are -1, 0, or 1.
+    moveStick(x: number, y: number) { if (this.loaded) this.stick.move(x, y); }
+    pressFire(down: boolean) { if (this.loaded) this.stick.press(down); }
+
     captureMouse() {
         if (this.poweredOn && this.ports.includes('mouse')) {
 
@@ -913,12 +920,12 @@ export class Amiga {
 
     moveMouse(dx: number, dy: number) {
         const port = this.ports.indexOf('mouse');
-        if (this.mouseCaptured && port >= 0) this.core._moveMouse(port, dx, dy);
+        if (this.loaded && port >= 0) this.core._moveMouse(port, dx, dy);
     }
 
     mouseButton(button: number, down: boolean) {
         const port = this.ports.indexOf('mouse');
         const action = mouseButtons[button];
-        if (this.mouseCaptured && port >= 0 && action) this.core._triggerMouse(port, down ? action.press : action.release);
+        if (this.loaded && port >= 0 && action) this.core._triggerMouse(port, down ? action.press : action.release);
     }
 }

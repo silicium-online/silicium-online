@@ -2,9 +2,11 @@
 <script lang="ts">
     import { onMount, untrack } from 'svelte';
     import { preferences } from '../preferences.svelte';
+    import { TouchMouse } from './touch-mouse';
 
-    let { mouseCaptured, onopen, onclose, onresize, oncapture, oncapturechange, onmousebutton, onmousemove }: {
+    let { mouseCaptured, touchable = false, onopen, onclose, onresize, oncapture, oncapturechange, onmousebutton, onmousemove }: {
         mouseCaptured: boolean,
+        touchable?: boolean,                                // The fingers move the mouse
         onopen: (canvas: HTMLCanvasElement) => void,
         onclose: () => void,
         onresize: (width: number, height: number) => void,
@@ -48,7 +50,7 @@
 
     function onpointerlockchange() {
         const captured = document.pointerLockElement === canvas;
-        if (!captured) for (const button of [0, 1, 2]) onmousebutton(button, false);
+        if (!captured && mouseCaptured) for (const button of [0, 1, 2]) onmousebutton(button, false);
         oncapturechange(captured);
     }
 
@@ -56,11 +58,21 @@
         if (mouseCaptured) onmousebutton(e.button, true); else oncapture();
         e.preventDefault();
     }
+
+    const touch = new TouchMouse((dx, dy) => onmousemove(dx, dy), (button, down) => onmousebutton(button, down));
+
+    function onpointerdown(e: PointerEvent & { currentTarget: HTMLElement }) {
+        if (!touchable || e.pointerType !== 'touch') return;
+        e.preventDefault();                                 // Otherwise, a mouse event follows
+        e.currentTarget.setPointerCapture(e.pointerId);
+        touch.down(e);
+    }
 </script>
 
-<div class="absolute inset-0 flex items-center justify-center overflow-hidden bg-black" bind:this={area}>
+<div class="absolute inset-0 flex items-center justify-center overflow-hidden bg-black {touchable ? 'touch-none' : ''}" role="presentation" bind:this={area}
+     {onpointerdown} onpointermove={(e) => touch.move(e)} onpointerup={(e) => touch.up(e)} onpointercancel={(e) => touch.up(e, true)}>
     <canvas bind:this={canvas} class="shrink-0" style:width="{width}px" style:height="{height}px" {onmousedown}
-            onmouseup={(e) => onmousebutton(e.button, false)}
-            onmousemove={(e) => onmousemove(e.movementX, e.movementY)}
+            onmouseup={(e) => { if (mouseCaptured) onmousebutton(e.button, false); }}
+            onmousemove={(e) => { if (mouseCaptured) onmousemove(e.movementX, e.movementY); }}
             oncontextmenu={(e) => e.preventDefault()}></canvas>
 </div>

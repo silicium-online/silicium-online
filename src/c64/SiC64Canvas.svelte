@@ -10,7 +10,7 @@
     let { machine, snapshot }: { machine?: Machine, snapshot?: Snapshot } = $props();
 </script>
 
-<SiCanvas mouseCaptured={c64.mouseCaptured}
+<SiCanvas mouseCaptured={c64.mouseCaptured} touchable={c64.poweredOn && c64.ports.includes('mouse')}
           onopen={(canvas) => c64.open(canvas, machine, snapshot)}
           onclose={() => c64.close()}
           onresize={(w, h) => c64.resize(w, h)}
