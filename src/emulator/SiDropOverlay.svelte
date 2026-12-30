@@ -1,6 +1,7 @@
 <!-- Shows the drop zones while a file is dragged over the page (see DropOverlay.qml) -->
 <script lang="ts">
     import { fly } from 'svelte/transition';
+    import { actions as hub } from '../hub/HubActions.svelte';
 
     let { zones, enabled = true, ondropped }: {
         zones: { id: string, text: string, image: string }[],
@@ -17,7 +18,7 @@
     function ondragover(e: DragEvent) {
         if (!e.dataTransfer?.types.includes('Files')) return;
         e.preventDefault();
-        if (!enabled) return;
+        if (!enabled || hub.showSettings) return;
         active = !isOutside(e);
         zone = (e.target as Element).closest?.<HTMLElement>('[data-zone]')?.dataset.zone;
     }

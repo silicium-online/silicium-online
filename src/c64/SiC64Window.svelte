@@ -5,6 +5,7 @@
     import { router } from '../router.svelte';
     import type { Opened } from '../running.svelte';
     import SuDialog from '../sulfur/SuDialog.svelte';
+    import { actions as hub } from '../hub/HubActions.svelte';
     import { audio } from '../emulator/audio.svelte';
     import SiTouchJoystick from '../emulator/SiTouchJoystick.svelte';
     import SiWindow from '../emulator/SiWindow.svelte';
@@ -43,7 +44,7 @@
         if (uselessDisk >= 0 && !untrack(() => actions.showSettings)) untrack(() => actions.checkDrive(uselessDisk));
     });
 
-    const dialogOpen = $derived(!!actions.request || !!c64.error || actions.showAbout || actions.showSettings);
+    const dialogOpen = $derived(!!actions.request || !!c64.error || actions.showAbout || actions.showSettings || hub.showSettings);
 
     function onkey(e: KeyboardEvent, down: boolean) {
 
@@ -101,7 +102,7 @@
 {#if c64.error}
     <SuDialog title="Something went wrong" text={c64.error} image={help} onclose={() => c64.error = ''} />
 {:else if actions.request}
-    <SuDialog title={actions.request.title} text={(visible ? '' : `${machine?.manifest.name} is still open and has to be closed first. `) + actions.request.text} image={help} okLabel={actions.request.okLabel} otherLabel={actions.request.otherLabel} cancelable
+    <SuDialog title={actions.request.title} text={(visible ? '' : `${machine?.manifest.name} is about to be closed. `) + actions.request.text} image={help} okLabel={actions.request.okLabel} otherLabel={actions.request.otherLabel} cancelable
               onaccept={actions.request.accept} onother={actions.request.other} onclose={() => actions.request = null} />
 {:else if actions.showAbout}
     <SuDialog title="Silicium Online" text={'An early version.\n\nCopyright (C) Dirk W. Hoffmann'} image={icon} onclose={() => actions.showAbout = false} />

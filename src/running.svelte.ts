@@ -134,6 +134,26 @@ class Running {
         opened.unlock();
     }
 
+    // Only the tab in which a machine is open can power it off
+    canPowerOff(machine: Machine | undefined) { return !!machine && (this.openedOf(machine)?.state ?? 'off') !== 'off'; }
+
+    // Saves the changes and closes the machine. If it is on the screen, it makes way for the hub.
+    async powerOff(machine: Machine) {
+
+        const opened = this.openedOf(machine);
+        if (!opened || this.busy) return;
+        this.busy = true;
+        try {
+            await this.close(opened, () => {
+                if (!isHub(router.path) && !this.current) {
+                    library.selected = machine.key;
+                    router.commit('#/');
+                }
+            });
+        } catch (e) { library.error = (e as Error).message; }
+        this.busy = false;
+    }
+
     async remove(machine: Machine) {
         const opened = this.openedOf(machine);
         if (opened) {
@@ -189,7 +209,7 @@ class Running {
         // The visible machine doesn't count if it is closed anyway
         const remaining = this.machines.filter((opened) => opened !== visible || opened.machine && opened.state !== 'off');
         if (!replaced && remaining.length >= maxMachines) {
-            library.error = `You can keep up to ${maxMachines} machines open. To close one of them, switch it off and go back to the hub.`;
+            library.error = `You can keep up to ${maxMachines} machines open. Power one off in the sidebar first.`;
             return router.stay();
         }
 

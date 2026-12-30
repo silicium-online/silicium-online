@@ -5,6 +5,7 @@
     import { router } from '../router.svelte';
     import type { Opened } from '../running.svelte';
     import SuDialog from '../sulfur/SuDialog.svelte';
+    import { actions as hub } from '../hub/HubActions.svelte';
     import { audio } from '../emulator/audio.svelte';
     import SiTouchJoystick from '../emulator/SiTouchJoystick.svelte';
     import SiWindow from '../emulator/SiWindow.svelte';
@@ -38,7 +39,7 @@
     // The address in the browser must be right while the user answers a question
     $effect(() => { if (actions.request) router.stay(); });
 
-    const dialogOpen = $derived(!!actions.request || !!amiga.error || actions.showAbout || actions.showSettings);
+    const dialogOpen = $derived(!!actions.request || !!amiga.error || actions.showAbout || actions.showSettings || hub.showSettings);
 
     function onkey(e: KeyboardEvent, down: boolean) {
 
@@ -98,7 +99,7 @@
 {#if amiga.error}
     <SuDialog title="Something went wrong" text={amiga.error} image={help} onclose={() => amiga.error = ''} />
 {:else if actions.request}
-    <SuDialog title={actions.request.title} text={(visible ? '' : `${machine?.manifest.name} is still open and has to be closed first. `) + actions.request.text} image={help} okLabel={actions.request.okLabel} otherLabel={actions.request.otherLabel} cancelable
+    <SuDialog title={actions.request.title} text={(visible ? '' : `${machine?.manifest.name} is about to be closed. `) + actions.request.text} image={help} okLabel={actions.request.okLabel} otherLabel={actions.request.otherLabel} cancelable
               onaccept={actions.request.accept} onother={actions.request.other} onclose={() => actions.request = null} />
 {:else if actions.showAbout}
     <SuDialog title="Silicium Online" text={'An early version.\n\nCopyright (C) Dirk W. Hoffmann'} image={icon} onclose={() => actions.showAbout = false} />

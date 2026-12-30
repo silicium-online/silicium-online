@@ -12,7 +12,7 @@
 <div class="flex items-center justify-between">
     <div class="flex gap-1">
         <!-- On a phone, the row is too narrow for all buttons. The menus offer the same. -->
-        <div class="@max-[256px]:hidden"><SuBarGroup><SuBarButton symbol="gear" text="Settings" enabled={atari.loaded && !atari.starting} onclick={() => actions.showSettings = true} /></SuBarGroup></div>
+        <div class="@max-[256px]:hidden"><SuBarGroup><SuBarButton symbol="sliders-horizontal" text="Machine Settings" enabled={atari.loaded && !atari.starting} onclick={() => actions.showSettings = true} /></SuBarGroup></div>
         <div class="@max-[400px]:hidden"><SuBarGroup><SuBarButton symbol="folder-open" text="Attach Cartridge" onclick={() => actions.choose()} /></SuBarGroup></div>
     </div>
     <SuBarGroup>

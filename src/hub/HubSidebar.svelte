@@ -24,6 +24,7 @@
     let collapsed = $state<Record<string, boolean>>({});
     let menu = $state.raw<{ machine: Machine, snapshot?: Snapshot, x: number, y: number } | null>(null);
     let list: HTMLElement;
+    let isTouch = false;                        // The status icon is touched with a finger
 
     // The arrow keys and the return key work as soon as the hub appears
     $effect(() => {
@@ -51,7 +52,7 @@
         e.preventDefault();
 
         // Leave enough space for the menu
-        menu = { machine, snapshot, x: Math.min(e.clientX, innerWidth - 170), y: Math.min(e.clientY, innerHeight - 170) };
+        menu = { machine, snapshot, x: Math.min(e.clientX, innerWidth - 170), y: Math.min(e.clientY, innerHeight - 200) };
     }
 
     function onkeydown(e: KeyboardEvent) {
@@ -129,7 +130,18 @@
             {const status = $derived(running.stateOf(machine))}
             {#if status && status.state !== 'off'}
                 {const text = $derived(leds[status.state].text + (status.isHere ? '' : ' in another tab'))}
-                <img src={leds[status.state].image} alt={text} title={text} class="size-4 shrink-0">
+                {#if status.isHere}
+                    <!-- Turns into a power button under the mouse. A finger could hit it by accident and opens the menu instead. -->
+                    <button tabindex="-1" class="group -mr-1 flex h-6.5 w-6 shrink-0 items-center justify-center" aria-label="{text}, Power Off"
+                            onmousedown={(e) => e.preventDefault()} onpointerdown={(e) => isTouch = e.pointerType === 'touch'}
+                            ondblclick={(e) => e.stopPropagation()}
+                            onclick={(e) => { e.stopPropagation(); isTouch ? openMenu(e, machine) : running.powerOff(machine); }}>
+                        <img src={leds[status.state].image} alt={text} title={text} class="size-4 group-hover:hidden">
+                        <span class="hidden group-hover:flex" title="Power Off"><SuSymbol symbol="power" size={16} /></span>
+                    </button>
+                {:else}
+                    <img src={leds[status.state].image} alt={text} title={text} class="size-4 shrink-0">
+                {/if}
             {/if}
         {/if}
     </div>

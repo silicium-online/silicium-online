@@ -1,6 +1,6 @@
-<!-- The row at the top of the page. The left part belongs to the sidebar and is as wide. It tells what is on the screen and
-     contains the button for the info view. The right part shows the icons,
-     the menus, or a burger button that switches between both (see AppearancePrefs.svelte). -->
+<!-- The row at the top of the page. The left part belongs to the sidebar and is as wide. It contains the buttons for the
+     info view and the general settings. The right part shows the icons, the menus, or a burger button that switches
+     between both (see AppearancePrefs.svelte). -->
 <script lang="ts">
     import type { Snippet } from 'svelte';
     import SuBarGroup from './sulfur/SuBarGroup.svelte';
@@ -14,9 +14,6 @@
         menu: Snippet, toolbar: Snippet, buttons?: Snippet,         // The buttons are always shown on the very right
         showToolbar?: boolean                                       // If not set, the row is hidden as a whole
     } = $props();
-
-    const titles = { AMIGA: 'Commodore Amiga', C64: 'Commodore 64', ATARI2600: 'Atari 2600' };
-    const title = $derived(running.visible ? titles[running.visible.platform] : 'Silicium');
 
     const controls = $derived(preferences.appearance.controls);
     const showsMenu = $derived(controls === 'menus' || controls === 'combined' && layout.showsMenu);
@@ -34,12 +31,11 @@
                 {/if}
             </SuBarGroup>
             {#if layout.showSidebar}
-                <div class="ml-1">
+                <div class="ml-1 flex gap-1">
                     <SuBarGroup><SuBarButton symbol="info" text="Info" enabled={actions.canShowInfo} checked={actions.showInfo && actions.canShowInfo}
                                              onclick={() => actions.showInfo = !actions.showInfo} /></SuBarGroup>
+                    <SuBarGroup><SuBarButton symbol="gear" text="Settings" onclick={() => actions.showSettings = true} /></SuBarGroup>
                 </div>
-                <!-- There is no space for the title on a phone -->
-                <span class="ml-3 min-w-0 text-[14px] truncate font-bold max-sm:hidden">{title}</span>
             {/if}
         </div>
         <div class="flex min-w-0 flex-1 items-center gap-1 py-2 pr-2 {layout.showSidebar ? 'pl-1 sm:pl-2' : 'pl-1'}">

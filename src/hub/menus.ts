@@ -11,6 +11,7 @@ export function machineItems(machine: Machine | undefined): MenuItem[] {
     const usable = !!machine && !machine.damage;
     return [
         { text: running.is(machine) ? 'Resume' : 'Start', enabled: usable && !running.isShown(machine), action: () => actions.start(machine) },
+        { text: 'Power Off', enabled: running.canPowerOff(machine), action: () => running.powerOff(machine!) },
         { text: 'Open in New Tab', enabled: usable && !running.is(machine), action: () => actions.openInNewTab(machine!) },
         separator,
         { text: 'Rename', enabled: !!machine && isWritable(machine), action: () => actions.rename(machine!) },

@@ -9,7 +9,7 @@
 
 <div class="flex items-center justify-between">
     <div class="flex gap-1">
-        <SuBarGroup><SuBarButton symbol="gear" text="Settings" enabled={c64.loaded && !c64.starting} onclick={() => actions.showSettings = true} /></SuBarGroup>
+        <SuBarGroup><SuBarButton symbol="sliders-horizontal" text="Machine Settings" enabled={c64.loaded && !c64.starting} onclick={() => actions.showSettings = true} /></SuBarGroup>
         <!-- On a phone, the row is too narrow for all buttons. The menus offer the same. -->
         <div class="@max-[334px]:hidden"><SuBarGroup><SuBarButton symbol="folder-open" text="Insert Medium" onclick={() => actions.choose()} /></SuBarGroup></div>
     </div>
