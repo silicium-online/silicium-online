@@ -5,9 +5,9 @@
     import type { Icon } from './icons';
     import type { MenuItem } from './menu';
 
-    let { symbol, angle = 0, text, enabled = true, checked = false, items, right = false, onclick }: {
+    let { symbol, angle = 0, text, enabled = true, checked = false, items, right = false, tooltip = true, onclick }: {
         symbol: Icon, angle?: number, text: string, enabled?: boolean, checked?: boolean, items?: MenuItem[],
-        right?: boolean, onclick?: () => void } = $props();
+        right?: boolean, tooltip?: boolean, onclick?: () => void } = $props();
 
     let open = $state(false);
     let root: HTMLElement;
@@ -25,7 +25,7 @@
     </button>
     {#if open && items}
         <SuMenu {items} {right} onclose={() => open = false} />
-    {:else}
+    {:else if tooltip}
         <!-- The tooltip (SuToolTip) -->
         <div class="bg-background border-background-border text-small pointer-events-none absolute top-full z-40 mt-1 rounded-su border p-2
                     whitespace-nowrap opacity-0 shadow transition-opacity group-hover:opacity-100 group-hover:delay-500 {right ? 'right-0' : 'left-0'}">{text}</div>

@@ -48,6 +48,7 @@
         <div class="flex gap-1">
             <SuBarGroup><SuBarButton symbol="gear" text="Settings" onclick={() => actions.showSettings = true} /></SuBarGroup>
             <SuBarGroup><SuBarButton symbol="plus" text="New Virtual Machine" checked={actions.showAssistant} onclick={() => actions.toggleAssistant()} /></SuBarGroup>
+            <SuBarGroup><SuBarButton symbol="folder-open" text="New from File" onclick={() => actions.chooseMedia()} /></SuBarGroup>
             <SuBarGroup><SuBarButton symbol="info" text="Info" enabled={actions.canShowInfo} checked={actions.showInfo && actions.canShowInfo}
                                      onclick={() => actions.showInfo = !actions.showInfo} /></SuBarGroup>
         </div>

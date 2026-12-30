@@ -42,8 +42,8 @@
     @media (prefers-color-scheme: dark) { [data-color-scheme=system] & { @slot; } }
 }
 
-/* Applies to toolbars with small icons */
-@custom-variant small ([data-toolbar=small] &);
+/* Applies to toolbars with small icons. Elements inside 'data-toolbar=large' always have large ones. */
+@custom-variant small ([data-toolbar=small] &:not([data-toolbar=large] *));
 
 @layer base {
     html, body, #app { height: 100%; overflow: hidden; }
