@@ -68,7 +68,7 @@ class Running {
     private busy = false;
     private restarts = false;           // The next machine is started again, even if it is open
     private count = 0;
-    private selection = '';             // Selected in the hub as soon as the emulator has made way for it
+    private selection?: string;         // Selected in the hub as soon as the emulator has made way for it. May be empty.
 
     constructor() {
 
@@ -110,17 +110,17 @@ class Running {
         if (target === router.path) void this.change(target); else router.open(target);
     }
 
-    // Called when a machine or a snapshot has been clicked in the sidebar. Open machines continue, all others are shown in the hub.
+    // Called when a machine or a snapshot has been clicked in the sidebar. Open machines continue, all others are shown in
+    // the hub. The machine on the screen is paused and makes way for the start screen.
     select(key: string) {
 
         const opened = this.machines.find(({ machine }) => machine?.key === key);
-        if (opened) {
-            if (opened === this.visible) return;
+        if (opened && opened !== this.visible) {
             audio.prepare();
             return router.open(opened.path);
         }
         if (!this.isVisible) { library.selected = key; return; }
-        this.selection = key;
+        this.selection = opened ? '' : key;
         router.open('#/');
     }
 
@@ -157,13 +157,13 @@ class Running {
     private async go(target: string) {
 
         const { visible, selection, restarts } = this;
-        this.selection = '';
+        this.selection = undefined;
         this.restarts = false;
 
         if (isHub(target)) {
             if (!visible) return router.commit(target);
             return this.hide(visible, () => {
-                if (selection) library.selected = selection;
+                if (selection !== undefined) library.selected = selection;
                 else if (visible.machine && this.is(visible.machine)) library.selected = visible.machine.key;
                 router.commit(target);
             });
