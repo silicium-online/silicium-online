@@ -83,6 +83,8 @@
             { text: 'Detach Cartridge', enabled: c64.hasCartridge, action: () => c64.detachCartridge() }
         ] },
         { title: 'Keyboard', items: [
+            { text: 'Virtual Keyboard', checked: actions.showKeyboard, action: () => actions.showKeyboard = !actions.showKeyboard },
+            separator,
             { text: 'COMMODORE', enabled: on, action: () => c64.typeKeys('commodore') },
             { text: 'RUNSTOP', enabled: on, action: () => c64.typeKeys('runStop') },
             { text: 'RESTORE', enabled: on, action: () => c64.typeKeys('restore') },
@@ -93,7 +95,7 @@
             { text: 'Load First File', enabled: on, action: () => c64.typeText('load "*",8,1:\n') },
             { text: 'Run', enabled: on, action: () => c64.typeText('run:\n') },
             separator,
-            { text: 'Reset Keyboard Matrix', enabled: on, action: () => c64.releaseKeys() }
+            { text: 'Reset Keyboard Matrix', enabled: on, action: () => c64.resetKeyboard() }
         ] }
     ]);
 </script>

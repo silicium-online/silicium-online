@@ -32,6 +32,7 @@ not apply to them.
 
 | Component | Copyright | License | Remarks |
 |---|---|---|---|
+| [C64 Pro Mono](http://style64.org/c64-truetype/license) | Copyright (C) 2010-2014 Style | Style's own license | The unmodified font may be embedded in web pages and included in software that is free of charge. The font must not be sold or be a part of a font collection. |
 | [DejaVu](https://dejavu-fonts.github.io) | Copyright (c) 2003 by Bitstream, Inc.<br>Copyright (c) 2006 by Tavmjong Bah | [Bitstream Vera license](licenses/DejaVu.txt) | Only contains the Latin characters. |
 | [Phosphor Icons](https://phosphoricons.com) | Copyright (c) 2020-2021 Phosphor Icons | [MIT](licenses/MIT.txt) | Only contains the icons used by the page. |
 | [Saira Stencil](https://github.com/Omnibus-Type/Saira) | Copyright 2020 The Saira Project Authors | [OFL-1.1](licenses/OFL-1.1.txt) | Only contains the Latin characters. |

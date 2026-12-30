@@ -3,8 +3,8 @@
     import SuSymbol from '../sulfur/SuSymbol.svelte';
     import type { Icon } from '../sulfur/icons';
 
-    let { label, vertical = false, symbol, image, x, y, width, height, notch, down, onpress, onrelease, ontoggle }: {
-        label: string, vertical?: boolean, symbol?: Icon, image?: string,
+    let { label, name = label, vertical = false, font, symbol, image, x, y, width, height, notch, down, onpress, onrelease, ontoggle }: {
+        label: string, name?: string, vertical?: boolean, font?: string, symbol?: Icon, image?: string,
         x: number, y: number, width: number, height: number,
         notch?: { width: number, height: number, atBottom: boolean },
         down: boolean,
@@ -20,7 +20,7 @@
     // The largest font that fits
     const fontSize = $derived.by(() => {
         const space = (vertical ? height : width) - 5;
-        const length = 0.62 * Math.max(...label.split('\n').map((line) => line.length));
+        const length = 0.72 * Math.max(...label.split('\n').map((line) => line.length));
         return (label.includes('\n') ? [10] : [13, 11, 10]).find((size) => size * length <= space) ?? space / length;
     });
 
@@ -54,10 +54,10 @@
     }
 </script>
 
-<button tabindex="-1" aria-label={label.replace('\n', ' ') || 'Space'} aria-pressed={pressed} {onpointerdown} {onlostpointercapture}
+<button tabindex="-1" aria-label={name.replace('\n', ' ') || 'Space'} aria-pressed={pressed} {onpointerdown} {onlostpointercapture}
         class="absolute flex touch-none items-center justify-center leading-none whitespace-pre
                {pressed ? 'text-accent-text' : ''} {notch ? '' : pressed ? 'su-bezel su-fill-accent-down' : 'su-bezel su-fill'}"
-        style:left="{x}px" style:top="{y}px" style:width="{width}px" style:height="{height}px" style:font-size="{fontSize}px">
+        style:left="{x}px" style:top="{y}px" style:width="{width}px" style:height="{height}px" style:font-size="{fontSize}px" style:font-family={font}>
     {#if notch}
         <svg class="absolute inset-0 size-full drop-shadow-[1px_1px_0.5px_#00000040]" aria-hidden="true">
             <linearGradient {id} x2="0" y2="1">

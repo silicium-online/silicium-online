@@ -526,6 +526,15 @@ EMSCRIPTEN_KEEPALIVE void releaseKeys()
     guarded([] { emu->keyboard.releaseAll(); });
 }
 
+// Returns the keys that are held down (one bit for each of the 66 keys)
+EMSCRIPTEN_KEEPALIVE const u32 *getKeys()
+{
+    static u32 keys[3];
+    for (auto &bits : keys) bits = 0;
+    for (int i = 0; i < 66; i++) if (emu->keyboard.isPressed(C64Key(isize(i)))) keys[i / 32] |= 1u << (i % 32);
+    return keys;
+}
+
 // Presses all keys that are needed for a character. Returns false if the C64 doesn't have it.
 EMSCRIPTEN_KEEPALIVE bool pressCharacter(int c)
 {

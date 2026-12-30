@@ -27,6 +27,7 @@ class Actions {
     showSettings = $state(false);
     settingsPage = $state(0);                       // The window opens with the page that was shown last
     showAbout = $state(false);
+    showKeyboard = $state(false);
     fullscreen = $state(false);
     private statusBar = $state<boolean>();          // Set if the user has shown or hidden the status bar
     request = $state<Request | null>(null);         // The question the user has to answer

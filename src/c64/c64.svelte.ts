@@ -67,6 +67,7 @@ class C64 {
     drives = $state([emptyDrive(), emptyDrive()]);
     tape = $state(emptyTape());
     hasCartridge = $state(false);
+    keysDown = $state.raw<number[]>([]);    // The keys that are held down
 
     // The settings, updated after each change
     config = $state.raw({} as Record<Option, number>);
@@ -182,6 +183,7 @@ class C64 {
         this.mhz = this.lastTick = this.refreshRate = 0;
         this.drives = [emptyDrive(), emptyDrive()];
         this.tape = emptyTape();
+        this.keysDown = [];
         this.savedWarpLine = '';
         this.inserted = this.track([]);
         this.pal = this.original = undefined;
@@ -234,6 +236,7 @@ class C64 {
         this.frame = requestAnimationFrame(this.tick);
         this.measureRefreshRate(now - this.lastTick);
         this.lastTick = now;
+        this.updateKeys();
         if (this.poweredOn && !this.pending || this.showsNoise) this.video.draw();
         if (this.poweredOn || this.starting) this.core._wakeUp();
     };
@@ -664,7 +667,7 @@ class C64 {
                 if (session !== this.session) return;
                 this.updateStatus();
                 if (!this.poweredOn) this.check(core._run());
-                this.releaseKeys();
+                this.resetKeyboard();
                 this.passText(folder + path, (name) => {
                     this.pass(data, (ptr, size) => core._writeFile(name, ptr, size));
                     this.check(core._restoreSnapshot(name));
@@ -851,12 +854,34 @@ class C64 {
         return true;
     }
 
-    // Browsers don't report the release of a key while another window is active
+    // Presses or releases a key of the C64. The emulator does this a moment later (see keysDown).
+    pressKey(nr: number, down: boolean) {
+        if (this.poweredOn) this.core._key(nr, down ? 1 : 0);
+    }
+
+    private updateKeys() {
+        const p = this.core._getKeys() >> 2;
+        const keys: number[] = [];
+        for (let i = 0; i < 66; i++) if (this.core.HEAP32[p + (i >> 5)] & 1 << (i & 31)) keys.push(i);
+        if (keys.join() !== this.keysDown.join()) this.keysDown = keys;
+    }
+
+    // Browsers don't report the release of a key while another window is active. Keys that are held down on the virtual
+    // keyboard are left alone, unless the user has typed something else in the meantime.
     releaseKeys() {
         if (!this.loaded) return;
         const port = this.ports.indexOf('keys');
-        for (const code of this.pressed) if (port >= 0 && joystickKeys[code]) this.core._triggerJoystick(port, joystickKeys[code].release);
+        for (const code of this.pressed) {
+            if (port >= 0 && joystickKeys[code]) this.core._triggerJoystick(port, joystickKeys[code].release);
+            else if (code === this.typed) this.core._releaseKeys();
+        }
         this.pressed.clear();
+    }
+
+    // Releases all keys
+    resetKeyboard() {
+        if (!this.loaded) return;
+        this.releaseKeys();
         this.core._releaseKeys();
     }
 

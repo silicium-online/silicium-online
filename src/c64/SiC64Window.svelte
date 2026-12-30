@@ -13,6 +13,7 @@
     import SiC64Statusbar from './SiC64Statusbar.svelte';
     import SiC64Canvas from './SiC64Canvas.svelte';
     import SiC64DropOverlay from './SiC64DropOverlay.svelte';
+    import SiC64Keyboard from './keyboard/SiC64Keyboard.svelte';
     import SiC64ConfigWindow from './config/SiC64ConfigWindow.svelte';
     import { c64 } from './c64.svelte';
     import { actions } from './SiC64Actions.svelte';
@@ -24,6 +25,7 @@
     // Save the changes before the machine is closed, or ask before changes are lost
     onMount(() => {
         actions.showSettings = false;
+        actions.showKeyboard = false;
         actions.request = null;
         actions.updateFullscreen();
         c64.error = '';
@@ -69,6 +71,7 @@
     {#snippet menu()}<SiC64Menu />{/snippet}
     {#snippet toolbar()}<SiC64Toolbar />{/snippet}
     {#snippet statusBar()}<SiC64Statusbar />{/snippet}
+    {#snippet keyboard(width, height)}{#if actions.showKeyboard}<SiC64Keyboard {width} {height} onclose={() => actions.showKeyboard = false} />{/if}{/snippet}
     <SiC64Canvas {machine} {snapshot} />
     {#if !c64.poweredOn && !c64.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
     <SiC64DropOverlay />

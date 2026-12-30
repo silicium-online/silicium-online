@@ -40,6 +40,7 @@ export interface C64Core extends Core {
     _typeKey(code: number): void;
     _typeText(text: number): void;
     _releaseKeys(): void;
+    _getKeys(): number;
     _moveMouse(port: number, dx: number, dy: number): void;
     _triggerMouse(port: number, action: number): void;
     _triggerJoystick(port: number, action: number): void;

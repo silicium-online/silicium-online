@@ -14,6 +14,9 @@
 @font-face { font-family: 'Sofia Extra'; src: url('./assets/sofia-extra.woff') format('woff'); font-weight: 100 900; }
 @font-face { font-family: 'Sofia Semi'; src: url('./assets/sofia-semi.woff') format('woff'); font-weight: 100 900; }
 
+/* The graphics characters of the C64. The license demands that neither the file nor its name is changed. */
+@font-face { font-family: 'C64 Pro Mono'; src: url('/fonts/C64_Pro_Mono-STYLE.ttf') format('truetype'); }
+
 /* The font sizes and dimensions of Sulfur's Style.qml */
 @theme {
     --font-sans: system-ui, sans-serif;

@@ -8,6 +8,7 @@
 <script lang="ts">
     import SiKeyboardSheet from '../../emulator/SiKeyboardSheet.svelte';
     import SiKeyCap from '../../emulator/SiKeyCap.svelte';
+    import { VirtualKeyboard } from '../../emulator/virtual-keyboard.svelte';
     import { amiga } from '../amiga.svelte';
     import { capsLock, isQualifier, keysOf, symbols } from './layouts';
     import logo from '../../assets/amiga-a.png';
@@ -27,33 +28,9 @@
     const scaleY = $derived(docked ? Math.min(1, (height / 2 - 40) / bottom) : Math.min(0.85, (height - 64) / bottom));
 
     const isDown = (code: number) => amiga.keysDown.includes(code);
-    const held = new Set<number>();             // Keys to be released when the keyboard is closed
-    const qualifiers = new Set<number>();       // Qualifiers to be released after the next key
-
-    $effect(() => () => { for (const code of [...held, ...qualifiers]) amiga.pressKey(code, false); });
-
-    const toggle = (code: number) => amiga.pressKey(code, !isDown(code));
-
-    // Qualifiers stay down until another key has been pressed, because a mouse can't press two keys at once
-    function press(code: number) {
-        if (code === capsLock) return toggle(code);
-        if (isQualifier(code)) {
-            if (isDown(code)) qualifiers.delete(code); else qualifiers.add(code);
-            return toggle(code);
-        }
-        held.add(code);
-        amiga.pressKey(code, true);
-    }
-
-    function release(code: number, pointerType: string) {
-        if (!held.delete(code)) return;
-        amiga.pressKey(code, false);
-        for (const qualifier of qualifiers) amiga.pressKey(qualifier, false);
-        qualifiers.clear();
-
-        // Uncover the screen. With a finger, more keys are likely to follow.
-        if (pointerType === 'mouse' && !docked) onclose();
-    }
+    const keyboard = new VirtualKeyboard({ isDown, pressKey: (code, down) => amiga.pressKey(code, down), isQualifier, isLock: (code) => code === capsLock },
+                                         () => { if (!docked) onclose(); });       // Uncover the screen
+    $effect(() => () => keyboard.close());
 </script>
 
 {#snippet option(text: string, checked: boolean, select: () => void)}
@@ -62,7 +39,7 @@
 {/snippet}
 
 <SiKeyboardSheet {docked}>
-    <div class="relative flex w-full items-center justify-center gap-2">
+    {#snippet header()}
         <div role="radiogroup" aria-label="Keyboard">
             {@render option('A500', model === 'a500', () => model = 'a500')}
             {@render option('A1000', model === 'a1000', () => model = 'a1000')}
@@ -72,10 +49,7 @@
             {@render option('ANSI', !iso, () => iso = false)}
             {@render option('ISO', iso, () => iso = true)}
         </div>
-        {#if !docked}
-            <span class="text-tertiary text-tiny absolute right-0 hidden [@media(hover:hover)]:block">Right-click to hold a key</span>
-        {/if}
-    </div>
+    {/snippet}
     <div class="relative" style:width="{right * scaleX}px" style:height="{bottom * scaleY}px">
         {#each keys as key (`${model} ${iso} ${key.code}`)}
             <SiKeyCap label={key.label} vertical={key.height > key.width && !key.notch} symbol={key.code === capsLock && docked ? 'arrow-fat-line-up' : symbols[key.label]}
@@ -84,7 +58,7 @@
                       width={key.width * scaleX - gap} height={key.height * scaleY - gap}
                       notch={key.notch && { ...key.notch, width: key.notch.width * scaleX, height: key.notch.height * scaleY }}
                       down={isDown(key.code)}
-                      onpress={() => press(key.code)} onrelease={(pointerType) => release(key.code, pointerType)} ontoggle={() => toggle(key.code)} />
+                      onpress={() => keyboard.press(key.code)} onrelease={(pointerType) => keyboard.release(key.code, pointerType)} ontoggle={() => keyboard.toggle(key.code)} />
         {/each}
     </div>
 </SiKeyboardSheet>
