@@ -17,6 +17,7 @@ export class Actions {
     showAbout = $state(false);
     showKeyboard = $state(false);
     fullscreen = $state(false);
+    showToolbar = $state(true);
     private statusBar = $state<boolean>();          // Set if the user has shown or hidden the status bar
     request = $state<Request | null>(null);         // The question the user has to answer
 

@@ -67,7 +67,7 @@
 <svelte:document onfullscreenchange={() => actions.updateFullscreen()} />
 
 <div class={visible ? 'contents' : 'hidden'}>
-    <SiWindow showStatusBar={actions.showStatusBar}>
+    <SiWindow {actions}>
         {#snippet menu()}<Si2600Menu />{/snippet}
         {#snippet toolbar()}<Si2600Toolbar />{/snippet}
         {#snippet statusBar()}<Si2600Statusbar />{/snippet}

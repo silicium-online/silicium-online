@@ -5,8 +5,8 @@
     import type { Icon } from './icons';
     import type { MenuItem } from './menu';
 
-    let { symbol, text, enabled = true, checked = false, items, right = false, onclick }: {
-        symbol: Icon, text: string, enabled?: boolean, checked?: boolean, items?: MenuItem[],
+    let { symbol, angle = 0, text, enabled = true, checked = false, items, right = false, onclick }: {
+        symbol: Icon, angle?: number, text: string, enabled?: boolean, checked?: boolean, items?: MenuItem[],
         right?: boolean, onclick?: () => void } = $props();
 
     let open = $state(false);
@@ -21,7 +21,7 @@
                    small:h-7 small:w-8 flex h-5.5 w-7.5 items-center justify-center rounded-[3px]
                    {!enabled ? 'text-disabled' : checked || open ? 'su-fill-accent text-accent-text small:bg-accent' : 'small:text-secondary'}"
             onclick={() => items ? open = !open : onclick?.()}>
-        <SuSymbol {symbol} />
+        <SuSymbol {symbol} {angle} />
     </button>
     {#if open && items}
         <SuMenu {items} {right} onclose={() => open = false} />

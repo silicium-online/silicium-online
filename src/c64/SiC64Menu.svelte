@@ -71,6 +71,7 @@
             { text: 'Restore Latest Snapshot', enabled: c64.canRestoreSnapshot, action: () => c64.restoreLatestSnapshot() }
         ] },
         { title: 'View', items: [
+            { text: 'Toolbar', checked: actions.showToolbar, action: () => actions.showToolbar = !actions.showToolbar },
             { text: 'Sidebar', enabled: !layout.isPhone, checked: layout.showSidebar, action: () => layout.toggleSidebar() },
             { text: 'Status Bar', checked: actions.showStatusBar, action: () => actions.toggleStatusBar() },
             separator,

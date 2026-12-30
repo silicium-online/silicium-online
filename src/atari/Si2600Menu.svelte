@@ -49,6 +49,7 @@
             { text: 'Restore Latest Snapshot', enabled: atari.canRestoreSnapshot, action: () => atari.restoreLatestSnapshot() }
         ] },
         { title: 'View', items: [
+            { text: 'Toolbar', checked: actions.showToolbar, action: () => actions.showToolbar = !actions.showToolbar },
             { text: 'Sidebar', enabled: !layout.isPhone, checked: layout.showSidebar, action: () => layout.toggleSidebar() },
             { text: 'Status Bar', checked: actions.showStatusBar, action: () => actions.toggleStatusBar() },
             separator,
