@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+    <!-- A section sign, cut out of a disc like the GitHub icon. It is symmetric, so both halves share the same curve. -->
+    <mask id="sign">
+        <rect width="20" height="20" fill="white"/>
+        <g fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round">
+            <path id="half" d="M12.6 5.7C12.1 4.5 11.1 4 10 4C8.5 4 7.4 4.8 7.4 6.1C7.4 8.6 12.9 8.8 12.9 11.4C12.9 12.3 12.2 13 11.3 13.2"/>
+            <use href="#half" transform="rotate(180 10 10)"/>
+        </g>
+    </mask>
+    <circle cx="10" cy="10" r="10" mask="url(#sign)"/>
+</svg>

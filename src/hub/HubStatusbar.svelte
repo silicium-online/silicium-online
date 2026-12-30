@@ -6,6 +6,7 @@
     import { romLibrary } from './roms.svelte';
     import { actions } from './HubActions.svelte';
     import github from '../assets/github.svg';
+    import impressum from '../assets/impressum.svg';
 
     const warnings = $derived.by(() => {
         const machines = library.warning, roms = romLibrary.warning, { damaged } = romLibrary;
@@ -20,10 +21,12 @@
     });
 </script>
 
+{#snippet icon(url: string)}<span class="size-4 bg-current" style:mask={`url("${url}") center / contain no-repeat`}></span>{/snippet}
+
 <div class="text-secondary text-small flex h-6.5 items-center gap-3 px-2">
     <a href="https://github.com/silicium-online/silicium-online" target="_blank" rel="noopener" title="Show the source code on GitHub"
        class="hover:text-primary flex shrink-0 items-center gap-1.5">
-        <span class="size-4 bg-current" style:mask={`url("${github}") center / contain no-repeat`}></span>
+        {@render icon(github)}
         Silicium Online
     </a>
     <div role="status" class="flex min-w-0 flex-1 items-center gap-1">
@@ -36,5 +39,8 @@
             <span class="text-tertiary truncate">An early version</span>
         {/if}
     </div>
-    <button class="hover:text-primary" onclick={() => actions.showImpressum = true}>Impressum</button>
+    <button class="hover:text-primary flex shrink-0 items-center gap-1.5" onclick={() => actions.showImpressum = true}>
+        Impressum
+        {@render icon(impressum)}
+    </button>
 </div>
