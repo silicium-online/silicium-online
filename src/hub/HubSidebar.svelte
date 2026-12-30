@@ -40,6 +40,14 @@
         if (running.selected) tick().then(() => list?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
     });
 
+    // A click on the selected item brings back the start screen, unless the machine is open or covered by the assistant
+    function click(e: MouseEvent, key: string) {
+        if (e.detail > 1) return;               // The second click of a double-click
+        if (!running.isVisible && !actions.showAssistant && key === library.selected && !running.isOpen(key)) library.selected = '';
+        else running.select(key);
+        actions.showAssistant = false;
+    }
+
     function openMenu(e: MouseEvent, machine: Machine, snapshot?: Snapshot) {
         e.preventDefault();
 
@@ -84,7 +92,7 @@
     <!-- svelte-ignore a11y_click_events_have_key_events (handled by the list) -->
     <div role="option" aria-selected={isSelected} tabindex="-1"
          class="flex h-6.5 cursor-default items-center gap-1 rounded-su pr-1 {snapshot ? 'pl-11' : 'pl-5.5'} {isSelected ? 'bg-accent text-accent-text' : 'hover:bg-background'}"
-         onclick={() => { running.select(key); actions.showAssistant = false; }} ondblclick={() => actions.start(machine, snapshot)}
+         onclick={(e) => click(e, key)} ondblclick={() => actions.start(machine, snapshot)}
          oncontextmenu={(e) => openMenu(e, machine, snapshot)}>
         {#if snapshot}
             <span class="flex w-4.5 shrink-0 justify-center {isSelected ? '' : 'text-tertiary'}"><SuSymbol symbol="camera" size={16} /></span>

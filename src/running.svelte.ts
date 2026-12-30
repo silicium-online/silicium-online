@@ -90,6 +90,9 @@ class Running {
     // Checks if a machine is open in this tab
     is(machine: Machine | undefined) { return !!this.openedOf(machine); }
 
+    // Checks if the machine with the given key is open in this tab
+    isOpen(key: string) { return this.machines.some(({ machine }) => machine?.key === key); }
+
     // Checks if a machine is on the screen
     isShown(machine: Machine) { return !!this.visible && this.visible === this.openedOf(machine); }
 
