@@ -142,6 +142,11 @@ export class Actions {
 
     resume() { this.c64.resume(); }
 
+    powerOn() {
+        audio.prepare();
+        void this.c64.run();
+    }
+
     // Called before the machine is closed. Returns false if this takes longer, or if the user has to answer a question first.
     mayClose(proceed: () => void) {
 

@@ -15,6 +15,7 @@ export type Emulator = {
     // Saves the changes and pauses the machine. Returns a picture of the screen, or nothing if the machine has to be closed.
     suspend: () => Promise<string | undefined>,
     resume: () => void,
+    powerOn: () => void,
 
     // Saves the changes. Returns false if this takes longer, or if the user has to answer a question. Calls 'proceed' in this case.
     mayClose: (proceed: () => void) => boolean
@@ -136,6 +137,16 @@ class Running {
 
     // Only the tab in which a machine is open can power it off
     canPowerOff(machine: Machine | undefined) { return !!machine && (this.openedOf(machine)?.state ?? 'off') !== 'off'; }
+
+    // Checks if a machine can be started here. It may already be on the screen, but switched off.
+    canPowerOn(machine: Machine) { return !machine.damage && !this.canPowerOff(machine) && !tabs.stateOf(machine.key); }
+
+    // Switches the machine on the screen on again. Returns false if another one is meant.
+    powerOn(machine: Machine) {
+        if (!this.isShown(machine)) return false;
+        if (this.visible?.state === 'off') this.visible.emulator?.powerOn();
+        return true;
+    }
 
     // Saves the changes and closes the machine. If it is on the screen, it makes way for the hub.
     async powerOff(machine: Machine) {

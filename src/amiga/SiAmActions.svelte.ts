@@ -128,6 +128,11 @@ export class Actions {
 
     resume() { this.amiga.resume(); }
 
+    powerOn() {
+        audio.prepare();
+        void this.amiga.run();
+    }
+
     // Called before the machine is closed. Returns false if the user has to answer a question first.
     mayClose(proceed: () => void) {
 

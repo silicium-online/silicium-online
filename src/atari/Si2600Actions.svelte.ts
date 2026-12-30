@@ -85,6 +85,11 @@ export class Actions {
 
     resume() { this.atari.resume(); }
 
+    powerOn() {
+        audio.prepare();
+        void this.atari.run();
+    }
+
     // Called before the machine is closed. Returns false if this takes longer, or if the user has to answer a question first.
     mayClose(proceed: () => void) {
 

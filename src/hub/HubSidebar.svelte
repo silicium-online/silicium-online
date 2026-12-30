@@ -13,6 +13,8 @@
     import atariCore from '../assets/atari-core.png';
     import ledPaused from '../assets/led-round-yellow.png';
     import ledRunning from '../assets/led-round-green.png';
+    import play from '../assets/play.svg';
+    import power from '../assets/power.svg';
 
     const icons = { AMIGA: amigaCore, C64: c64Core, ATARI2600: atariCore };
 
@@ -45,6 +47,11 @@
         if (e.detail > 1) return;               // The second click of a double-click
         if (!running.isVisible && !actions.showAssistant && key === library.selected && !running.isOpen(key)) library.selected = '';
         else running.select(key);
+        actions.showAssistant = false;
+    }
+
+    function start(machine: Machine) {
+        if (!running.powerOn(machine)) actions.start(machine);
         actions.showAssistant = false;
     }
 
@@ -87,11 +94,14 @@
 
 <svelte:window onpointerdown={(e) => { if (!(e.target as Element).closest('#item-menu')) menu = null; }} />
 
+<!-- A disc with a cut-out symbol -->
+{#snippet disc(url: string)}<span class="size-3.5 bg-current" style:mask={`url("${url}") center / contain no-repeat`}></span>{/snippet}
+
 <!-- A machine, or one of its snapshots -->
 {#snippet row(machine: Machine, snapshot: Snapshot | undefined, key: string, name: string, isSelected = key === running.selected)}
     <!-- svelte-ignore a11y_click_events_have_key_events (handled by the list) -->
     <div role="option" aria-selected={isSelected} tabindex="-1"
-         class="flex h-6.5 cursor-default items-center gap-1 rounded-su pr-1 {snapshot ? 'pl-11' : 'pl-5.5'} {isSelected ? 'bg-accent text-accent-text' : 'hover:bg-background'}"
+         class="group/row flex h-6.5 cursor-default items-center gap-1 rounded-su pr-1 {snapshot ? 'pl-11' : 'pl-5.5'} {isSelected ? 'bg-accent text-accent-text' : 'hover:bg-background'}"
          onclick={(e) => click(e, key)} ondblclick={() => actions.start(machine, snapshot)}
          oncontextmenu={(e) => openMenu(e, machine, snapshot)}>
         {#if snapshot}
@@ -135,13 +145,20 @@
                     <button tabindex="-1" class="group -mr-1 flex h-6.5 w-6 shrink-0 items-center justify-center" aria-label="{text}, Power Off"
                             onmousedown={(e) => e.preventDefault()} onpointerdown={(e) => isTouch = e.pointerType === 'touch'}
                             ondblclick={(e) => e.stopPropagation()}
-                            onclick={(e) => { e.stopPropagation(); isTouch ? openMenu(e, machine) : running.powerOff(machine); }}>
+                            onclick={(e) => { e.stopPropagation(); if (e.detail > 1) return; isTouch ? openMenu(e, machine) : running.powerOff(machine); }}>
                         <img src={leds[status.state].image} alt={text} title={text} class="size-4 group-hover:hidden">
-                        <span class="hidden group-hover:flex" title="Power Off"><SuSymbol symbol="power" size={16} /></span>
+                        <span class="hidden group-hover:flex" title="Power Off">{@render disc(power)}</span>
                     </button>
                 {:else}
                     <img src={leds[status.state].image} alt={text} title={text} class="size-4 shrink-0">
                 {/if}
+            {:else if running.canPowerOn(machine)}
+                <!-- Only appears under the mouse. A finger selects the machine and starts it in the hub. -->
+                <button tabindex="-1" class="-mr-1 hidden h-6.5 w-6 shrink-0 items-center justify-center opacity-70 group-hover/row:flex hover:opacity-100" aria-label="Start" title="Start"
+                        onmousedown={(e) => e.preventDefault()} ondblclick={(e) => e.stopPropagation()}
+                        onclick={(e) => { e.stopPropagation(); if (e.detail <= 1) start(machine); }}>
+                    {@render disc(play)}
+                </button>
             {/if}
         {/if}
     </div>

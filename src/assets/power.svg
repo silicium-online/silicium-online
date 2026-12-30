@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+    <!-- A power symbol, cut out of a disc -->
+    <mask id="sign">
+        <rect width="20" height="20" fill="white"/>
+        <path d="M10 4.4V9.6M6.7 6.5A4.9 4.9 0 1 0 13.3 6.5" fill="none" stroke="black" stroke-width="1.9" stroke-linecap="round"/>
+    </mask>
+    <circle cx="10" cy="10" r="10" mask="url(#sign)"/>
+</svg>
