@@ -3,6 +3,7 @@
     import { onMount } from 'svelte';
     import { fade } from 'svelte/transition';
     import { router } from '../router.svelte';
+    import { running } from '../running.svelte';
     import type { Machine } from '../hub/library.svelte';
     import type { Snapshot } from '../hub/rvm';
     import SuDialog from '../sulfur/SuDialog.svelte';
@@ -19,22 +20,26 @@
     import help from '../assets/help.png';
     import icon from '../assets/app-tiara.png';
 
-    let { machine, snapshot }: { machine?: Machine, snapshot?: Snapshot } = $props();
+    // The window is invisible while the user visits the hub. Its dialogs are not, because it may have to be closed from there.
+    let { machine, snapshot, visible }: { machine?: Machine, snapshot?: Snapshot, visible: boolean } = $props();
 
-    // Save the changes before the machine is closed, or ask before changes are lost
     onMount(() => {
         actions.showSettings = false;
         actions.request = null;
         actions.updateFullscreen();
         atari.error = '';
-        router.guard = (proceed) => actions.mayClose(proceed);
-        return () => router.guard = undefined;
+        running.emulator = actions;
+        return () => { if (running.emulator === actions) running.emulator = undefined; };
     });
+
+    // The address in the browser must be right while the user answers a question
+    $effect(() => { if (actions.request) router.stay(); });
 
     const dialogOpen = $derived(!!actions.request || !!atari.error || actions.showAbout || actions.showSettings);
 
     function onkey(e: KeyboardEvent, down: boolean) {
 
+        if (!visible) return;
         audio.unblock();
         if (dialogOpen) return;
 
@@ -54,22 +59,23 @@
     }
 </script>
 
-<svelte:head><title>{machine ? `${machine.manifest.name} - ` : ''}Silicium Online</title></svelte:head>
 <svelte:window onkeydown={(e) => onkey(e, true)} onkeyup={(e) => onkey(e, false)} {onbeforeunload}
-               onblur={() => atari.releaseKeys()} onpointerup={() => audio.unblock()} />
+               onblur={() => atari.releaseKeys()} onpointerup={() => { if (visible) audio.unblock(); }} />
 <svelte:document onfullscreenchange={() => actions.updateFullscreen()} />
 
-<SiWindow showToolbar={actions.showToolbar} showStatusBar={actions.showStatusBar}>
-    {#snippet menu()}<Si2600Menu />{/snippet}
-    {#snippet toolbar()}<Si2600Toolbar />{/snippet}
-    {#snippet statusBar()}<Si2600Statusbar />{/snippet}
-    <Si2600Canvas {machine} {snapshot} />
-    {#if !atari.poweredOn && !atari.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
-    <Si2600DropOverlay />
-    {#if atari.saving}
-        <div class="text-huge absolute inset-0 z-30 flex items-center justify-center bg-black/80 font-bold text-white" transition:fade={{ duration: 200 }}>Saving...</div>
-    {/if}
-</SiWindow>
+<div class="h-full" hidden={!visible}>
+    <SiWindow showToolbar={actions.showToolbar} showStatusBar={actions.showStatusBar}>
+        {#snippet menu()}<Si2600Menu />{/snippet}
+        {#snippet toolbar()}<Si2600Toolbar />{/snippet}
+        {#snippet statusBar()}<Si2600Statusbar />{/snippet}
+        <Si2600Canvas {machine} {snapshot} />
+        {#if !atari.poweredOn && !atari.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
+        {#if visible}<Si2600DropOverlay />{/if}
+        {#if atari.saving}
+            <div class="text-huge absolute inset-0 z-30 flex items-center justify-center bg-black/80 font-bold text-white" transition:fade={{ duration: 200 }}>Saving...</div>
+        {/if}
+    </SiWindow>
+</div>
 
 {#if actions.showSettings}
     <Si2600ConfigWindow />
@@ -78,7 +84,7 @@
 {#if atari.error}
     <SuDialog title="Something went wrong" text={atari.error} image={help} onclose={() => atari.error = ''} />
 {:else if actions.request}
-    <SuDialog title={actions.request.title} text={actions.request.text} image={help} okLabel={actions.request.okLabel} otherLabel={actions.request.otherLabel} cancelable
+    <SuDialog title={actions.request.title} text={(visible ? '' : `${machine?.manifest.name} is still running and has to be closed first. `) + actions.request.text} image={help} okLabel={actions.request.okLabel} otherLabel={actions.request.otherLabel} cancelable
               onaccept={actions.request.accept} onother={actions.request.other} onclose={() => actions.request = null} />
 {:else if actions.showAbout}
     <SuDialog title="Silicium Online" text={'An early version.\n\nCopyright (C) Dirk W. Hoffmann'} image={icon} onclose={() => actions.showAbout = false} />

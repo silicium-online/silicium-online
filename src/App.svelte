@@ -1,62 +1,34 @@
-<!-- Selects the view that belongs to the address of the page -->
+<!-- Selects the view that belongs to the address of the page. A running machine remains in the background while the hub is shown. -->
 <script lang="ts">
-    import { untrack } from 'svelte';
-    import { router } from './router.svelte';
+    import { running } from './running.svelte';
     import { library } from './hub/library.svelte';
+    import SuDialog from './sulfur/SuDialog.svelte';
     import HubWindow from './hub/HubWindow.svelte';
     import SiAmWindow from './amiga/SiAmWindow.svelte';
     import SiC64Window from './c64/SiC64Window.svelte';
     import Si2600Window from './atari/Si2600Window.svelte';
+    import help from './assets/help.png';
 
-    let ready = $state(false);
-    library.ready.then(() => ready = true);
+    const windows = { AMIGA: SiAmWindow, C64: SiC64Window, ATARI2600: Si2600Window };
 
-    const view = $derived(router.parts[0]);
-    const isMachine = $derived(view === 'machine' || view === 'showcase');
-    const keyOf = (parts: string[]) => '#/' + parts.map(encodeURIComponent).join('/');
-    const key = $derived(keyOf(router.parts));
+    const { opened, isVisible } = $derived(running);
+    const EmulatorWindow = $derived(windows[opened?.platform ?? 'AMIGA']);
 
-    // Doesn't depend on the library, because a running machine must not be replaced when the library changes
-    const machine = $derived.by(() => {
-        const key = keyOf(router.parts.slice(0, 2));
-        if (!ready || !isMachine) return undefined;
-        return untrack(() => library.find(key));
-    });
-
-    // The snapshot that is restored when the machine starts
-    const snapshot = $derived(machine && router.parts[2] ? untrack(() => library.findSnapshot(machine, key)) : undefined);
-    const missing = $derived(isMachine && (!machine || !!router.parts[2] && !snapshot));
-
-    // Go to the hub if the machine or the snapshot doesn't exist
-    $effect(() => {
-        if (ready && missing) {
-            library.error = `This ${machine ? 'snapshot' : 'machine'} is not available in this browser.`;
-            router.open('#/');
-        }
-    });
-
-    // Select the item the user returns from
-    $effect(() => {
-        if (machine && !missing) library.selected = key;
-    });
+    // The machine may have been renamed in the meantime
+    const machine = $derived(isVisible && opened?.machine ? library.find(opened.machine.key) ?? opened.machine : undefined);
 </script>
 
-{#if view === 'amiga'}
-    <SiAmWindow />
-{:else if view === 'c64'}
-    <SiC64Window />
-{:else if view === 'atari'}
-    <Si2600Window />
-{:else if !isMachine}
+<svelte:head><title>{machine ? `${machine.manifest.name} - ` : ''}Silicium Online</title></svelte:head>
+
+{#if running.showsHub}
     <HubWindow />
-{:else if machine && !missing}
-    {#key key}
-        {#if machine.manifest.platform === 'C64'}
-            <SiC64Window {machine} {snapshot} />
-        {:else if machine.manifest.platform === 'ATARI2600'}
-            <Si2600Window {machine} {snapshot} />
-        {:else}
-            <SiAmWindow {machine} {snapshot} />
-        {/if}
+{/if}
+{#if opened}
+    {#key opened.id}
+        <EmulatorWindow machine={opened.machine} snapshot={opened.snapshot} visible={isVisible} />
     {/key}
+{/if}
+
+{#if library.error}
+    <SuDialog title="Something went wrong" text={library.error} image={help} onclose={() => library.error = ''} />
 {/if}

@@ -2,7 +2,8 @@
 <script lang="ts">
     import { fade } from 'svelte/transition';
     import SuSymbol from '../sulfur/SuSymbol.svelte';
-    import { library, type Machine } from './library.svelte';
+    import { running } from '../running.svelte';
+    import { library, snapshotKey, type Machine } from './library.svelte';
     import { actions } from './HubActions.svelte';
     import { snapshotName, type Snapshot } from './rvm';
     import amigaEngine from '../assets/amiga-engine.png';
@@ -15,13 +16,16 @@
     const meta = $derived(machine.manifest.meta);
     const name = $derived(snapshot ? snapshotName(snapshot) : machine.manifest.name);
     const { created, modified } = $derived(snapshot ?? machine.manifest);
-    const startText = $derived(snapshot ? 'Restore' : 'Start');
+    const isRunning = $derived(!snapshot && running.is(machine));
+    const startText = $derived(snapshot ? 'Restore' : isRunning ? 'Resume' : 'Start');
     const date = (time: number) => new Date(time * 1000).toLocaleDateString(undefined, { dateStyle: 'long' });
 
     let screenshot = $state<string>();
     let hovered = $state(false);
 
+    // A running machine shows its current screen
     $effect(() => {
+        if (isRunning && running.picture) return void (screenshot = running.picture);
         let url = '', gone = false;
         library.screenshot(machine, snapshot).then((result) => {
             url = result;
@@ -56,9 +60,11 @@
 {/snippet}
 
 <div class="absolute inset-x-[7.5%] bottom-4 flex h-20 gap-2 text-white max-sm:inset-x-3">
-    <button aria-label={startText} title={startText} class="overlay-box group flex w-20 shrink-0 items-center justify-center" onclick={() => actions.start(machine, snapshot)}>
-        <span class="flex transition-transform group-hover:scale-105"><SuSymbol symbol={snapshot ? 'play-circle' : 'power'} size={64} /></span>
-    </button>
+    <!-- A link, so that it can be opened in a new tab -->
+    <a href={snapshot ? snapshotKey(machine, snapshot) : machine.key} aria-label={startText} title={startText} draggable="false" class="overlay-box group flex w-20 shrink-0 items-center justify-center" 
+       onclick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); actions.start(machine, snapshot); }}>
+        <span class="flex transition-transform group-hover:scale-105"><SuSymbol symbol={snapshot || isRunning ? 'play-circle' : 'power'} size={64} /></span>
+    </a>
     <div class="overlay-box flex min-w-0 flex-1 flex-col justify-center px-3 text-[16px]">
         <div class="flex items-center">
             {@render arrow(-1)}

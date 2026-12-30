@@ -3,6 +3,7 @@
     import { tick } from 'svelte';
     import SuSymbol from '../sulfur/SuSymbol.svelte';
     import SuMenu from '../sulfur/SuMenu.svelte';
+    import { running } from '../running.svelte';
     import { library, snapshotKey, snapshotsOf, type Machine } from './library.svelte';
     import { actions } from './HubActions.svelte';
     import { machineItems, snapshotItems } from './menus';
@@ -96,6 +97,9 @@
                    }}>
         {:else}
             <span class="min-w-0 flex-1 truncate" title={name}>{name}</span>
+        {/if}
+        {#if !snapshot && running.is(machine)}
+            <span class="flex shrink-0 translate-y-px {isSelected ? '' : 'text-accent'}" role="img" aria-label="Running" title="Running"><SuSymbol symbol="play-circle" size={16} /></span>
         {/if}
     </div>
 {/snippet}

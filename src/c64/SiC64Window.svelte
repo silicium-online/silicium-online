@@ -3,6 +3,7 @@
     import { onMount, untrack } from 'svelte';
     import { fade } from 'svelte/transition';
     import { router } from '../router.svelte';
+    import { running } from '../running.svelte';
     import type { Machine } from '../hub/library.svelte';
     import type { Snapshot } from '../hub/rvm';
     import SuDialog from '../sulfur/SuDialog.svelte';
@@ -20,18 +21,21 @@
     import help from '../assets/help.png';
     import icon from '../assets/app-vc.png';
 
-    let { machine, snapshot }: { machine?: Machine, snapshot?: Snapshot } = $props();
+    // The window is invisible while the user visits the hub. Its dialogs are not, because it may have to be closed from there.
+    let { machine, snapshot, visible }: { machine?: Machine, snapshot?: Snapshot, visible: boolean } = $props();
 
-    // Save the changes before the machine is closed, or ask before changes are lost
     onMount(() => {
         actions.showSettings = false;
         actions.showKeyboard = false;
         actions.request = null;
         actions.updateFullscreen();
         c64.error = '';
-        router.guard = (proceed) => actions.mayClose(proceed);
-        return () => router.guard = undefined;
+        running.emulator = actions;
+        return () => { if (running.emulator === actions) running.emulator = undefined; };
     });
+
+    // The address in the browser must be right while the user answers a question
+    $effect(() => { if (actions.request) router.stay(); });
 
     // Tell the user if the machine starts with a disk that can't be used
     const uselessDisk = $derived(c64.keepsChanges ? c64.drives.findIndex(({ hasDisk, hasRom }) => hasDisk && !hasRom) : -1);
@@ -43,6 +47,7 @@
 
     function onkey(e: KeyboardEvent, down: boolean) {
 
+        if (!visible) return;
         audio.unblock();
         if (dialogOpen) return;
 
@@ -62,23 +67,24 @@
     }
 </script>
 
-<svelte:head><title>{machine ? `${machine.manifest.name} - ` : ''}Silicium Online</title></svelte:head>
 <svelte:window onkeydown={(e) => onkey(e, true)} onkeyup={(e) => onkey(e, false)} {onbeforeunload}
-               onblur={() => c64.releaseKeys()} onpointerup={() => audio.unblock()} />
+               onblur={() => c64.releaseKeys()} onpointerup={() => { if (visible) audio.unblock(); }} />
 <svelte:document onfullscreenchange={() => actions.updateFullscreen()} />
 
-<SiWindow showToolbar={actions.showToolbar} showStatusBar={actions.showStatusBar}>
-    {#snippet menu()}<SiC64Menu />{/snippet}
-    {#snippet toolbar()}<SiC64Toolbar />{/snippet}
-    {#snippet statusBar()}<SiC64Statusbar />{/snippet}
-    {#snippet keyboard(width, height)}{#if actions.showKeyboard}<SiC64Keyboard {width} {height} onclose={() => actions.showKeyboard = false} />{/if}{/snippet}
-    <SiC64Canvas {machine} {snapshot} />
-    {#if !c64.poweredOn && !c64.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
-    <SiC64DropOverlay />
-    {#if c64.saving}
-        <div class="text-huge absolute inset-0 z-30 flex items-center justify-center bg-black/80 font-bold text-white" transition:fade={{ duration: 200 }}>Saving...</div>
-    {/if}
-</SiWindow>
+<div class="h-full" hidden={!visible}>
+    <SiWindow showToolbar={actions.showToolbar} showStatusBar={actions.showStatusBar}>
+        {#snippet menu()}<SiC64Menu />{/snippet}
+        {#snippet toolbar()}<SiC64Toolbar />{/snippet}
+        {#snippet statusBar()}<SiC64Statusbar />{/snippet}
+        {#snippet keyboard(width, height)}{#if visible && actions.showKeyboard}<SiC64Keyboard {width} {height} onclose={() => actions.showKeyboard = false} />{/if}{/snippet}
+        <SiC64Canvas {machine} {snapshot} />
+        {#if !c64.poweredOn && !c64.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
+        {#if visible}<SiC64DropOverlay />{/if}
+        {#if c64.saving}
+            <div class="text-huge absolute inset-0 z-30 flex items-center justify-center bg-black/80 font-bold text-white" transition:fade={{ duration: 200 }}>Saving...</div>
+        {/if}
+    </SiWindow>
+</div>
 
 {#if actions.showSettings}
     <SiC64ConfigWindow />
@@ -87,7 +93,7 @@
 {#if c64.error}
     <SuDialog title="Something went wrong" text={c64.error} image={help} onclose={() => c64.error = ''} />
 {:else if actions.request}
-    <SuDialog title={actions.request.title} text={actions.request.text} image={help} okLabel={actions.request.okLabel} otherLabel={actions.request.otherLabel} cancelable
+    <SuDialog title={actions.request.title} text={(visible ? '' : `${machine?.manifest.name} is still running and has to be closed first. `) + actions.request.text} image={help} okLabel={actions.request.okLabel} otherLabel={actions.request.otherLabel} cancelable
               onaccept={actions.request.accept} onother={actions.request.other} onclose={() => actions.request = null} />
 {:else if actions.showAbout}
     <SuDialog title="Silicium Online" text={'An early version.\n\nCopyright (C) Dirk W. Hoffmann'} image={icon} onclose={() => actions.showAbout = false} />

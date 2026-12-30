@@ -68,6 +68,9 @@ class Atari {
     ports = $state<[Input, Input]>(['keys', 'none']);
     error = $state('');
 
+    suspended = false;                      // The user visits the hub
+
+    private continues = false;              // The machine was not paused at this moment
     private machine = $state.raw<Machine>();
     private core!: AtariCore;
     private video!: Video;
@@ -132,19 +135,49 @@ class Atari {
             this.passText(folder.slice(0, -1), (path) => this.check(core._loadVm(path)));
         }
 
+        this.startUpdates();
+    }
+
+    private startUpdates() {
         this.frame = requestAnimationFrame(this.tick);
         this.timer = window.setInterval(() => this.updateStatus(), 100);
-        audio.connect(core, () => performance.now() - this.lastTick <= 100).catch((e: Error) => console.error(e));
+        audio.connect(this.core, () => performance.now() - this.lastTick <= 100).catch((e: Error) => console.error(e));
+    }
+
+    private stopUpdates() {
+        cancelAnimationFrame(this.frame);
+        clearInterval(this.timer);
+        audio.disconnect();
+    }
+
+    // Pauses the machine while the user visits the hub. Returns a picture of the screen.
+    suspend() {
+        this.updateStatus();                // Saving has paused the machine for a moment
+        this.continues = !this.paused;
+        if (document.pointerLockElement) document.exitPointerLock();
+        this.releaseKeys();
+        this.video.draw(true);
+        const picture = this.canvas.toDataURL('image/jpeg', 0.9);
+        this.core._pause();
+        this.updateStatus();
+        this.stopUpdates();
+        this.suspended = true;
+        return picture;
+    }
+
+    resume() {
+        if (!this.suspended) return;
+        this.suspended = false;
+        this.startUpdates();
+        if (this.continues) this.run();
     }
 
     // Stops the emulator and frees its memory
     close() {
 
         this.session++;
-        cancelAnimationFrame(this.frame);
-        clearInterval(this.timer);
         if (document.pointerLockElement) document.exitPointerLock();
-        audio.disconnect();
+        this.stopUpdates();
         if (this.loaded) {
             this.video.release();
             this.core._closeEmulator();
@@ -152,6 +185,7 @@ class Atari {
         this.core = this.video = undefined!;
         this.ready = Promise.resolve();
 
+        this.suspended = false;
         this.poweredOn = this.paused = this.warping = this.loaded = this.starting = this.mouseCaptured = false;
         this.blackWhite = this.easyA = this.easyB = this.saving = this.busy = this.restored = false;
         this.pending = undefined;

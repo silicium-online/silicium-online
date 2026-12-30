@@ -80,6 +80,9 @@ class Amiga {
     ports = $state<[Device, Device]>(['mouse', 'keys']);
     error = $state('');
 
+    suspended = false;                      // The user visits the hub
+
+    private continues = false;              // The machine was not paused at this moment
     private machine = $state.raw<Machine>();
     private inserted = this.track([]);      // The disks in the floppy drives
     private core!: AmigaCore;
@@ -160,19 +163,49 @@ class Amiga {
             this.updateSettings();
         }
 
+        this.startUpdates();
+    }
+
+    private startUpdates() {
         this.frame = requestAnimationFrame(this.tick);
         this.timer = window.setInterval(() => this.updateStatus(), 100);
-        audio.connect(core, () => performance.now() - this.lastTick <= 100).catch((e: Error) => console.error(e));
+        audio.connect(this.core, () => performance.now() - this.lastTick <= 100).catch((e: Error) => console.error(e));
+    }
+
+    private stopUpdates() {
+        cancelAnimationFrame(this.frame);
+        clearInterval(this.timer);
+        audio.disconnect();
+    }
+
+    // Pauses the machine while the user visits the hub. Returns a picture of the screen.
+    suspend() {
+        this.updateStatus();                // Saving has paused the machine for a moment
+        this.continues = !this.paused;
+        if (document.pointerLockElement) document.exitPointerLock();
+        this.releaseKeys();
+        this.video.draw(true);
+        const picture = this.canvas.toDataURL('image/jpeg', 0.9);
+        this.core._pause();
+        this.updateStatus();
+        this.stopUpdates();
+        this.suspended = true;
+        return picture;
+    }
+
+    resume() {
+        if (!this.suspended) return;
+        this.suspended = false;
+        this.startUpdates();
+        if (this.continues) this.run();
     }
 
     // Stops the emulator and frees its memory
     close() {
 
         this.session++;
-        cancelAnimationFrame(this.frame);
-        clearInterval(this.timer);
         if (document.pointerLockElement) document.exitPointerLock();
-        audio.disconnect();
+        this.stopUpdates();
         if (this.loaded) {
             this.video.release();
             this.core._closeEmulator();
@@ -180,6 +213,7 @@ class Amiga {
         this.core = this.video = undefined!;
         this.ready = Promise.resolve();
 
+        this.suspended = false;
         this.poweredOn = this.paused = this.warping = this.loaded = this.starting = this.mouseCaptured = false;
         this.powerLed = this.mhz = this.lastTick = this.hardDriveMask = 0;
         this.drives = [0, 1, 2, 3].map(emptyDrive);

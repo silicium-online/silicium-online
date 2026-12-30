@@ -39,7 +39,7 @@
         </SuHelp>
     </SuSettingsSection>
     <SuSettingsSection header="HIBERNATION">
-        <SuHelp text="Takes a snapshot when you leave a running machine, so that you can resume exactly where you left off. If the capacity is exceeded, the oldest snapshot is deleted without asking. Modified disks and settings are always saved. Closing the browser tab doesn't save anything.">
+        <SuHelp text="Takes a snapshot when you leave a running machine, so that you can continue there even if the browser tab has been closed. If the capacity is exceeded, the oldest snapshot is deleted without asking. Modified disks and settings are always saved. Closing the browser tab doesn't save anything.">
             <div class="ml-21 flex-1">
                 <SuCheckBox text="Save snapshot" checked={preferences.general.hibernation === 'snapshot'}
                             onselect={(checked) => preferences.set('general', { hibernation: checked ? 'snapshot' : 'none' })} />

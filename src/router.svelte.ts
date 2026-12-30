@@ -13,38 +13,33 @@ class Router {
 
     path = $state(location.hash);
 
-    // Asked before a view is left. Returns false to stay. The view can call 'proceed' later.
-    guard?: (proceed: () => void) => boolean;
+    // Decides what happens when the address has changed (see running.svelte.ts). The view changes when it calls 'commit'.
+    guard?: (target: string) => void;
 
     constructor() {
 
         // The back button, or an address entered by the user
-        addEventListener('hashchange', () => {
-
-            const target = location.hash;
-            if (target === this.path) return;
-            if (this.mayLeave(target)) this.path = target;
-            else history.pushState(null, '', this.path || '#/');
-        });
-    }
-
-    private mayLeave(target: string) {
-        return !this.guard || this.guard(() => this.commit(target));
-    }
-
-    private commit(target: string) {
-        history.pushState(null, '', target);
-        this.path = target;
+        addEventListener('hashchange', () => this.follow());
     }
 
     open(target: string) {
-        if (target !== this.path && this.mayLeave(target)) this.commit(target);
+        if (target === this.path) return;
+        if (target !== location.hash) history.pushState(null, '', target);
+        this.follow();
     }
 
-    // The parts of the address, such as ['machine', 'Lemons']
-    get parts() {
-        try { return this.path.replace(/^#?\/?/, '').split('/').map(decodeURIComponent); } catch { return ['']; }
+    follow() {
+        if (location.hash !== this.path) this.guard?.(location.hash);
     }
+
+    // Shows the view that belongs to an address
+    commit(target: string) {
+        if (target !== location.hash) history.pushState(null, '', target || '#/');
+        this.path = target;
+    }
+
+    // Returns to the address of the current view
+    stay() { this.commit(this.path); }
 }
 
 export const router = new Router();

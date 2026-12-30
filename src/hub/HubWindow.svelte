@@ -14,6 +14,7 @@
     import OnboardingView from './onboarding/OnboardingView.svelte';
     import PrefWindow from './settings/PrefWindow.svelte';
     import { preferences } from '../preferences.svelte';
+    import { running } from '../running.svelte';
     import { library } from './library.svelte';
     import { actions } from './HubActions.svelte';
     import { snapshotName } from './rvm';
@@ -45,7 +46,6 @@
     }
 </script>
 
-<svelte:head><title>Silicium Online</title></svelte:head>
 <svelte:window {ondragover} {ondrop} ondragleave={(e) => { if (!e.relatedTarget) dragging = false; }} />
 
 <div class="flex h-full flex-col">
@@ -85,11 +85,9 @@
     <PrefWindow />
 {/if}
 
-{#if library.error}
-    <SuDialog title="Something went wrong" text={library.error} image={help} onclose={() => library.error = ''} />
-{:else if actions.deleting}
+{#if actions.deleting}
     <SuDialog title="Delete {actions.deleting.manifest.name}?" text="The machine, its disks, and its snapshots will be deleted. This can't be undone." image={help}
-              okLabel="Delete" cancelable onaccept={library.remove.bind(library, actions.deleting)} onclose={() => actions.deleting = null} />
+              okLabel="Delete" cancelable onaccept={running.remove.bind(running, actions.deleting)} onclose={() => actions.deleting = null} />
 {:else if actions.deletingSnapshot}
     <SuDialog title="Delete {snapshotName(actions.deletingSnapshot.snapshot)}?" text="The snapshot will be deleted. This can't be undone." image={help}
               okLabel="Delete" cancelable onaccept={library.removeSnapshot.bind(library, actions.deletingSnapshot.machine, actions.deletingSnapshot.snapshot)}

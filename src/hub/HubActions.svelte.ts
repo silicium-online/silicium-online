@@ -1,6 +1,7 @@
 // Central definition of all actions of the hub (see HubActions.qml)
 
 import { router } from '../router.svelte';
+import { running } from '../running.svelte';
 import { audio } from '../emulator/audio.svelte';
 import { chooseFiles } from '../emulator/files';
 import { onboarding } from './onboarding/onboarding.svelte';
@@ -22,13 +23,18 @@ class Actions {
     deletingSnapshot = $state.raw<{ machine: Machine, snapshot: Snapshot } | null>(null);
     busy = $state('');                                      // Describes a task that is in progress
 
-    // Opens a machine, and restores a snapshot if one is given
+    // Opens a machine, and restores a snapshot if one is given. A running machine continues.
     start(machine: Machine | undefined, snapshot?: Snapshot) {
         if (!machine) return;
 
         // Browsers only allow sound if it is requested right after the click
         audio.prepare();
+        if (snapshot) running.forget();
         router.open(snapshot ? snapshotKey(machine, snapshot) : machine.key);
+    }
+
+    openInNewTab(machine: Machine, snapshot?: Snapshot) {
+        window.open(snapshot ? snapshotKey(machine, snapshot) : machine.key, '_blank', 'noopener');
     }
 
     // Shows the assistant for new machines

@@ -118,6 +118,25 @@ class Actions {
         if (!connected || this.checkDrive(nr)) c64.connectDrive(nr, connected);
     }
 
+    // Called when the user goes to the hub. Saves the changes and pauses the machine. Returns a picture of the screen,
+    // or nothing if the machine has to be closed, because it is switched off or not ready.
+    async suspend() {
+
+        if (c64.saving || !await c64.idle() || !c64.poweredOn || c64.starting) return;
+        this.showSettings = this.showAbout = false;
+        this.request = null;
+        try {
+            // After a snapshot has been restored, the user is asked when the machine is closed
+            if (c64.isModified && !c64.restored) await c64.save();
+            if (this.hibernates) await c64.saveSnapshot(preferences.general.maxSnapshots);
+        } catch (e) {
+            c64.error = `The machine can't be saved. ${(e as Error).message}\n\nIt remains open, but your changes will be lost if you close this browser tab.`;
+        }
+        return c64.suspend();
+    }
+
+    resume() { c64.resume(); }
+
     // Called before the machine is closed. Returns false if this takes longer, or if the user has to answer a question first.
     mayClose(proceed: () => void) {
 
@@ -138,7 +157,8 @@ class Actions {
         return false;
     }
 
-    private get hibernates() { return preferences.general.hibernation === 'snapshot' && c64.canTakeSnapshot; }
+    // Nothing has changed since the user went to the hub
+    private get hibernates() { return !c64.suspended && preferences.general.hibernation === 'snapshot' && c64.canTakeSnapshot; }
 
     // A snapshot brings back old media and settings. Don't replace the current ones without asking.
     private close(proceed: () => void) {
