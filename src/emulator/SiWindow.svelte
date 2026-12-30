@@ -17,7 +17,7 @@
 <PageHeader {menu} {toolbar} showToolbar={actions.showToolbar}>
     {#snippet buttons()}<BarToggles {actions} />{/snippet}
 </PageHeader>
-<div class="page-content flex flex-col {actions.showToolbar ? '' : 'page-content-tall'}">
+<div class="page-content flex flex-col">
     <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden" bind:clientWidth={width} bind:clientHeight={height}>
         <main class="relative min-h-0 flex-1 overflow-hidden">{@render children()}</main>
         {@render input?.(width, height)}

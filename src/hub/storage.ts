@@ -5,7 +5,8 @@ import { manifestFile, now, parseManifest, stripIllegalCharacters, writeManifest
 
 const suffix = '.rvm';
 
-export type StoredMachine = { id: string, manifest: Manifest };
+// 'damage' is set if the manifest can't be read. It tells the reason.
+export type StoredMachine = { id: string, manifest: Manifest, damage?: string };
 
 async function topFolder(name: string) {
     try {
@@ -45,6 +46,17 @@ async function listFolder(folder: FileSystemDirectoryHandle, prefix = ''): Promi
     return paths;
 }
 
+export type FileEntry = { path: string, size: number };
+
+async function listSizes(folder: FileSystemDirectoryHandle, prefix = ''): Promise<FileEntry[]> {
+    const files: FileEntry[] = [];
+    for await (const [name, handle] of folder.entries()) {
+        if (handle.kind === 'directory') files.push(...await listSizes(handle as FileSystemDirectoryHandle, `${prefix}${name}/`));
+        else files.push({ path: prefix + name, size: (await (handle as FileSystemFileHandle).getFile()).size });
+    }
+    return files;
+}
+
 export async function readFile(folder: FileSystemDirectoryHandle, path: string) {
     const parts = path.split('/');
     for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part);
@@ -66,17 +78,29 @@ export async function writeFile(folder: FileSystemDirectoryHandle, path: string,
     }
 }
 
-// Lists all machines. Folders without a valid manifest are skipped.
+function damageOf(e: Error) {
+    switch (e.name) {
+        case 'NotFoundError':   return `The file ${manifestFile} is missing.`;
+        case 'SyntaxError':
+        case 'Error':           return `The contents of the file ${manifestFile} are not valid.`;       // See parseManifest()
+        default:                return e.message;
+    }
+}
+
+// Lists all machines. Folders without a valid manifest are damaged machines, which are named after the folder.
 export async function listMachines(): Promise<StoredMachine[]> {
 
     const machines: StoredMachine[] = [];
     for await (const [name, handle] of (await machinesFolder()).entries()) {
         if (handle.kind !== 'directory' || !name.endsWith(suffix)) continue;
+        const id = name.slice(0, -suffix.length);
         try {
             const file = await readFile(handle as FileSystemDirectoryHandle, manifestFile);
-            machines.push({ id: name.slice(0, -suffix.length), manifest: parseManifest(await file.text()) });
-        } catch {
-            console.warn(`${name} is not a valid machine.`);
+            machines.push({ id, manifest: parseManifest(await file.text()) });
+        } catch (e) {
+            console.warn(name, e);
+            const manifest: Manifest = { format: '', version: '', platform: 'C64', name: id, created: 0, modified: 0 };
+            machines.push({ id, manifest, damage: damageOf(e as Error) });
         }
     }
     return machines;
@@ -85,6 +109,7 @@ export async function listMachines(): Promise<StoredMachine[]> {
 // Reads all files, or only the ones that are wanted. The paths of folders end with a slash.
 export const readMachine = async (id: string, wanted: (path: string) => boolean = () => true) => readFolder(await machineFolder(id), wanted);
 export const listFiles = async (id: string) => listFolder(await machineFolder(id));
+export const listFileSizes = async (id: string) => listSizes(await machineFolder(id));
 export const readMachineFile = async (id: string, path: string) => readFile(await machineFolder(id), path);
 
 // Creates a machine. The folder is named after the machine and gets a number if the name is taken.

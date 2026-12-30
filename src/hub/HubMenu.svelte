@@ -29,6 +29,8 @@
             { text: 'Sidebar', checked: layout.showSidebar, action: () => layout.toggleSidebar() },
             { text: 'Status Bar', checked: actions.showStatusBar, action: () => actions.toggleStatusBar() },
             separator,
+            { text: 'Info', checked: actions.showInfo, enabled: actions.canShowInfo, action: () => actions.showInfo = !actions.showInfo },
+            separator,
             { text: snapshot ? 'Previous Snapshot' : 'Previous Machine', enabled: !!library.neighbor(-1), action: () => library.step(-1) },
             { text: snapshot ? 'Next Snapshot' : 'Next Machine', enabled: !!library.neighbor(1), action: () => library.step(1) },
             separator,

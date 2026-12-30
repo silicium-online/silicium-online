@@ -8,12 +8,13 @@ import { actions } from './HubActions.svelte';
 export function machineItems(machine: Machine | undefined): MenuItem[] {
 
     const own = !!machine && !machine.isShowcase;
+    const usable = !!machine && !machine.damage;
     return [
-        { text: running.is(machine) ? 'Resume' : 'Start', enabled: !!machine && !running.isShown(machine), action: () => actions.start(machine) },
-        { text: 'Open in New Tab', enabled: !!machine && !running.is(machine), action: () => actions.openInNewTab(machine!) },
+        { text: running.is(machine) ? 'Resume' : 'Start', enabled: usable && !running.isShown(machine), action: () => actions.start(machine) },
+        { text: 'Open in New Tab', enabled: usable && !running.is(machine), action: () => actions.openInNewTab(machine!) },
         separator,
         { text: 'Rename', enabled: !!machine && isWritable(machine), action: () => actions.rename(machine!) },
-        { text: 'Clone', enabled: !!machine, action: () => library.clone(machine!) },
+        { text: 'Clone', enabled: usable, action: () => library.clone(machine!) },
         { text: 'Export...', enabled: !!machine, action: () => actions.export(machine!) },
         separator,
         { text: 'Delete...', enabled: own, action: () => actions.deleting = machine! }

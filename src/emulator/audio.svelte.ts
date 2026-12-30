@@ -15,13 +15,20 @@ class AudioOutput {
     prepare() {
 
         if (!this.context) {
-            const context = this.context = new AudioContext();
+            const context = this.createContext();
+            if (!context) return;
+            this.context = context;
             context.onstatechange = () => this.silent = context.state !== 'running';
             this.silent = context.state !== 'running';
         }
 
         // The promise stays open for as long as the browser blocks the sound
         if (this.context.state !== 'running') this.context.resume().catch(() => { });
+    }
+
+    // The emulators also work without sound. connect() reports the error.
+    private createContext() {
+        try { return new AudioContext(); } catch (e) { console.warn(e); }
     }
 
     // Called on all clicks and key presses. Starts the sound if the browser has blocked it.

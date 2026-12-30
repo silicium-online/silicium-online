@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,6 +11,13 @@ const headers = {
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Cross-Origin-Embedder-Policy': 'require-corp'
 };
+
+// The page has no version number yet, so bug reports contain the commit it was built from
+function version() {
+    try {
+        return execFileSync('git', ['describe', '--always', '--dirty'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    } catch { return 'unknown'; }
+}
 
 // Adds the licenses and the service worker to the finished page
 function finish(): Plugin {
@@ -46,6 +54,7 @@ function finish(): Plugin {
 export default defineConfig({
     plugins: [svelte(), tailwindcss(), finish()],
     base: './',
+    define: { __VERSION__: JSON.stringify(version()) },
     build: { target: 'es2023' },
     server: { headers },
     preview: { headers }

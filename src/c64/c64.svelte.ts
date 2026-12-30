@@ -167,7 +167,10 @@ export class C64 {
     private startUpdates() {
         this.frame = requestAnimationFrame(this.tick);
         this.timer = window.setInterval(() => this.updateStatus(), 100);
-        audio.connect(this.core, () => performance.now() - this.lastTick <= 100).catch((e: Error) => console.error(e));
+        audio.connect(this.core, () => performance.now() - this.lastTick <= 100).catch((e: Error) => {
+            console.error(e);
+            this.showMessage("The sound can't be started.");
+        });
     }
 
     private stopUpdates() {

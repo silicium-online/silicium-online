@@ -37,6 +37,19 @@ function readStorage(): Record<string, Record<string, unknown> | undefined> {
     try { return JSON.parse(localStorage.getItem(storageKey) ?? '{}') ?? {}; } catch { return {}; }
 }
 
+// Without access to the storage, or if the text is damaged, the defaults are used
+function isReadable() {
+    try {
+        JSON.parse(localStorage.getItem(storageKey) ?? '{}');
+        return true;
+    } catch (e) {
+        console.warn(e);
+        return false;
+    }
+}
+
+const loadWarning = () => isReadable() ? '' : "Your settings can't be loaded.";
+
 type Range = { value: number, min: number, max: number };
 const isRange = (rule: readonly string[] | Range): rule is Range => 'min' in rule;
 
@@ -54,6 +67,7 @@ class Preferences {
     general = $state.raw(load('general'));
     appearance = $state.raw(load('appearance'));
     emulator = $state.raw(load('emulator'));
+    warning = $state(loadWarning());            // Shown in the status bar of the hub
 
     constructor() {
 
@@ -65,6 +79,7 @@ class Preferences {
             this.general = load('general');
             this.appearance = load('appearance');
             this.emulator = load('emulator');
+            this.warning = loadWarning();
             this.applyAppearance();
         });
     }
@@ -78,7 +93,11 @@ class Preferences {
         // Without access to the storage, the settings are lost when the page is closed
         try {
             localStorage.setItem(storageKey, JSON.stringify({ ...readStorage(), [group]: target[group] }));
-        } catch (e) { console.warn(e); }
+            this.warning = '';
+        } catch (e) {
+            console.warn(e);
+            this.warning = "Your settings can't be saved.";
+        }
     }
 
     reset(group: Group) {

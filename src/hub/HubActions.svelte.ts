@@ -17,6 +17,7 @@ class Actions {
     showStatusBar = $state(true);
     showImpressum = $state(false);
     showSettings = $state(false);
+    showInfo = $state(false);                               // Shows details about the selected machine
     showAssistant = $state(false);              // Covers the selected machine
     editing = $state('');                                   // The machine or snapshot whose name is being edited
     deleting = $state.raw<Machine | null>(null);            // The machine the user is asked about
@@ -35,6 +36,9 @@ class Actions {
     openInNewTab(machine: Machine, snapshot?: Snapshot) {
         window.open(snapshot ? snapshotKey(machine, snapshot) : machine.key, '_blank', 'noopener');
     }
+
+    // Damaged machines have a page of their own
+    get canShowInfo() { return !!library.current && !library.current.damage && !this.showAssistant; }
 
     // Shows the assistant for new machines
     createMachine() {

@@ -19,6 +19,8 @@ export type RomInfo = {
 class RomLibrary {
 
     roms = $state.raw<RomInfo[]>([]);
+    warning = $state('');                   // Shown in the status bar if the ROMs can't be read
+    damaged = $state(0);                    // The number of ROMs whose description can't be read
 
     private readonly channel = new BroadcastChannel('roms');
 
@@ -36,12 +38,24 @@ class RomLibrary {
     private async refresh() {
 
         const roms: RomInfo[] = [];
+        let warning = '', damaged = 0;
         try {
             const folder = await romsFolder();
             for await (const name of folder.keys()) {
-                if (name.endsWith('.json')) roms.push(JSON.parse(await (await readFile(folder, name)).text()));
+                if (!name.endsWith('.json')) continue;
+                try {
+                    roms.push(JSON.parse(await (await readFile(folder, name)).text()));
+                } catch (e) {
+                    console.warn(name, e);
+                    damaged++;
+                }
             }
-        } catch (e) { console.warn(e); }
+        } catch (e) {
+            console.warn(e);
+            warning = (e as Error).message;
+        }
+        this.warning = warning;
+        this.damaged = damaged;
 
         this.roms = roms.sort((a, b) => romName(a).localeCompare(romName(b), undefined, { numeric: true }));
     }

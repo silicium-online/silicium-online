@@ -99,7 +99,11 @@
                     </button>
                 {/if}
             </span>
-            <img src={icons[machine.manifest.platform]} alt="" class="size-4.5 shrink-0 object-contain">
+            {#if machine.damage}
+                <span class="flex w-4.5 shrink-0 justify-center" title="This machine is damaged"><SuSymbol symbol="warning" size={16} /></span>
+            {:else}
+                <img src={icons[machine.manifest.platform]} alt="" class="size-4.5 shrink-0 object-contain">
+            {/if}
         {/if}
         {#if actions.editing === key}
             <input class="bg-background text-primary h-5.5 min-w-0 flex-1 rounded-su px-1 select-text" value={name}

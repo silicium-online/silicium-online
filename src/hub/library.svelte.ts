@@ -13,12 +13,13 @@ export type Machine = {
     id: string,
     isShowcase: boolean,
     manifest: Manifest,
-    files?: string[]            // Only known for showcases
+    files?: string[],           // Only known for showcases
+    damage?: string             // Tells why the machine can't be used. The manifest only contains its name in this case.
 };
 
-export type Section = { id: Platform | 'ALL', title: string, machines: Machine[] };
+export type Section = { id: Platform | 'ALL' | 'DAMAGED', title: string, machines: Machine[] };
 
-export const isWritable = (machine: Machine) => !machine.isShowcase && !machine.manifest.readOnly;
+export const isWritable = (machine: Machine) => !machine.isShowcase && !machine.manifest.readOnly && !machine.damage;
 
 const titles: [Platform, string][] = [['C64', 'COMMODORE 64'], ['AMIGA', 'COMMODORE AMIGA'], ['ATARI2600', 'ATARI 2600']];
 
@@ -33,6 +34,7 @@ class Library {
     selected = $state('');                      // The key of the selected machine or snapshot
     expanded = $state<Record<string, boolean>>({});         // The machines whose snapshots are visible
     error = $state('');
+    warning = $state('');                       // Shown in the status bar if the machines of the user can't be read
 
     private showcases: Machine[] = [];
     private readonly channel = new BroadcastChannel('library');
@@ -47,10 +49,16 @@ class Library {
         return visible.sort(byName);
     });
 
-    readonly sections: Section[] = $derived((preferences.general.sortMode.startsWith('platform')
-        ? titles.map(([id, title]) => ({ id, title, machines: this.sorted.filter((m) => m.manifest.platform === id) }))
-        : [{ id: 'ALL' as const, title: 'VIRTUAL MACHINES', machines: this.sorted }])
-        .filter((section) => section.machines.length > 0));
+    // Nobody knows the platform of a damaged machine, so they have a section of their own
+    readonly sections: Section[] = $derived.by(() => {
+        const intact = this.sorted.filter((m) => !m.damage);
+        return [
+            ...preferences.general.sortMode.startsWith('platform')
+                ? titles.map(([id, title]) => ({ id, title, machines: intact.filter((m) => m.manifest.platform === id) }))
+                : [{ id: 'ALL' as const, title: 'VIRTUAL MACHINES', machines: intact }],
+            { id: 'DAMAGED' as const, title: 'DAMAGED MACHINES', machines: this.sorted.filter((m) => m.damage) }
+        ].filter((section) => section.machines.length > 0);
+    });
 
     // The selected machine, and the selected snapshot of it
     readonly current = $derived(this.sorted.find((m) => m.key === this.selected || this.selected.startsWith(m.key + '/')));
@@ -84,10 +92,16 @@ class Library {
         let stored: storage.StoredMachine[] = [];
 
         // Without access to the storage, the showcases still work. Creating a machine reports the reason.
-        try { stored = await storage.listMachines(); } catch (e) { console.warn(e); }
+        try {
+            stored = await storage.listMachines();
+            this.warning = '';
+        } catch (e) {
+            console.warn(e);
+            this.warning = (e as Error).message;
+        }
 
-        this.machines = [...this.showcases, ...stored.map(({ id, manifest }) =>
-            ({ key: `#/machine/${encodeURIComponent(id)}`, id, manifest, isShowcase: false }))];
+        this.machines = [...this.showcases, ...stored.map(({ id, manifest, damage }) =>
+            ({ key: `#/machine/${encodeURIComponent(id)}`, id, manifest, damage, isShowcase: false }))];
         if (!this.current) this.selected = '';
         else if (this.selected !== this.current.key && !this.currentSnapshot) this.selected = this.current.key;
     }

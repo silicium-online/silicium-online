@@ -227,6 +227,10 @@ class Running {
         const platform = emptyComputers[parts[0]];
         if (platform) return { platform };
         const machine = library.find(keyOf(parts.slice(0, 2)));
+        if (machine?.damage) {
+            library.error = `${machine.manifest.name} is damaged and can't be started. ${machine.damage}`;
+            return;
+        }
         const snapshot = machine && parts[2] ? library.findSnapshot(machine, keyOf(parts)) : undefined;
         if (machine && (snapshot || !parts[2])) return { platform: machine.manifest.platform, machine, snapshot };
         library.error = `This ${machine ? 'snapshot' : 'machine'} is not available in this browser.`;

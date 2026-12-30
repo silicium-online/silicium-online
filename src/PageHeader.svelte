@@ -10,17 +10,17 @@
 
     let { menu, toolbar, buttons, showToolbar = true }: {
         menu: Snippet, toolbar: Snippet, buttons?: Snippet,         // The buttons are always shown on the very right
-        showToolbar?: boolean                                       // If not set, only the part above the sidebar is left
+        showToolbar?: boolean                                       // If not set, the row is hidden as a whole
     } = $props();
 
     const controls = $derived(preferences.appearance.controls);
     const showsMenu = $derived(controls === 'menus' || controls === 'combined' && layout.showsMenu);
 </script>
 
-{#if showToolbar || layout.showSidebar}
-    <header class="bg-toolbar border-toolbar-border z-20 flex min-h-11.5 border-b {showToolbar ? '' : 'justify-self-start max-sm:hidden'}">
+{#if showToolbar}
+    <header class="bg-toolbar border-toolbar-border z-20 flex min-h-11.5 border-b">
         <!-- Belongs to the sidebar. On a phone, the sidebar is located below the header, and the row isn't divided. -->
-        <div class="border-toolbar-border flex shrink-0 items-center py-2 pl-2 {layout.showSidebar ? 'sm:w-64 sm:border-r' : ''}">
+        <div class="flex shrink-0 items-center py-2 pl-2 {layout.showSidebar ? 'sm:w-64' : ''}">
             <SuBarGroup>
                 {#if layout.isPhone && running.isVisible}
                     <SuBarButton symbol="house" text="Back to the Hub" onclick={() => layout.showHub()} />
@@ -29,18 +29,16 @@
                 {/if}
             </SuBarGroup>
         </div>
-        {#if showToolbar}
-            <div class="flex min-w-0 flex-1 items-center gap-1 py-2 pr-2 {layout.showSidebar ? 'pl-1 sm:pl-2' : 'pl-1'}">
-                {#if controls === 'combined'}
-                    <SuBarGroup><SuBarButton symbol="list" text={showsMenu ? 'Show Icons' : 'Show Menus'} onclick={() => layout.showsMenu = !showsMenu} /></SuBarGroup>
-                {/if}
-                {#if showsMenu}
-                    <div class="min-w-0 flex-1">{@render menu()}</div>
-                {:else}
-                    <div class="@container min-w-0 flex-1">{@render toolbar()}</div>
-                {/if}
-                {@render buttons?.()}
-            </div>
-        {/if}
+        <div class="flex min-w-0 flex-1 items-center gap-1 py-2 pr-2 {layout.showSidebar ? 'pl-1 sm:pl-2' : 'pl-1'}">
+            {#if controls === 'combined'}
+                <SuBarGroup><SuBarButton symbol="list" text={showsMenu ? 'Show Icons' : 'Show Menus'} onclick={() => layout.showsMenu = !showsMenu} /></SuBarGroup>
+            {/if}
+            {#if showsMenu}
+                <div class="min-w-0 flex-1">{@render menu()}</div>
+            {:else}
+                <div class="@container min-w-0 flex-1">{@render toolbar()}</div>
+            {/if}
+            {@render buttons?.()}
+        </div>
     </header>
 {/if}

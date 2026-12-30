@@ -2,6 +2,7 @@
 <script lang="ts">
     import { fade } from 'svelte/transition';
     import SuSymbol from '../sulfur/SuSymbol.svelte';
+    import HubInfo from './HubInfo.svelte';
     import { running } from '../running.svelte';
     import { library, snapshotKey, type Machine } from './library.svelte';
     import { actions } from './HubActions.svelte';
@@ -43,7 +44,9 @@
     </div>
 {/if}
 
-{#if meta?.description && !snapshot}
+{#if actions.showInfo}
+    <HubInfo {machine} {snapshot} />
+{:else if meta?.description && !snapshot}
     <div class="absolute inset-0 bg-linear-to-r from-black/80 from-20% via-black/70 via-50% to-transparent"></div>
     <div class="font-showcase absolute inset-x-0 top-0 bottom-28 overflow-y-auto p-8 select-text max-sm:p-4">
         <h1 class="font-showcase-title text-[64px] leading-none text-[#cce5ff] max-sm:text-[40px]">{machine.manifest.name}</h1>
