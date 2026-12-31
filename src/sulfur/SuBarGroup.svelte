@@ -5,6 +5,6 @@
     let { children }: { children: Snippet } = $props();
 </script>
 
-<div class="su-bezel su-fill divide-widget-border small:border-transparent small:bg-none small:shadow-none small:divide-x-0 flex divide-x">
+<div class="su-bezel su-fill divide-widget-border small:divide-x-0 small:border-0 small:bg-none small:shadow-none flex divide-x">
     {@render children()}
 </div>

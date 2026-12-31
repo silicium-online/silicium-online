@@ -1,4 +1,5 @@
-<!-- A button in a bar. Has to be placed in a SuBarGroup. Opens a menu if items are given. -->
+<!-- A button in a bar. Has to be placed in a SuBarGroup. Opens a menu if items are given. In a bar with small icons, it is flat and
+     only has a subtle background if it is used (similar to Photoshop). -->
 <script lang="ts">
     import SuSymbol from './SuSymbol.svelte';
     import SuMenu from './SuMenu.svelte';
@@ -17,9 +18,10 @@
 
 <div class="group relative" bind:this={root}>
     <button aria-label={text} aria-haspopup={items ? 'menu' : undefined} disabled={!enabled}
-            class="active:su-fill-down small:bg-none small:enabled:hover:bg-accent small:enabled:hover:text-accent-text small:enabled:active:bg-accent
-                   small:h-7 small:w-8 flex h-5.5 w-7.5 items-center justify-center rounded-[3px]
-                   {!enabled ? 'text-disabled' : checked || open ? 'su-fill-accent text-accent-text small:bg-accent' : 'small:text-secondary'}"
+            class="active:su-fill-down small:bg-none small:h-6 small:w-6.5 small:[--symbol-size:17.5px] flex h-5.5 w-7.5 items-center justify-center rounded-[3px]
+                   small:enabled:hover:text-primary small:enabled:active:bg-primary/25
+                   {!enabled ? 'text-disabled' : checked || open ? 'su-fill-accent text-accent-text small:text-primary small:bg-primary/20'
+                                                                 : 'small:text-secondary small:enabled:hover:bg-primary/10'}"
             onclick={() => items ? open = !open : onclick?.()}>
         <SuSymbol {symbol} {angle} />
     </button>

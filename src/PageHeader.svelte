@@ -5,6 +5,7 @@
     import type { Snippet } from 'svelte';
     import SuBarGroup from './sulfur/SuBarGroup.svelte';
     import SuBarButton from './sulfur/SuBarButton.svelte';
+    import SuBarDivider from './sulfur/SuBarDivider.svelte';
     import { actions } from './hub/HubActions.svelte';
     import { layout } from './layout.svelte';
     import { preferences } from './preferences.svelte';
@@ -21,14 +22,14 @@
 {#if showToolbar}
     <header class="bg-toolbar border-toolbar-border z-20 border-b">
         {#if !compact}
-            <div class="flex items-start gap-1 px-2 pt-2">
+            <div class="flex small:pt-1 items-start gap-1 px-2 pt-2">
                 <div class="min-w-0 flex-1">{@render menu()}</div>
                 {@render buttons?.()}
             </div>
         {/if}
-        <div class="flex {compact ? 'min-h-11.5' : '-mt-1'}">
+        <div class="flex {compact ? 'small:min-h-8 min-h-11.5' : 'small:mt-0 -mt-1'}">
             <!-- Belongs to the sidebar. On a phone, the sidebar is located below the header, and the row isn't divided. -->
-            <div class="flex shrink-0 items-center py-2 pl-2 {layout.showSidebar ? 'sm:w-64' : ''}">
+            <div class="flex shrink-0 small:py-1 items-center py-2 pl-2 {layout.showSidebar ? 'sm:w-64' : ''}">
                 <SuBarGroup>
                     {#if layout.isPhone && running.isVisible}
                         <SuBarButton symbol="house" text="Back to the Hub" onclick={() => layout.showHub()} />
@@ -37,16 +38,17 @@
                     {/if}
                 </SuBarGroup>
                 {#if layout.showSidebar}
-                    <div class="ml-1 flex gap-1">
+                    <div class="small:ml-0 small:gap-0 ml-1 flex gap-1">
                         <SuBarGroup><SuBarButton symbol="info" text="Info" enabled={actions.canShowInfo} checked={actions.showInfo && actions.canShowInfo}
                                                  onclick={() => actions.showInfo = !actions.showInfo} /></SuBarGroup>
                         <SuBarGroup><SuBarButton symbol="gear" text="Settings" onclick={() => actions.showSettings = true} /></SuBarGroup>
                     </div>
                 {/if}
             </div>
-            <div class="flex min-w-0 flex-1 items-center gap-1 py-2 pr-2 {layout.showSidebar ? 'pl-1 sm:pl-2' : 'pl-1'}">
+            <div class="flex min-w-0 small:gap-0 small:py-1 flex-1 items-center gap-1 py-2 pr-2 {layout.showSidebar ? 'pl-1 sm:pl-2' : 'pl-1'}">
                 {#if compact}
                     <SuBarGroup><SuBarButton symbol="list" text={layout.showsMenu ? 'Show Toolbar' : 'Show Menu'} onclick={() => layout.showsMenu = !layout.showsMenu} /></SuBarGroup>
+                    <SuBarDivider />
                 {/if}
                 {#if compact && layout.showsMenu}
                     <div class="min-w-0 flex-1">{@render menu()}</div>

@@ -45,6 +45,9 @@
 /* Applies to toolbars with small icons. Elements inside 'data-toolbar=large' always have large ones. */
 @custom-variant small ([data-toolbar=small] &:not([data-toolbar=large] *));
 
+/* Applies to toolbars with large buttons */
+@custom-variant large (&:not([data-toolbar=small] *));
+
 @layer base {
     html, body, #app { height: 100%; overflow: hidden; }
     body { font-size: var(--text-regular); color: var(--su-primary); background: var(--su-background); user-select: none; -webkit-user-select: none; }

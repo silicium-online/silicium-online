@@ -45,7 +45,7 @@
 <PageHeader showToolbar={actions.showToolbar}>
     {#snippet menu()}<HubMenu />{/snippet}
     {#snippet toolbar()}
-        <div class="flex gap-1">
+        <div class="small:gap-0 flex gap-1">
             <SuBarGroup><SuBarButton symbol="plus" text="New Virtual Machine" checked={actions.showAssistant} onclick={() => actions.toggleAssistant()} /></SuBarGroup>
             <SuBarGroup><SuBarButton symbol="folder-open" text="New from File" onclick={() => actions.chooseMedia()} /></SuBarGroup>
         </div>
