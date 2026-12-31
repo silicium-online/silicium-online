@@ -68,7 +68,7 @@
     </div>
 {:else if !captured}
     <!-- As high as the row that contains the buttons in PageHeader. Small icons have no opaque background of their own. -->
-    <div class="absolute top-0 right-0 z-10 flex items-center pr-2 small:h-8 {compact ? 'h-11.5' : 'h-10'}">
+    <div class="absolute top-0 right-0 z-10 flex items-center pr-2 small:h-8 {compact ? 'h-10' : 'h-9'}">
         <div role="toolbar" aria-label="Bars" tabindex="-1" onmousedown={(e) => e.preventDefault()}
              class="small:bg-toolbar small:ring-toolbar small:rounded-su small:ring-4 transition-opacity duration-300 hover:opacity-100 has-focus-visible:opacity-100
                     {active ? 'opacity-100' : 'opacity-0'} [@media(hover:none)]:opacity-40">
