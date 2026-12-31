@@ -1,7 +1,7 @@
 <script lang="ts">
     import SuBarGroup from '../sulfur/SuBarGroup.svelte';
     import SuBarButton from '../sulfur/SuBarButton.svelte';
-    import SuBarDivider from '../sulfur/SuBarDivider.svelte';
+    import SuBarSpacer from '../sulfur/SuBarSpacer.svelte';
     import { models } from './models';
     import { portIcon, portItems } from '../emulator/ports';
     import { useAmiga } from './context';
@@ -27,14 +27,14 @@
         </SuBarGroup>
     </div>
     <div class="large:@max-[306px]:hidden small:@max-[260px]:hidden flex">
-        <SuBarDivider />
+        <SuBarSpacer />
         <SuBarGroup>
             <SuBarButton symbol="download-simple" text="Take Snapshot" enabled={amiga.canTakeSnapshot} onclick={() => actions.takeSnapshot()} />
             <SuBarButton symbol="upload-simple" text="Restore Latest Snapshot" enabled={amiga.canRestoreSnapshot} onclick={() => amiga.restoreLatestSnapshot()} />
         </SuBarGroup>
     </div>
     <div class="small:gap-0 flex gap-1">
-        <SuBarDivider />
+        <SuBarSpacer />
         <SuBarGroup>
             <SuBarButton symbol={portIcon(amiga, 0)} text="Control Port 1" items={portItems(amiga, 0)} />
             <SuBarButton symbol={portIcon(amiga, 1)} text="Control Port 2" items={portItems(amiga, 1)} />

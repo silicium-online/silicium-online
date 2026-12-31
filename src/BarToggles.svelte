@@ -3,7 +3,7 @@
 <script lang="ts">
     import SuBarGroup from './sulfur/SuBarGroup.svelte';
     import SuBarButton from './sulfur/SuBarButton.svelte';
-    import SuBarDivider from './sulfur/SuBarDivider.svelte';
+    import SuBarSpacer from './sulfur/SuBarSpacer.svelte';
     import SuSymbol from './sulfur/SuSymbol.svelte';
     import { layout } from './layout.svelte';
 
@@ -45,7 +45,7 @@
 {#if !floating}
     <!-- The narrowest phones need the space for the other buttons -->
     <div class="flex shrink-0 max-[360px]:hidden">
-        <SuBarDivider />
+        <SuBarSpacer />
         <SuBarGroup>
             {#each buttons as { text, angle, onclick }}<SuBarButton symbol="sidebar-simple" {angle} {text} right {onclick} />{/each}
         </SuBarGroup>

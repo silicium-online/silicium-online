@@ -5,7 +5,7 @@
     import type { Snippet } from 'svelte';
     import SuBarGroup from './sulfur/SuBarGroup.svelte';
     import SuBarButton from './sulfur/SuBarButton.svelte';
-    import SuBarDivider from './sulfur/SuBarDivider.svelte';
+    import SuBarSpacer from './sulfur/SuBarSpacer.svelte';
     import { actions } from './hub/HubActions.svelte';
     import { layout } from './layout.svelte';
     import { preferences } from './preferences.svelte';
@@ -48,7 +48,7 @@
             <div class="flex min-w-0 small:gap-0 small:py-1 flex-1 items-center gap-1 py-2 pr-2 {layout.showSidebar ? 'pl-1 sm:pl-2' : 'pl-1'}">
                 {#if compact}
                     <SuBarGroup><SuBarButton symbol="list" text={layout.showsMenu ? 'Show Toolbar' : 'Show Menu'} onclick={() => layout.showsMenu = !layout.showsMenu} /></SuBarGroup>
-                    <SuBarDivider />
+                    <SuBarSpacer />
                 {/if}
                 {#if compact && layout.showsMenu}
                     <div class="min-w-0 flex-1">{@render menu()}</div>

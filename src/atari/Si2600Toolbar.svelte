@@ -1,7 +1,7 @@
 <script lang="ts">
     import SuBarGroup from '../sulfur/SuBarGroup.svelte';
     import SuBarButton from '../sulfur/SuBarButton.svelte';
-    import SuBarDivider from '../sulfur/SuBarDivider.svelte';
+    import SuBarSpacer from '../sulfur/SuBarSpacer.svelte';
     import { switches } from './keys';
     import { models } from './models';
     import { portIcon, portItems } from '../emulator/ports';
@@ -28,19 +28,19 @@
         </SuBarGroup>
     </div>
     <div class="large:@max-[337px]:hidden small:@max-[299px]:hidden flex">
-        <SuBarDivider />
+        <SuBarSpacer />
         <SuBarGroup>
             <SuBarButton symbol="download-simple" text="Take Snapshot" enabled={atari.canTakeSnapshot} onclick={() => actions.takeSnapshot()} />
             <SuBarButton symbol="upload-simple" text="Restore Latest Snapshot" enabled={atari.canRestoreSnapshot} onclick={() => atari.restoreLatestSnapshot()} />
         </SuBarGroup>
     </div>
     <div class="small:gap-0 flex gap-1">
-        <SuBarDivider />
+        <SuBarSpacer />
         <SuBarGroup>
             <SuBarButton symbol={portIcon(atari, 0)} text="Control Port 1" items={portItems(atari, 0)} />
             <SuBarButton symbol={portIcon(atari, 1)} text="Control Port 2" items={portItems(atari, 1)} />
         </SuBarGroup>
-        <SuBarDivider />
+        <SuBarSpacer />
         <SuBarGroup>
             <SuBarButton symbol="squares-four" text="Press Game Select" enabled={atari.poweredOn} onclick={() => atari.pressButton(switches.select)} />
             <SuBarButton symbol="flag-checkered" text="Press Game Reset" enabled={atari.poweredOn} onclick={() => atari.pressButton(switches.reset)} />
