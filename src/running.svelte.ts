@@ -15,7 +15,8 @@ export type Emulator = {
     // Saves the changes and pauses the machine. Returns a picture of the screen, or nothing if the machine has to be closed.
     suspend: () => Promise<string | undefined>,
     resume: () => void,
-    powerOn: () => void,
+    pause: () => void,
+    run: () => void,                        // Also switches the machine on
 
     // Saves the changes. Returns false if this takes longer, or if the user has to answer a question. Calls 'proceed' in this case.
     mayClose: (proceed: () => void) => boolean
@@ -68,6 +69,7 @@ class Running {
 
     private busy = false;
     private restarts = false;           // The next machine is started again, even if it is open
+    private continues = false;          // The next machine runs, even if the user has paused it
     private count = 0;
     private selection?: string;         // Selected in the hub as soon as the emulator has made way for it. May be empty.
 
@@ -125,6 +127,18 @@ class Running {
         router.open('#/');
     }
 
+    // Pauses the machine on the screen, which stays there
+    pause(machine: Machine) {
+        if (this.isShown(machine)) this.visible!.emulator?.pause();
+    }
+
+    // Continues a paused machine and brings it to the screen
+    run(machine: Machine) {
+        if (this.isShown(machine)) return this.visible!.emulator?.run();
+        this.continues = true;
+        this.select(machine.key);
+    }
+
     // The item that is highlighted in the sidebar
     readonly selected = $derived(this.visible ? this.visible.machine?.key ?? '' : library.selected);
 
@@ -144,7 +158,7 @@ class Running {
     // Switches the machine on the screen on again. Returns false if another one is meant.
     powerOn(machine: Machine) {
         if (!this.isShown(machine)) return false;
-        if (this.visible?.state === 'off') this.visible.emulator?.powerOn();
+        if (this.visible?.state === 'off') this.visible.emulator?.run();
         return true;
     }
 
@@ -187,9 +201,9 @@ class Running {
 
     private async go(target: string) {
 
-        const { visible, selection, restarts } = this;
+        const { visible, selection, restarts, continues } = this;
         this.selection = undefined;
-        this.restarts = false;
+        this.restarts = this.continues = false;
 
         if (isHub(target)) {
             if (!visible) return router.commit(target);
@@ -208,6 +222,7 @@ class Running {
                 this.current = own;
                 router.commit(target);
                 own.emulator?.resume();
+                if (continues) own.emulator?.run();
             };
             return visible && visible !== own ? this.hide(visible, show) : show();
         }

@@ -153,7 +153,10 @@ export class Actions {
 
     resume() { this.c64.resume(); }
 
-    powerOn() {
+    pause() { void this.c64.pause(); }
+
+    // Also switches the machine on
+    run() {
         audio.prepare();
         void this.c64.run();
     }

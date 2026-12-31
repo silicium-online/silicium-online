@@ -14,6 +14,7 @@
     import ledPaused from '../assets/led-round-yellow.png';
     import ledRunning from '../assets/led-round-green.png';
     import play from '../assets/play.svg';
+    import pause from '../assets/pause.svg';
     import power from '../assets/power.svg';
 
     const icons = { AMIGA: amigaCore, C64: c64Core, ATARI2600: atariCore };
@@ -52,6 +53,11 @@
 
     function start(machine: Machine) {
         if (!running.powerOn(machine)) actions.start(machine);
+        actions.showAssistant = false;
+    }
+
+    function resume(machine: Machine) {
+        running.run(machine);
         actions.showAssistant = false;
     }
 
@@ -141,13 +147,23 @@
             {#if status && status.state !== 'off'}
                 {const text = $derived(leds[status.state].text + (status.isHere ? '' : ' in another tab'))}
                 {#if status.isHere}
-                    <!-- Turns into a power button under the mouse. A finger could hit it by accident and opens the menu instead. -->
-                    <button tabindex="-1" class="group -mr-1 flex h-6.5 w-6 shrink-0 items-center justify-center" aria-label="{text}, Power Off"
+                    <!-- Turns into two buttons under the mouse. A finger could hit them by accident and opens the menu instead. -->
+                    {const isPaused = $derived(status.state === 'paused')}
+                    {const label = $derived(isPaused ? 'Run' : 'Pause')}
+                    <button tabindex="-1" class="-mr-1 hidden h-6.5 w-6 shrink-0 items-center justify-center opacity-70 group-hover/row:flex hover:opacity-100"
+                            aria-label="Power Off" title="Power Off"
                             onmousedown={(e) => e.preventDefault()} onpointerdown={(e) => isTouch = e.pointerType === 'touch'}
                             ondblclick={(e) => e.stopPropagation()}
                             onclick={(e) => { e.stopPropagation(); if (e.detail > 1) return; isTouch ? openMenu(e, machine) : running.powerOff(machine); }}>
-                        <img src={leds[status.state].image} alt={text} title={text} class="size-4 group-hover:hidden">
-                        <span class="hidden group-hover:flex" title="Power Off">{@render disc(power)}</span>
+                        {@render disc(power)}
+                    </button>
+                    <!-- Located where the start button was. The second click of a double-click must not pause the machine. -->
+                    <button tabindex="-1" class="-mr-1 flex h-6.5 w-6 shrink-0 items-center justify-center" aria-label="{text}, {label}"
+                            onmousedown={(e) => e.preventDefault()} onpointerdown={(e) => isTouch = e.pointerType === 'touch'}
+                            ondblclick={(e) => e.stopPropagation()}
+                            onclick={(e) => { e.stopPropagation(); if (e.detail > 1) return; if (isTouch) openMenu(e, machine); else if (isPaused) resume(machine); else running.pause(machine); }}>
+                        <img src={leds[status.state].image} alt={text} title={text} class="size-4 group-hover/row:hidden">
+                        <span class="hidden opacity-70 group-hover/row:flex hover:opacity-100" title={label}>{@render disc(isPaused ? play : pause)}</span>
                     </button>
                 {:else}
                     <img src={leds[status.state].image} alt={text} title={text} class="size-4 shrink-0">

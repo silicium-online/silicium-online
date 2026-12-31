@@ -85,7 +85,10 @@ export class Actions {
 
     resume() { this.atari.resume(); }
 
-    powerOn() {
+    pause() { void this.atari.pause(); }
+
+    // Also switches the machine on
+    run() {
         audio.prepare();
         void this.atari.run();
     }

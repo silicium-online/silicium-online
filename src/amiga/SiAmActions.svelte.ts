@@ -139,7 +139,10 @@ export class Actions {
 
     resume() { this.amiga.resume(); }
 
-    powerOn() {
+    pause() { void this.amiga.pause(); }
+
+    // Also switches the machine on
+    run() {
         audio.prepare();
         void this.amiga.run();
     }

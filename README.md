@@ -28,8 +28,8 @@ https://silicium-online.github.io.
   Slide to move the mouse, and tap to click. Tap and slide holds the left button down. Two fingers do
   the same with the right button, so a slide with two fingers opens the menus of the Workbench.
 - A machine runs next to the sidebar, which can be hidden. Up to four machines stay open at the
-  same time. Click one of them in the sidebar to switch to it, while the others are paused. To run
-  several machines at once, open them in different browser tabs. On a phone, only one machine can be open.
+  same time. Click one of them in the sidebar to switch to it, while the others are paused. The icons
+  that appear under the mouse pause a machine or power it off. To run several machines at once, open them in different browser tabs. On a phone, only one machine can be open.
 - Snapshots save the state of a running machine. They are stored inside of the machine
   and can be restored later on, here or in the desktop app.
 - Machines can be exchanged with the desktop app. Drop an RVM or a zipped RVM onto
