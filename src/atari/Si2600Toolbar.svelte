@@ -22,12 +22,12 @@
         <SuBarGroup>
             <SuBarButton symbol="arrows-clockwise" text="Reset" enabled={atari.poweredOn} onclick={() => atari.hardReset()} />
             <SuBarButton symbol="power" text={atari.poweredOn ? 'Power Off' : 'Power On'} onclick={() => atari.powerOnOrOff()} />
-            <div class="large:@max-[440px]:hidden small:@max-[377px]:hidden">
+            <div class="large:@max-[440px]:hidden small:@max-[403px]:hidden">
                 <SuBarButton symbol="desktop-tower" text="Power On As" enabled={atari.loaded && !atari.starting && !atari.busy && !atari.saving} items={modelItems} />
             </div>
         </SuBarGroup>
     </div>
-    <div class="large:@max-[337px]:hidden small:@max-[299px]:hidden flex">
+    <div class="large:@max-[337px]:hidden small:@max-[319px]:hidden flex">
         <SuBarSpacer />
         <SuBarGroup>
             <SuBarButton symbol="download-simple" text="Take Snapshot" enabled={atari.canTakeSnapshot} onclick={() => actions.takeSnapshot()} />
@@ -47,17 +47,17 @@
         </SuBarGroup>
     </div>
     <div class="small:ml-auto small:gap-0 flex gap-1">
-        <div class="large:@max-[409px]:hidden small:@max-[351px]:hidden">
+        <div class="large:@max-[409px]:hidden small:@max-[375px]:hidden">
             <SuBarGroup>
                 <SuBarButton symbol="terminal-window" text="RetroShell" right enabled={atari.loaded && !atari.starting} checked={atari.shell.isOpen} onclick={() => atari.toggleShell()} />
             </SuBarGroup>
         </div>
-        <div class="large:@max-[271px]:hidden small:@max-[234px]:hidden">
+        <div class="large:@max-[271px]:hidden small:@max-[250px]:hidden">
             <SuBarGroup>
                 <SuBarButton symbol="sliders-horizontal" text="Machine Settings" right enabled={atari.loaded && !atari.starting} onclick={() => actions.showSettings = true} />
             </SuBarGroup>
         </div>
-        <div class="large:@max-[373px]:hidden small:@max-[325px]:hidden">
+        <div class="large:@max-[373px]:hidden small:@max-[347px]:hidden">
             <SuBarGroup>
                 <SuBarButton symbol={actions.fullscreen ? 'corners-in' : 'corners-out'} text="Full Screen" right onclick={() => actions.toggleFullscreen()} />
             </SuBarGroup>

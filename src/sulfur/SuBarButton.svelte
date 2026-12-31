@@ -18,8 +18,8 @@
 
 <div class="group relative" bind:this={root}>
     <button aria-label={text} aria-haspopup={items ? 'menu' : undefined} disabled={!enabled}
-            class="active:su-fill-down small:bg-none small:h-6 small:w-6.5 small:border-x small:border-transparent small:bg-clip-padding small:[--symbol-size:22.5px]
-                   flex h-5.5 w-7.5 items-center justify-center rounded-[3px] small:enabled:active:bg-primary/35
+            class="active:su-fill-down small:bg-none small:h-6 small:w-7 small:border-x-2 small:border-transparent small:bg-clip-padding small:[--symbol-size:22.5px]
+                   flex h-5.5 w-7.5 items-center justify-center rounded-[3px] small:rounded-[5px/3px] small:enabled:active:bg-primary/35
                    {!enabled ? 'text-disabled small:bg-primary/5' : checked || open ? 'su-fill-accent text-accent-text small:bg-accent'
                                                                  : 'small:bg-primary/12 small:enabled:hover:bg-primary/22'}"
             onclick={() => items ? open = !open : onclick?.()}>

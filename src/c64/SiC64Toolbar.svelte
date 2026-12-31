@@ -21,12 +21,12 @@
         <SuBarGroup>
             <SuBarButton symbol="arrows-clockwise" text="Reset" enabled={c64.poweredOn} onclick={() => c64.hardReset()} />
             <SuBarButton symbol="power" text={c64.poweredOn ? 'Power Off' : 'Power On'} onclick={() => c64.powerOnOrOff()} />
-            <div class="large:@max-[409px]:hidden small:@max-[338px]:hidden">
+            <div class="large:@max-[409px]:hidden small:@max-[362px]:hidden">
                 <SuBarButton symbol="desktop-tower" text="Power On As" enabled={c64.loaded && !c64.starting && !c64.busy && !c64.saving} items={modelItems} />
             </div>
         </SuBarGroup>
     </div>
-    <div class="large:@max-[306px]:hidden small:@max-[260px]:hidden flex">
+    <div class="large:@max-[306px]:hidden small:@max-[278px]:hidden flex">
         <SuBarSpacer />
         <SuBarGroup>
             <SuBarButton symbol="download-simple" text="Take Snapshot" enabled={c64.canTakeSnapshot} onclick={() => actions.takeSnapshot()} />
@@ -44,17 +44,17 @@
         </SuBarGroup>
     </div>
     <div class="small:ml-auto small:gap-0 flex gap-1">
-        <div class="large:@max-[378px]:hidden small:@max-[312px]:hidden">
+        <div class="large:@max-[378px]:hidden small:@max-[334px]:hidden">
             <SuBarGroup>
                 <SuBarButton symbol="terminal-window" text="RetroShell" right enabled={c64.loaded && !c64.starting} checked={c64.shell.isOpen} onclick={() => actions.toggleShell()} />
             </SuBarGroup>
         </div>
-        <div class="large:@max-[240px]:hidden small:@max-[195px]:hidden">
+        <div class="large:@max-[240px]:hidden small:@max-[209px]:hidden">
             <SuBarGroup>
                 <SuBarButton symbol="sliders-horizontal" text="Machine Settings" right enabled={c64.loaded && !c64.starting} onclick={() => actions.showSettings = true} />
             </SuBarGroup>
         </div>
-        <div class="large:@max-[342px]:hidden small:@max-[286px]:hidden">
+        <div class="large:@max-[342px]:hidden small:@max-[306px]:hidden">
             <SuBarGroup>
                 <SuBarButton symbol={actions.fullscreen ? 'corners-in' : 'corners-out'} text="Full Screen" right onclick={() => actions.toggleFullscreen()} />
             </SuBarGroup>
