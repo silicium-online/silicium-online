@@ -12,7 +12,7 @@
 </script>
 
 <!-- The most frequent actions come first. On a phone, the row is too narrow for all buttons. The menus offer the same.
-     Small icons are packed to the left, except for the ones that aren't related to the machine's state. -->
+     Small icons are packed to the left, except for RetroShell and the settings. -->
 <div class="small:gap-0 flex items-center justify-between gap-1">
     <div class="small:gap-0 flex gap-1">
         <SuBarGroup>
@@ -22,12 +22,12 @@
         <SuBarGroup>
             <SuBarButton symbol="arrows-clockwise" text="Reset" enabled={atari.poweredOn} onclick={() => atari.hardReset()} />
             <SuBarButton symbol="power" text={atari.poweredOn ? 'Power Off' : 'Power On'} onclick={() => atari.powerOnOrOff()} />
-            <div class="large:@max-[440px]:hidden small:@max-[403px]:hidden">
+            <div class="large:@max-[403px]:hidden small:@max-[375px]:hidden">
                 <SuBarButton symbol="desktop-tower" text="Power On As" enabled={atari.loaded && !atari.starting && !atari.busy && !atari.saving} items={modelItems} />
             </div>
         </SuBarGroup>
     </div>
-    <div class="large:@max-[337px]:hidden small:@max-[319px]:hidden flex">
+    <div class="large:@max-[341px]:hidden small:@max-[319px]:hidden flex">
         <SuBarSpacer />
         <SuBarGroup>
             <SuBarButton symbol="download-simple" text="Take Snapshot" enabled={atari.canTakeSnapshot} onclick={() => actions.takeSnapshot()} />
@@ -46,21 +46,12 @@
             <SuBarButton symbol="flag-checkered" text="Press Game Reset" enabled={atari.poweredOn} onclick={() => atari.pressButton(switches.reset)} />
         </SuBarGroup>
     </div>
-    <div class="small:ml-auto small:gap-0 flex gap-1">
-        <div class="large:@max-[409px]:hidden small:@max-[375px]:hidden">
-            <SuBarGroup>
-                <SuBarButton symbol="terminal-window" text="RetroShell" right enabled={atari.loaded && !atari.starting} checked={atari.shell.isOpen} onclick={() => atari.toggleShell()} />
-            </SuBarGroup>
-        </div>
-        <div class="large:@max-[271px]:hidden small:@max-[250px]:hidden">
-            <SuBarGroup>
-                <SuBarButton symbol="sliders-horizontal" text="Machine Settings" right enabled={atari.loaded && !atari.starting} onclick={() => actions.showSettings = true} />
-            </SuBarGroup>
-        </div>
-        <div class="large:@max-[373px]:hidden small:@max-[347px]:hidden">
-            <SuBarGroup>
-                <SuBarButton symbol={actions.fullscreen ? 'corners-in' : 'corners-out'} text="Full Screen" right onclick={() => actions.toggleFullscreen()} />
-            </SuBarGroup>
-        </div>
+    <div class="small:mx-auto large:@max-[275px]:hidden small:@max-[250px]:hidden">
+        <SuBarGroup>
+            <div class="large:@max-[372px]:hidden small:@max-[347px]:hidden"><SuBarButton symbol="terminal-window" text="RetroShell" right enabled={atari.loaded && !atari.starting} checked={atari.shell.isOpen} onclick={() => atari.toggleShell()} /></div>
+            <SuBarButton symbol="sliders-horizontal" text="Machine Settings" right enabled={atari.loaded && !atari.starting} onclick={() => actions.showSettings = true} />
+        </SuBarGroup>
     </div>
+    <!-- Large buttons are distributed evenly, with space on the right, too -->
+    <div class="small:hidden"></div>
 </div>
