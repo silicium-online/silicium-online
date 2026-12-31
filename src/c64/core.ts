@@ -8,6 +8,7 @@ export interface C64Core extends Core {
     _setOption(name: number, value: number, id: number): number;
     _getDefault(name: number, id: number): number;
     _setModel(model: number): number;
+    _getModel(): number;
     _exportConfig(): number;
 
     _loadRom(ptr: number, size: number): number;            // Returns the type (see roms.ts), or 0

@@ -11,12 +11,7 @@
 
     const { c64 } = useC64();
 
-    // The revisions of the VICII, which determine the video format
-    const isPal = $derived(c64.config['VICII.REVISION'] < 3);
-
-    // The video format stays the same
-    const extraItems = $derived([...models.map(({ name, pal, ntsc }) =>
-        ({ text: name, enabled: !c64.poweredOn, action: () => c64.setModel(isPal ? pal : ntsc) })), separator]);
+    const extraItems = $derived([...models.map((model) => ({ text: model.name, enabled: !c64.poweredOn, action: () => c64.setModel(model) })), separator]);
 
     const addresses = Array.from({ length: 32 }, (_, i) => 0xD400 + 0x20 * i);
     const addressItems = addresses.map((address) => '$' + address.toString(16).toUpperCase());

@@ -5,6 +5,7 @@ import { chooseFiles } from '../emulator/files';
 import { preferences } from '../preferences.svelte';
 import { snapshotsOf } from '../hub/library.svelte';
 import type { Amiga, Disk, Option } from './amiga.svelte';
+import { models } from './models';
 
 export type Request = { title: string, text: string, okLabel: string, accept: () => void, otherLabel?: string, other?: () => void };
 
@@ -213,6 +214,20 @@ export class Actions {
             title: 'Snapshot Limit Reached',
             text: 'The snapshot storage has reached maximum capacity. If you continue, the oldest snapshot will be deleted.',
             okLabel: 'Continue', accept: proceed
+        };
+    }
+
+    // Restarts the machine as another model. Asks first if something gets lost.
+    powerOnModel(model: number) {
+        const { poweredOn, modified } = this.amiga;
+        const { name } = models[model];
+        const proceed = () => void this.amiga.powerOnModel(model);
+        if (!poweredOn && modified.length === 0) return proceed();
+        this.request = {
+            title: 'Restart Virtual Machine',
+            text: (poweredOn ? `The virtual machine is switched on. It will be set up as "${name}" and restarted. Everything in its memory will be lost.` : `The virtual machine will be set up as "${name}".`)
+                + (modified.length > 0 ? `\n\nThere are unsaved changes in ${modified.join(', ')}. They will be lost if this model doesn't have the drive.` : ''),
+            okLabel: 'Restart', accept: proceed
         };
     }
 

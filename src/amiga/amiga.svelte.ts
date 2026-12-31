@@ -68,6 +68,7 @@ export class Amiga {
 
     // The settings, updated after each change
     config = $state.raw({} as Record<Option, number>);
+    model = $state(-1);                     // The model that fits the settings, or -1
     rom = $state.raw<RomInfo | null>(null);
     ext = $state.raw<RomInfo | null>(null);
 
@@ -428,6 +429,7 @@ export class Amiga {
         for (const option of options) config[option] = this.readOption(option);
         if (this.savedWarpLine) config['AMIGA.WARP_MODE'] = this.config['AMIGA.WARP_MODE'];
         this.config = config;
+        this.model = this.core._getModel();
         [this.rom, this.ext] = [this.romInfo(false), this.romInfo(true)];
         this.updateVideo();
     }
@@ -473,23 +475,33 @@ export class Amiga {
     }
 
     // Turns the machine into one of the models (see ModelPreset)
-    setModel(model: number) {
-        return this.perform(async () => {
+    setModel(model: number) { return this.perform(async () => { await this.installModel(model); }); }
 
-            const [, free, ...roms] = await Promise.all([this.keepRoms(), this.fetchRoms(aros), ...romLibrary.roms.filter(({ platform }) => platform === 'AMIGA').map((info) =>
-                romLibrary.read(info).then((data) => ({ info, data })))]);
-            const { core } = this;
-            if (!core) return;
+    // Restarts the machine as one of the models
+    powerOnModel(model: number) {
+        audio.prepare();
+        return this.perform(async () => { if (await this.installModel(model)) this.check(this.core._run()); });
+    }
 
-            // Let the emulator choose from the ROMs of the user
-            for (const { info, data } of roms) {
-                this.passText(`/roms/${info.crc}.rom`, (path) => this.pass(data, (ptr, size) => core._writeFile(path, ptr, size)));
-            }
-            if (roms.length > 0) this.passText('/roms', (path) => this.check(core._scanRoms(path)));
-            this.check(core._setModel(model));
-            if (!this.romInfo(false)) this.loadRoms(free);
-            this.updateSettings();
-        });
+    // The machine is switched off first, because the hardware can't be changed while it is running. Returns false if it has been closed.
+    private async installModel(model: number) {
+
+        const { session } = this;
+        const [, free, ...roms] = await Promise.all([this.keepRoms(), this.fetchRoms(aros), ...romLibrary.roms.filter(({ platform }) => platform === 'AMIGA').map((info) =>
+            romLibrary.read(info).then((data) => ({ info, data })))]);
+        const { core } = this;
+        if (!core || session !== this.session) return false;
+
+        // Let the emulator choose from the ROMs of the user
+        for (const { info, data } of roms) {
+            this.passText(`/roms/${info.crc}.rom`, (path) => this.pass(data, (ptr, size) => core._writeFile(path, ptr, size)));
+        }
+        if (roms.length > 0) this.passText('/roms', (path) => this.check(core._scanRoms(path)));
+        if (this.poweredOn) this.check(core._powerOff());
+        this.check(core._setModel(model));
+        if (!this.romInfo(false)) this.loadRoms(free);
+        this.updateSettings();
+        return true;
     }
 
     private exportConfig() {

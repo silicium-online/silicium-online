@@ -4,3 +4,5 @@ export const models = [
     { name: 'C64', preset: 'PAL', pal: 0, ntsc: 3 },
     { name: 'C64 II', preset: 'PAL_II', pal: 1, ntsc: 4 }
 ] as const;
+
+export type Model = typeof models[number];

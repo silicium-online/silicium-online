@@ -11,6 +11,7 @@ export interface AmigaCore extends Core {
     _setOption(name: number, value: number, id: number): number;
     _getDefault(name: number, id: number): number;
     _setModel(model: number): number;
+    _getModel(): number;
     _exportConfig(): number;
     _getRomInfo(ext: number): number;
     _deleteRom(ext: number): number;

@@ -1,10 +1,12 @@
 <script lang="ts">
     import SuBarGroup from '../sulfur/SuBarGroup.svelte';
     import SuBarButton from '../sulfur/SuBarButton.svelte';
+    import { models } from './models';
     import { portIcon, portItems } from '../emulator/ports';
     import { useAmiga } from './context';
 
     const { amiga, actions } = useAmiga();
+    const modelItems = $derived(models.map(({ name }, i) => ({ text: name, checked: amiga.model === i, action: () => actions.powerOnModel(i) })));
 </script>
 
 <!-- The most frequent actions come first. On a phone, the row is too narrow for all buttons. The menus offer the same. -->
@@ -17,6 +19,9 @@
         <SuBarGroup>
             <SuBarButton symbol="arrows-clockwise" text="Reset" enabled={amiga.poweredOn} onclick={() => amiga.hardReset()} />
             <SuBarButton symbol="power" text={amiga.poweredOn ? 'Power Off' : 'Power On'} onclick={() => amiga.powerOnOrOff()} />
+            <div class="@max-[404px]:hidden small:@max-[424px]:hidden">
+                <SuBarButton symbol="desktop-tower" text="Power On As" enabled={amiga.loaded && !amiga.starting && !amiga.busy && !amiga.saving} items={modelItems} />
+            </div>
         </SuBarGroup>
     </div>
     <div class="@max-[301px]:hidden small:@max-[316px]:hidden">

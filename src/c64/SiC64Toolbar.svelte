@@ -1,10 +1,12 @@
 <script lang="ts">
     import SuBarGroup from '../sulfur/SuBarGroup.svelte';
     import SuBarButton from '../sulfur/SuBarButton.svelte';
+    import { models } from './models';
     import { portIcon, portItems } from '../emulator/ports';
     import { useC64 } from './context';
 
     const { c64, actions } = useC64();
+    const modelItems = $derived(models.map((model) => ({ text: model.name, checked: [model.pal, model.ntsc].some((nr) => nr === c64.model), action: () => actions.powerOnModel(model) })));
 </script>
 
 <!-- The most frequent actions come first. On a phone, the row is too narrow for all buttons. The menus offer the same. -->
@@ -17,6 +19,9 @@
         <SuBarGroup>
             <SuBarButton symbol="arrows-clockwise" text="Reset" enabled={c64.poweredOn} onclick={() => c64.hardReset()} />
             <SuBarButton symbol="power" text={c64.poweredOn ? 'Power Off' : 'Power On'} onclick={() => c64.powerOnOrOff()} />
+            <div class="@max-[404px]:hidden small:@max-[424px]:hidden">
+                <SuBarButton symbol="desktop-tower" text="Power On As" enabled={c64.loaded && !c64.starting && !c64.busy && !c64.saving} items={modelItems} />
+            </div>
         </SuBarGroup>
     </div>
     <div class="@max-[301px]:hidden small:@max-[316px]:hidden">

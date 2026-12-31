@@ -12,6 +12,7 @@ import { encode, manifestFile, snapshotFiles, snapshotFolder, type RVMFile, type
 import type { AtariCore } from './core';
 import { visibleArea } from './cutout';
 import { buttonKeys, fire, keypadKeys, stickActions, switches, switchKeys } from './keys';
+import type { Model } from './models';
 import { changedSetup, mediaFormat, storeSetup, type Setup } from './workspace';
 import type { StickAction } from '../preferences.svelte';
 import { Sticks } from '../emulator/key-sets.svelte';
@@ -410,6 +411,22 @@ export class Atari {
             } finally {
                 this.updateSettings();
             }
+        });
+    }
+
+    isModel({ preset }: Model) {
+        return this.config['TIA.AUTO_DETECT'] ? preset === 'AUTO' : preset === standards[this.config['TIA.REVISION']];
+    }
+
+    // Restarts the machine as one of the models
+    powerOnModel({ preset }: Model) {
+        audio.prepare();
+        return this.perform(() => {
+            if (this.poweredOn) this.check(this.core._powerOff());
+            this.writeOption('TIA.AUTO_DETECT', preset === 'AUTO' ? 1 : 0);
+            if (preset !== 'AUTO') this.writeOption('TIA.REVISION', standards.indexOf(preset));
+            this.updateSettings();
+            this.check(this.core._run());
         });
     }
 

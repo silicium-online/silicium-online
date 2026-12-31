@@ -13,6 +13,7 @@
 #include "VAmiga.h"
 #include "Roms/RomManager.h"
 #include "utl/io/Parser.h"
+#include <algorithm>
 #include <emscripten.h>
 #include <atomic>
 #include <cstdio>
@@ -553,6 +554,29 @@ EMSCRIPTEN_KEEPALIVE bool setModel(int model)
         emu->set(ModelPreset(model));
         emu->set(Opt::AMIGA_VIDEO_FORMAT, format);
     });
+}
+
+// Returns the model that fits the current settings, or -1
+EMSCRIPTEN_KEEPALIVE int getModel()
+{
+    int result = -1;
+    guarded([&] {
+
+        auto matches = [](const auto &item) {
+
+            auto &[option, value, id] = item;
+
+            // The video format is not a part of the model, and this address depends on the installed Rom
+            if (option == Opt::AMIGA_VIDEO_FORMAT || option == Opt::MEM_EXT_START) return true;
+
+            // Options for all components are checked for the first component
+            return emu->get(option, id < 0 ? 0 : id) == value;
+        };
+        for (long i = 0; i <= ModelPresetEnum::maxVal && result < 0; i++) {
+            if (std::ranges::all_of(VAmiga::presetOptions(ModelPreset(i)), matches)) result = int(i);
+        }
+    });
+    return result;
 }
 
 // Returns all settings in form of a script. The text is valid until the next call.

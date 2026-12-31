@@ -15,6 +15,7 @@
 #include "G64File.h"
 #include "FloppyDisk.h"
 #include "utl/io/Parser.h"
+#include <algorithm>
 #include <emscripten.h>
 #include <atomic>
 #include <cstdio>
@@ -455,6 +456,25 @@ EMSCRIPTEN_KEEPALIVE double getDefault(const char *name, int id)
 EMSCRIPTEN_KEEPALIVE bool setModel(int model)
 {
     return guarded([&] { emu->set(ModelPreset(model)); });
+}
+
+// Returns the model that fits the current settings, or -1
+EMSCRIPTEN_KEEPALIVE int getModel()
+{
+    int result = -1;
+    guarded([&] {
+
+        auto matches = [](const auto &item) {
+
+            auto &[option, value, id] = item;
+            // Options for all components are checked for the first component
+            return emu->get(option, id < 0 ? 0 : id) == value;
+        };
+        for (long i = 0; i <= ModelPresetEnum::maxVal && result < 0; i++) {
+            if (std::ranges::all_of(VirtualC64::presetOptions(ModelPreset(i)), matches)) result = int(i);
+        }
+    });
+    return result;
 }
 
 // Returns all settings in form of a script. The text is valid until the next call.

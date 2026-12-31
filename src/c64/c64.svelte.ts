@@ -15,6 +15,7 @@ import type { C64Core } from './core';
 import { visibleArea } from './cutout';
 import { c64Keys, mouseButtons, positionalKeys, specialKeys, stickActions } from './keys';
 import { noRoms, romSlots, type RomSlot } from './roms';
+import type { Model } from './models';
 import { loadRomsFirst, mediaFormat, storeSettings } from './workspace';
 import { preferences } from '../preferences.svelte';
 import { Sticks } from '../emulator/key-sets.svelte';
@@ -75,6 +76,7 @@ export class C64 {
 
     // The settings, updated after each change
     config = $state.raw({} as Record<Option, number>);
+    model = $state(-1);                     // The model that fits the settings (see ModelPreset), or -1
     roms = $state.raw(noRoms());
 
     // The state of the page
@@ -416,6 +418,7 @@ export class C64 {
         for (const option of options) config[option] = this.readOption(option);
         if (this.savedWarpLine) config['C64.WARP_MODE'] = this.config['C64.WARP_MODE'];
         this.config = config;
+        this.model = this.core._getModel();
         const roms = noRoms();
         for (const slot of romSlots) roms[slot.type] = this.romInfo(slot);
         this.roms = roms;
@@ -460,12 +463,23 @@ export class C64 {
         return result;
     }
 
-    // Turns the machine into one of the models (see ModelPreset)
-    setModel(model: number) {
+    // Turns the machine into one of the models. The video format, which depends on the revision of the VICII, stays the same.
+    setModel(model: Model) { return this.perform(() => this.installModel(model)); }
+
+    // Restarts the machine as one of the models
+    powerOnModel(model: Model) {
+        audio.prepare();
         return this.perform(() => {
-            this.check(this.core._setModel(model));
-            this.updateSettings();
+            this.installModel(model);
+            this.check(this.core._run());
         });
+    }
+
+    // The machine is switched off first, because the hardware can't be changed while it is running
+    private installModel({ pal, ntsc }: Model) {
+        if (this.poweredOn) this.check(this.core._powerOff());
+        this.check(this.core._setModel(this.config['VICII.REVISION'] < 3 ? pal : ntsc));
+        this.updateSettings();
     }
 
     private exportConfig() {

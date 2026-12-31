@@ -5,3 +5,5 @@ export const models = [
     { name: 'PAL', preset: 'PAL' },
     { name: 'SECAM', preset: 'SECAM' }
 ] as const;
+
+export type Model = typeof models[number];

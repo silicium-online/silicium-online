@@ -6,6 +6,7 @@ import { snapshotsOf } from '../hub/library.svelte';
 import { preferences } from '../preferences.svelte';
 import type { Medium } from '../emulator/script';
 import type { C64, Target } from './c64.svelte';
+import type { Model } from './models';
 
 export type Request = { title: string, text: string, okLabel: string, accept: () => void, otherLabel?: string, other?: () => void };
 
@@ -221,6 +222,17 @@ export class Actions {
             title: 'Snapshot Limit Reached',
             text: 'The snapshot storage has reached maximum capacity. If you continue, the oldest snapshot will be deleted.',
             okLabel: 'Continue', accept: proceed
+        };
+    }
+
+    // Restarts the machine as another model. Asks first if something gets lost.
+    powerOnModel(model: Model) {
+        const proceed = () => void this.c64.powerOnModel(model);
+        if (!this.c64.poweredOn) return proceed();
+        this.request = {
+            title: 'Restart Virtual Machine',
+            text: `The virtual machine is switched on. It will be set up as "${model.name}" and restarted. Everything in its memory will be lost.`,
+            okLabel: 'Restart', accept: proceed
         };
     }
 

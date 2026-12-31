@@ -2,10 +2,12 @@
     import SuBarGroup from '../sulfur/SuBarGroup.svelte';
     import SuBarButton from '../sulfur/SuBarButton.svelte';
     import { switches } from './keys';
+    import { models } from './models';
     import { portIcon, portItems } from '../emulator/ports';
     import { useAtari } from './context';
 
     const { atari, actions } = useAtari();
+    const modelItems = $derived(models.map((model) => ({ text: `Atari 2600 (${model.name})`, checked: atari.isModel(model), action: () => actions.powerOnModel(model) })));
 </script>
 
 <!-- The most frequent actions come first. On a phone, the row is too narrow for all buttons. The menus offer the same. -->
@@ -18,6 +20,9 @@
         <SuBarGroup>
             <SuBarButton symbol="arrows-clockwise" text="Reset" enabled={atari.poweredOn} onclick={() => atari.hardReset()} />
             <SuBarButton symbol="power" text={atari.poweredOn ? 'Power Off' : 'Power On'} onclick={() => atari.powerOnOrOff()} />
+            <div class="@max-[435px]:hidden small:@max-[456px]:hidden">
+                <SuBarButton symbol="desktop-tower" text="Power On As" enabled={atari.loaded && !atari.starting && !atari.busy && !atari.saving} items={modelItems} />
+            </div>
         </SuBarGroup>
     </div>
     <div class="@max-[332px]:hidden small:@max-[348px]:hidden">

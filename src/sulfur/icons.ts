@@ -59,6 +59,7 @@ export const icons = {
     'terminal-window': '\ueae8',
     'game-controller': '\ue26e',
     'arrows-out-cardinal': '\ue0a4',
+    'desktop-tower': '\ue562',
 };
 
 export type Icon = keyof typeof icons;

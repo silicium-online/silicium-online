@@ -6,6 +6,7 @@ import { snapshotsOf } from '../hub/library.svelte';
 import { preferences } from '../preferences.svelte';
 import type { Medium } from '../emulator/script';
 import type { Atari } from './atari.svelte';
+import type { Model } from './models';
 
 export type Request = { title: string, text: string, okLabel: string, accept: () => void, otherLabel?: string, other?: () => void };
 
@@ -149,6 +150,17 @@ export class Actions {
             title: 'Snapshot Limit Reached',
             text: 'The snapshot storage has reached maximum capacity. If you continue, the oldest snapshot will be deleted.',
             okLabel: 'Continue', accept: proceed
+        };
+    }
+
+    // Restarts the machine as another model. Asks first if something gets lost.
+    powerOnModel(model: Model) {
+        const proceed = () => void this.atari.powerOnModel(model);
+        if (!this.atari.poweredOn) return proceed();
+        this.request = {
+            title: 'Restart Virtual Machine',
+            text: `The virtual machine is switched on. It will be set up as "Atari 2600 (${model.name})" and restarted. Everything in its memory will be lost.`,
+            okLabel: 'Restart', accept: proceed
         };
     }
 
