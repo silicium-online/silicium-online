@@ -1,4 +1,5 @@
 import type { StickActions } from '../emulator/touch-stick';
+import type { PadButton } from '../preferences.svelte';
 
 // Assigns the keys of the browser to the keys of the Amiga (as in vAmiga.net)
 export const amigaKeys: Record<string, number> = {
@@ -29,3 +30,9 @@ export const stickActions: StickActions = {
 
 // The actions of the left, middle, and right mouse button
 export const mouseButtons = [{ press: 7, release: 16 }, { press: 8, release: 17 }, { press: 9, release: 18 }];
+
+// The additional buttons of a CD32 pad. The fire button is the red one.
+export const padActions: Record<PadButton, { press: number, release: number }> = {
+    blue: { press: 5, release: 14 }, green: { press: 19, release: 24 }, yellow: { press: 20, release: 25 },
+    rewind: { press: 21, release: 26 }, forward: { press: 22, release: 27 }, play: { press: 23, release: 28 }
+};

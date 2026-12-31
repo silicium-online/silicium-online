@@ -1,10 +1,14 @@
 // The game pads known to the browser. It doesn't report one before the user has pressed a button on it.
 
-import type { StickAction } from '../preferences.svelte';
+import type { KeyAction } from './key-sets.svelte';
 
 export type Pad = { index: number, name: string, isStandard: boolean };
 
 const threshold = 0.5;              // How far a stick has to be moved (as in the desktop app)
+
+// The buttons in the standard layout, assigned as in the desktop app. The fire button is the red button of a CD32 pad.
+const directions: Partial<Record<number, KeyAction>> = { 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+const cd32Buttons: Partial<Record<number, KeyAction>> = { 0: 'fire', 1: 'blue', 2: 'green', 3: 'yellow', 4: 'rewind', 5: 'forward', 9: 'play' };
 
 // Browsers add technical details to the name, such as the vendor
 const cleanName = (id: string) => id
@@ -50,10 +54,11 @@ class Gamepads {
         return pad?.name ?? `${this.names.get(index) ?? 'Game Pad'} (disconnected)`;
     }
 
-    // Returns what the user does with a pad at the moment. The stick and the direction pad steer, all other buttons fire.
-    read(index: number): Set<StickAction> {
+    // Returns what the user does with a pad at the moment. The stick and the direction pad steer, all other buttons fire. On a
+    // CD32 pad, each button has its own function.
+    read(index: number, isCD32 = false): Set<KeyAction> {
 
-        const result = new Set<StickAction>();
+        const result = new Set<KeyAction>();
         const pad = connected().find((pad) => pad.index === index);
         if (!pad) return result;
 
@@ -66,8 +71,9 @@ class Gamepads {
 
         buttons.forEach(({ pressed }, nr) => {
             if (!pressed) return;
-            const action = isStandard ? ([, , , , , , , , , , , , 'up', 'down', 'left', 'right'] as const)[nr] : undefined;
+            const action = (isStandard ? directions[nr] : undefined) ?? (isCD32 ? cd32Buttons[nr] : undefined);
             if (action) result.add(action);
+            else if (isCD32) return;
             else if (!isStandard || nr < 16) result.add('fire');            // Number 16 belongs to the operating system
         });
 

@@ -1,12 +1,14 @@
 // The settings of the hub (see Preferences.h). They are stored by the browser and apply to all machines.
 
-// A key of the keyboard. It is identified by its position. The label is empty if the user has not recorded the key.
+// A key of the keyboard. It is identified by its position. The label is empty if the user has not recorded the key. The
+// additional buttons of a CD32 pad have no key by default. Their code is empty then.
 export type Key = { code: string, label: string };
 export type StickAction = 'up' | 'down' | 'left' | 'right' | 'fire';
+export type PadButton = 'blue' | 'green' | 'yellow' | 'rewind' | 'forward' | 'play';       // The additional buttons of a CD32 pad
 export type KeySet = 'keys' | 'keys2';
 
 type KeyRule = { codes: readonly string[] };
-const keySet = (...codes: string[]): KeyRule => ({ codes });        // Up, down, left, right, fire
+const keySet = (...codes: string[]): KeyRule => ({ codes: [...codes, '', '', '', '', '', ''] });       // The order of 'keyActions'
 
 // The allowed values of each setting. The first one is the default. Numbers have a range.
 const settings = {
@@ -69,7 +71,8 @@ type Rule = readonly string[] | Range | KeyRule;
 
 function checkKeys(value: unknown, { codes }: KeyRule): Key[] {
     const isKey = (key: Partial<Key> | null) => typeof key?.code === 'string' && typeof key.label === 'string';
-    return Array.isArray(value) && value.length === codes.length && value.every(isKey) ? value : codes.map((code) => ({ code, label: '' }));
+    const keys: Key[] = Array.isArray(value) && value.length <= codes.length && value.every(isKey) ? value : [];
+    return codes.map((code, i) => keys[i] ?? { code, label: '' });              // Older versions have stored fewer keys
 }
 
 // Replaces missing and unknown values by the defaults

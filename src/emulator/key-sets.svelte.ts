@@ -1,6 +1,6 @@
 // Joysticks that are operated with the keyboard or a game pad. The user selects the keys in the settings of the hub (see DevicesPrefs.svelte).
 
-import { preferences, type KeySet, type StickAction } from '../preferences.svelte';
+import { preferences, type KeySet, type PadButton, type StickAction } from '../preferences.svelte';
 import { gamepads } from './gamepads.svelte';
 import type { Device } from './ports';
 
@@ -11,7 +11,17 @@ export const stickActions: { action: StickAction, name: string }[] = [
     { action: 'fire', name: 'Fire' }
 ];
 
-const opposites: Partial<Record<StickAction, StickAction>> = { up: 'down', down: 'up', left: 'right', right: 'left' };
+export const padButtons: { action: PadButton, name: string }[] = [
+    { action: 'blue', name: 'Blue' }, { action: 'green', name: 'Green' }, { action: 'yellow', name: 'Yellow' },
+    { action: 'rewind', name: 'Rewind' }, { action: 'forward', name: 'Forward' }, { action: 'play', name: 'Play' }
+];
+
+// Everything a key can be assigned to
+export type KeyAction = StickAction | PadButton;
+export const keyActions: { action: KeyAction, name: string }[] = [...stickActions, ...padButtons];
+const isPadButton = (action: KeyAction): action is PadButton => padButtons.some((button) => button.action === action);
+
+const opposites: Partial<Record<KeyAction, StickAction>> = { up: 'down', down: 'up', left: 'right', right: 'left' };
 
 //
 // Names
@@ -37,9 +47,9 @@ export function keyName(code: string, label = ''): string {
     return text.toUpperCase().length === 1 ? text.toUpperCase() : text;         // There are letters without a capital one
 }
 
-// Named as in the desktop app
+// Named as in the desktop app. Only shows the keys of an ordinary joystick.
 export const keySetName = (set: KeySet) =>
-    `Keymap ${set === 'keys' ? 1 : 2} (${preferences.controls[set].map(({ code, label }) => keyName(code, label)).join(' ')})`;
+    `Keymap ${set === 'keys' ? 1 : 2} (${preferences.controls[set].slice(0, stickActions.length).map(({ code, label }) => keyName(code, label)).join(' ')})`;
 
 //
 // Recording
@@ -49,22 +59,38 @@ export const keySetName = (set: KeySet) =>
 export const isUsable = ({ code, ctrlKey, metaKey }: KeyboardEvent) =>
     !!code && !ctrlKey && !metaKey && !/^(Escape|CapsLock|Control|Meta|Fn|Unidentified)/.test(code);
 
-// Assigns a key. If it is already in use, both actions swap their keys.
-export function assignKey(set: KeySet, nr: number, { code, key }: KeyboardEvent) {
+// Assigns a key. If it is already in use, both actions swap their keys. A button without a key has nothing to give in return.
+// It can share the key with the other keymap, but not with the joystick of its own one. The name of this action is returned then.
+export function assignKey(set: KeySet, nr: number, { code, key }: KeyboardEvent): string | undefined {
 
-    const sets = { keys: [...preferences.controls.keys], keys2: [...preferences.controls.keys2] };
-    const previous = sets[set][nr];
-    for (const keys of Object.values(sets)) {
-        const other = keys.findIndex((item) => item.code === code);
-        if (other >= 0) keys[other] = previous;
+    const keys = [...preferences.controls[set]];
+    const otherSet = set === 'keys' ? 'keys2' : 'keys';
+    const otherKeys = [...preferences.controls[otherSet]];
+    const previous = keys[nr];
+
+    const own = keys.findIndex((item) => item.code === code);
+    const other = otherKeys.findIndex((item) => item.code === code);
+    if (own >= 0) {
+        if (!previous.code && own < stickActions.length) return keyActions[own].name;
+        keys[own] = previous;
+    } else if (other >= 0 && previous.code && !otherKeys.some((item) => item.code === previous.code)) {
+        otherKeys[other] = previous;
     }
-    sets[set][nr] = { code, label: key.length === 1 ? key.trim() : '' };
-    preferences.set('controls', sets);
+    keys[nr] = { code, label: key.length === 1 ? key.trim() : '' };
+    preferences.set('controls', { [set]: keys, [otherSet]: otherKeys });
+}
+
+// Only the additional buttons of a CD32 pad can do without a key
+export function removeKey(set: KeySet, nr: number) {
+    preferences.set('controls', { [set]: preferences.controls[set].with(nr, { code: '', label: '' }) });
 }
 
 //
 // Joysticks
 //
+
+// Only the Amiga has CD32 pads. They have more buttons than a joystick.
+export type CD32Pads = { isConnected: (port: Port) => boolean, trigger: (port: Port, button: PadButton, down: boolean) => void };
 
 // Returns nothing if the device is no game pad
 export const padIndex = (device: Device) => device.startsWith('pad') ? Number(device.slice(3)) : undefined;
@@ -72,24 +98,33 @@ export const padIndex = (device: Device) => device.startsWith('pad') ? Number(de
 export class Sticks {
 
     // The keys that are held down. The buttons of a game pad have names like 'pad0-fire'.
-    private held = new Map<string, { port: Port, action: StickAction }>();
+    private held = new Map<string, { port: Port, action: KeyAction }>();
 
-    constructor(private trigger: (port: Port, action: StickAction, down: boolean) => void) { }
+    constructor(private onstick: (port: Port, action: StickAction, down: boolean) => void, private cd32?: CD32Pads) { }
+
+    private trigger(port: Port, action: KeyAction, down: boolean) {
+        if (isPadButton(action)) this.cd32?.trigger(port, action, down); else this.onstick(port, action, down);
+    }
 
     // Returns false if the key doesn't belong to a connected joystick
     press(code: string, ports: Device[]): boolean {
+        if (!code) return false;
         for (const port of [0, 1] as const) {
             const device = ports[port];
             if (device !== 'keys' && device !== 'keys2') continue;
             const nr = preferences.controls[device].findIndex((item) => item.code === code);
             if (nr < 0) continue;
-            this.hold(code, port, stickActions[nr].action);
+
+            // Without a CD32 pad, the key has its usual function
+            const { action } = keyActions[nr];
+            if (isPadButton(action) && !this.cd32?.isConnected(port)) continue;
+            this.hold(code, port, action);
             return true;
         }
         return false;
     }
 
-    private hold(code: string, port: Port, action: StickAction) {
+    private hold(code: string, port: Port, action: KeyAction) {
         this.held.set(code, { port, action });
         this.trigger(port, action, true);
     }
@@ -97,11 +132,11 @@ export class Sticks {
     // Game pads don't send events, so this function is called once per screen refresh
     updatePads(ports: Device[], enabled: boolean) {
 
-        const pressed = new Map<string, { port: Port, action: StickAction }>();
+        const pressed = new Map<string, { port: Port, action: KeyAction }>();
         if (enabled) for (const port of [0, 1] as const) {
             const device = ports[port];
             const nr = padIndex(device);
-            if (nr !== undefined) for (const action of gamepads.read(nr)) pressed.set(`${device}-${action}`, { port, action });
+            if (nr !== undefined) for (const action of gamepads.read(nr, this.cd32?.isConnected(port))) pressed.set(`${device}-${action}`, { port, action });
         }
         for (const code of [...this.held.keys()]) if (code.startsWith('pad') && !pressed.has(code)) this.release(code);
         for (const [code, { port, action }] of pressed) if (!this.held.has(code)) this.hold(code, port, action);

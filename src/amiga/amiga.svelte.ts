@@ -16,7 +16,7 @@ import { encode } from '../hub/rvm';
 import { romLibrary, type RomInfo } from '../hub/roms.svelte';
 import { aros, isBundled, type BundledRom } from './roms';
 import { visibleArea, type Viewport } from './cutout';
-import { amigaKeys, mouseButtons, stickActions } from './keys';
+import { amigaKeys, mouseButtons, padActions, stickActions } from './keys';
 import { Sticks } from '../emulator/key-sets.svelte';
 import type { Device } from '../emulator/ports';
 
@@ -97,7 +97,10 @@ export class Amiga {
     private hardDriveMask = 0;
     private lastTick = 0;
     private pressed = new Set<string>();
-    private sticks = new Sticks((port, action, down) => this.core._triggerJoystick(port, stickActions[action][down ? 'press' : 'release']));
+    private sticks = new Sticks((port, action, down) => this.core._triggerJoystick(port, stickActions[action][down ? 'press' : 'release']), {
+        isConnected: (port) => this.config[`JOY.TYPE:${port}`] === 1,
+        trigger: (port, button, down) => this.core._triggerJoystick(port, padActions[button][down ? 'press' : 'release'])
+    });
     private stick = new TouchStick(stickActions, (action) => this.core._triggerJoystick(this.ports.indexOf('touch'), action));
     private ready: Promise<void> = Promise.resolve();
     private frame = 0;

@@ -59,6 +59,9 @@
                     <p class="text-secondary">The browser doesn't know this model, so some of its controls may not work.</p>
                 {/if}
                 <p class="text-secondary">To use this device, select it for a control port in the toolbar of an emulator.</p>
+                {#if device !== 'mouse'}
+                    <p class="text-secondary">Some Amiga games support the additional buttons of a CD32 pad. Select "CD32 pad" for the port in the Devices settings of the Amiga to use them. Otherwise, {pad ? 'all buttons of a game pad fire' : 'their keys are ignored'}.</p>
+                {/if}
                 {#if gamepads.list.length === 0}
                     <p class="text-tertiary mt-auto">To see a game pad here, connect it and press one of its buttons. The browser hides it until then.</p>
                 {/if}
