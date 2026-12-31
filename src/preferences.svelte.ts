@@ -122,8 +122,9 @@ class Preferences {
         }
     }
 
-    reset(group: Group) {
-        this.set(group, load(group, {}));
+    // Restores the defaults of a group, or only of the given settings
+    reset(group: Group, names?: string[]) {
+        this.set(group, Object.fromEntries(Object.entries(load(group, {})).filter(([name]) => names?.includes(name) ?? true)));
     }
 
     // Tells the style sheet about the settings (see app.css)

@@ -9,6 +9,7 @@
     import GeneralPrefs from './GeneralPrefs.svelte';
     import EmulatorPrefs from './EmulatorPrefs.svelte';
     import AppearancePrefs from './AppearancePrefs.svelte';
+    import DevicesPrefs from './DevicesPrefs.svelte';
     import ControlsPrefs from './ControlsPrefs.svelte';
     import { actions } from '../HubActions.svelte';
 
@@ -16,6 +17,7 @@
         { name: 'General', icon: 'gear', view: GeneralPrefs },
         { name: 'Emulators', icon: 'memory', view: EmulatorPrefs },
         { name: 'Appearance', icon: 'app-window', view: AppearancePrefs },
+        { name: 'Devices', icon: 'joystick', view: DevicesPrefs },
         { name: 'Controls', icon: 'keyboard', view: ControlsPrefs }
     ];
 </script>

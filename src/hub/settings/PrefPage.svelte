@@ -4,9 +4,11 @@
     import SuSettingsPage from '../../sulfur/SuSettingsPage.svelte';
     import { preferences, type Group } from '../../preferences.svelte';
 
-    let { heading, group, children }: { heading: string, group: Group, children: Snippet } = $props();
+    // 'names' is given if the page only shows a part of the group
+    let { heading, group, names, accessory, children }: {
+        heading: string, group: Group, names?: string[], accessory?: Snippet, children: Snippet } = $props();
 
-    const items = [{ text: 'Restore factory defaults', action: () => preferences.reset(group) }];
+    const items = $derived([{ text: 'Restore factory defaults', action: () => preferences.reset(group, names) }]);
 </script>
 
-<SuSettingsPage {heading} {items} {children} />
+<SuSettingsPage {heading} {items} {accessory} {children} />

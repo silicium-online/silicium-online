@@ -23,7 +23,7 @@ https://silicium-online.github.io.
   never change. New ones are added to it, so they can be inserted again later on.
 - The C64 and the Amiga have a virtual keyboard, which also works with a finger.
 - Joysticks are operated with the cursor keys and the space bar, or with a second set of keys, so two people
-  can play on one keyboard. The Controls page of the settings changes the keys.
+  can play on one keyboard. The Devices page of the settings changes the keys.
 - Game pads work, too. Press a button on the pad, and it appears in the menus of the control ports.
 - On phones and tablets, an on-screen joystick replaces the cursor keys. The buttons of the control ports
   in the toolbar, or the Ports menu, select the port it is connected to.

@@ -1,4 +1,4 @@
-// Joysticks that are operated with the keyboard or a game pad. The user selects the keys in the settings of the hub (see ControlsPrefs.svelte).
+// Joysticks that are operated with the keyboard or a game pad. The user selects the keys in the settings of the hub (see DevicesPrefs.svelte).
 
 import { preferences, type KeySet, type StickAction } from '../preferences.svelte';
 import { gamepads } from './gamepads.svelte';
