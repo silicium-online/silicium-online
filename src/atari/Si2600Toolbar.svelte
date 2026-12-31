@@ -18,8 +18,6 @@
         <SuBarGroup>
             <SuBarButton symbol={atari.paused && atari.poweredOn ? 'play-circle' : 'pause-circle'} text={atari.paused && atari.poweredOn ? 'Run' : 'Pause'}
                          enabled={atari.poweredOn} onclick={() => atari.runOrPause()} />
-        </SuBarGroup>
-        <SuBarGroup>
             <SuBarButton symbol="arrows-clockwise" text="Reset" enabled={atari.poweredOn} onclick={() => atari.hardReset()} />
             <SuBarButton symbol="power" text={atari.poweredOn ? 'Power Off' : 'Power On'} onclick={() => atari.powerOnOrOff()} />
             <div class="large:@max-[403px]:hidden small:@max-[375px]:hidden">

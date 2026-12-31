@@ -17,8 +17,6 @@
         <SuBarGroup>
             <SuBarButton symbol={c64.paused && c64.poweredOn ? 'play-circle' : 'pause-circle'} text={c64.paused && c64.poweredOn ? 'Run' : 'Pause'}
                          enabled={c64.poweredOn} onclick={() => c64.runOrPause()} />
-        </SuBarGroup>
-        <SuBarGroup>
             <SuBarButton symbol="arrows-clockwise" text="Reset" enabled={c64.poweredOn} onclick={() => c64.hardReset()} />
             <SuBarButton symbol="power" text={c64.poweredOn ? 'Power Off' : 'Power On'} onclick={() => c64.powerOnOrOff()} />
             <div class="large:@max-[372px]:hidden small:@max-[334px]:hidden">

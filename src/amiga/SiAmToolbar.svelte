@@ -17,8 +17,6 @@
         <SuBarGroup>
             <SuBarButton symbol={amiga.paused && amiga.poweredOn ? 'play-circle' : 'pause-circle'} text={amiga.paused && amiga.poweredOn ? 'Run' : 'Pause'}
                          enabled={amiga.poweredOn} onclick={() => amiga.runOrPause()} />
-        </SuBarGroup>
-        <SuBarGroup>
             <SuBarButton symbol="arrows-clockwise" text="Reset" enabled={amiga.poweredOn} onclick={() => amiga.hardReset()} />
             <SuBarButton symbol="power" text={amiga.poweredOn ? 'Power Off' : 'Power On'} onclick={() => amiga.powerOnOrOff()} />
             <div class="large:@max-[372px]:hidden small:@max-[334px]:hidden">
