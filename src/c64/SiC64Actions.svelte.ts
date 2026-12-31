@@ -39,6 +39,17 @@ export class Actions {
         return this.statusBar ?? (statusBar === 'always' || statusBar === 'windows' && !this.fullscreen);
     }
 
+    // RetroShell and the virtual keyboard need the same keys, so only one of them is open
+    toggleShell() {
+        this.showKeyboard = false;
+        this.c64.toggleShell();
+    }
+
+    toggleKeyboard() {
+        this.c64.shell.close();
+        this.showKeyboard = !this.showKeyboard;
+    }
+
     toggleStatusBar() { this.statusBar = !this.showStatusBar; }
 
     // Called when the machine is opened, and when the browser has entered or left the full screen mode

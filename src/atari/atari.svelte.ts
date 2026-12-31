@@ -1,6 +1,7 @@
 // The connection between the emulator and the user interface
 
 import { audio } from '../emulator/audio.svelte';
+import { RetroShell } from '../emulator/retro-shell.svelte';
 import { loadCore } from '../emulator/core';
 import { InsertedMedia } from '../emulator/media';
 import { scriptFile, type Medium } from '../emulator/script';
@@ -70,6 +71,7 @@ export class Atari {
     error = $state('');
 
     suspended = false;                      // The user visits the hub
+    shell = new RetroShell(() => this.commandExecuted());
 
     private continues = false;              // The machine was not paused at this moment
     private machine = $state.raw<Machine>();
@@ -85,6 +87,7 @@ export class Atari {
     private original?: Setup;               // The settings that are stored in the machine
     private inserted = this.track([]);      // The cartridge
     private savedWarpLine = '';             // Set while the warp mode of the settings is overridden
+    private forcedWarpMode = 0;             // The mode that is used in the meantime
     private traits = '';                    // Describes the visible part of the picture
     private refreshRate = 0;
     private frameTimes: number[] = [];
@@ -206,6 +209,7 @@ export class Atari {
         this.machine = undefined;
         this.ports = [defaultJoystick(), 'none'];
         this.pressed.clear();
+        this.shell.reset();
     }
 
     // Throws an exception if a function of the core has failed
@@ -250,8 +254,9 @@ export class Atari {
         this.measureRefreshRate(duration);
         this.lastTick = now;
         this.turnPaddle(duration);
+        this.shell.update();
         if (this.poweredOn && !this.pending || this.showsNoise) this.video.draw();
-        if (this.poweredOn || this.starting) this.core._wakeUp();
+        if (this.poweredOn || this.starting || this.shell.isOpen) this.core._wakeUp();
     };
 
     // The refresh rate of the screen, which is the speed of the emulator in VSYNC mode
@@ -355,7 +360,8 @@ export class Atari {
                 this.savedWarpLine = '';
             } else {
                 this.savedWarpLine = this.exportConfig().match(warpLine)![0];
-                this.writeOption('ATARI.WARP_MODE', this.warping ? warpModes.never : warpModes.always);
+                this.forcedWarpMode = this.warping ? warpModes.never : warpModes.always;
+                this.writeOption('ATARI.WARP_MODE', this.forcedWarpMode);
             }
         });
     }
@@ -531,6 +537,26 @@ export class Atari {
         } finally {
             if (session === this.session) this.saving = false;
         }
+    }
+
+    //
+    // RetroShell
+    //
+
+    toggleShell() {
+        if (this.shell.isOpen) return this.shell.close();
+        if (!this.loaded || this.starting) return;
+        if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+        this.releaseKeys();
+        this.shell.open(this.core);
+    }
+
+    // Called after a command, which may have changed the settings and the cartridge
+    private commandExecuted() {
+        this.updateStatus();
+        if (this.savedWarpLine && this.readOption('ATARI.WARP_MODE') !== this.forcedWarpMode) this.savedWarpLine = '';
+        this.updateSettings();
+        if (!this.cartridge.inserted) this.inserted.remove('cartridge');
     }
 
     //

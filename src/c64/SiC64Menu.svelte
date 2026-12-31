@@ -75,6 +75,8 @@
             { text: 'Sidebar', enabled: !layout.isPhone, checked: layout.showSidebar, action: () => layout.toggleSidebar() },
             { text: 'Status Bar', checked: actions.showStatusBar, action: () => actions.toggleStatusBar() },
             separator,
+            { text: 'RetroShell', enabled: c64.loaded && !c64.starting, checked: c64.shell.isOpen, action: () => actions.toggleShell() },
+            separator,
             { text: 'Full Screen', checked: actions.fullscreen, action: () => actions.toggleFullscreen() }
         ] },
         { title: 'Drive 8', items: driveMenu(0) },
@@ -88,7 +90,7 @@
         ] },
         portMenu(c64),
         { title: 'Keyboard', items: [
-            { text: 'Virtual Keyboard', checked: actions.showKeyboard, action: () => actions.showKeyboard = !actions.showKeyboard },
+            { text: 'Virtual Keyboard', checked: actions.showKeyboard, action: () => actions.toggleKeyboard() },
             separator,
             { text: 'COMMODORE', enabled: on, action: () => c64.typeKeys('commodore') },
             { text: 'RUNSTOP', enabled: on, action: () => c64.typeKeys('runStop') },

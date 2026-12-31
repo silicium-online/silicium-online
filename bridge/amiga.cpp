@@ -50,6 +50,11 @@ template <class F> static bool guarded(F &&fn)
     return false;
 }
 
+#include "shell.h"
+
+// The number of disks that have been inserted into each drive
+static std::atomic<int> insertions[4];
+
 // State of the power LED (0 = off, 1 = dimmed, 2 = on)
 static std::atomic<int> powerLed = 0;
 
@@ -78,6 +83,8 @@ static std::atomic<int> viewport[4];
 // Called by the emulator thread
 static void onMessage(const void *, Message msg, std::exception_ptr exception)
 {
+    onShellMessage(msg);
+
     switch (msg.type) {
 
         case Msg::WORKSPACE_LOADED:
@@ -99,6 +106,11 @@ static void onMessage(const void *, Message msg, std::exception_ptr exception)
             catch (std::exception &e) { loadError = e.what(); }
             catch (...) { }
             loadState = -1;
+            break;
+
+        case Msg::DISK_INSERT:
+
+            if (!exception) insertions[msg.drive.nr]++;
             break;
 
         case Msg::SNAPSHOT_SAVED:
@@ -386,6 +398,7 @@ EMSCRIPTEN_KEEPALIVE bool insertDisk(int nr, const char *name, const u8 *data, i
     return ok;
 }
 
+EMSCRIPTEN_KEEPALIVE int getInsertions(int nr) { return insertions[nr]; }
 EMSCRIPTEN_KEEPALIVE bool ejectDisk(int nr) { return guarded([&] { drive(nr).ejectDisk(); }); }
 
 EMSCRIPTEN_KEEPALIVE bool protectDisk(int nr, bool on)

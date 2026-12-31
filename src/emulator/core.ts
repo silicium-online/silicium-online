@@ -40,6 +40,12 @@ export interface Core {
     _unlockTexture(): void;
     _getTextureInfo(): number;
 
+    _getShellEvents(): number;
+    _getShellText(): number;
+    _getShellCursor(): number;
+    _pressShellKey(key: number, shift: number): void;
+    _typeIntoShell(text: number): void;
+
     _setSampleRate(hz: number): void;
     _readAudio(): number;
 }

@@ -50,6 +50,11 @@ template <class F> static bool guarded(F &&fn)
     return false;
 }
 
+#include "shell.h"
+
+// The number of disks that have been inserted into each drive
+static std::atomic<int> insertions[2];
+
 // Progress of loadVm() (0 = loading, 1 = done, 2 = done, but the machine didn't start, -1 = failed)
 static std::atomic<int> loadState = 0;
 
@@ -75,6 +80,8 @@ static std::atomic<bool> updateFormat = false;
 // Called by the emulator thread
 static void onMessage(const void *, Message msg, std::exception_ptr exception)
 {
+    onShellMessage(msg);
+
     switch (msg.type) {
 
         case Msg::WORKSPACE_LOADED:
@@ -97,6 +104,11 @@ static void onMessage(const void *, Message msg, std::exception_ptr exception)
             catch (std::exception &e) { loadError = e.what(); }
             catch (...) { }
             loadState = -1;
+            break;
+
+        case Msg::DISK_INSERT:
+
+            if (!exception) insertions[msg.drive.nr]++;
             break;
 
         case Msg::SNAPSHOT_SAVED:
@@ -320,6 +332,7 @@ EMSCRIPTEN_KEEPALIVE bool insertDisk(int nr, const char *name, const u8 *data, i
     return withFile(name, data, size, [&](auto &path) { drive(nr).insert(path, false); });
 }
 
+EMSCRIPTEN_KEEPALIVE int getInsertions(int nr) { return insertions[nr]; }
 EMSCRIPTEN_KEEPALIVE bool ejectDisk(int nr) { return guarded([&] { drive(nr).ejectDisk(); }); }
 EMSCRIPTEN_KEEPALIVE bool toggleProtection(int nr) { return guarded([&] { emu->put(Cmd::DSK_TOGGLE_WP, nr); }); }
 

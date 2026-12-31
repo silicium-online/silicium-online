@@ -3,11 +3,12 @@
     import { onMount } from 'svelte';
     import { fade } from 'svelte/transition';
     import { router } from '../router.svelte';
-    import type { Opened } from '../running.svelte';
+    import { running, type Opened } from '../running.svelte';
     import SuDialog from '../sulfur/SuDialog.svelte';
     import { actions as hub } from '../hub/HubActions.svelte';
     import { audio } from '../emulator/audio.svelte';
     import SiTouchJoystick from '../emulator/SiTouchJoystick.svelte';
+    import SiRetroShell from '../emulator/SiRetroShell.svelte';
     import SiWindow from '../emulator/SiWindow.svelte';
     import SiAmMenu from './SiAmMenu.svelte';
     import SiAmToolbar from './SiAmToolbar.svelte';
@@ -34,6 +35,7 @@
     onMount(() => {
         actions.updateFullscreen();
         opened.emulator = actions;
+        amiga.shell.onquit = () => { if (machine) void running.powerOff(machine); };
     });
 
     // The address in the browser must be right while the user answers a question
@@ -46,8 +48,8 @@
         if (!visible) return;
         audio.unblock();
 
-        // The user edits a name in the sidebar or answers a question
-        if (dialogOpen || (e.target as Element).closest?.('aside, dialog')) return;
+        // The user edits a name in the sidebar, answers a question, or enters a command
+        if (dialogOpen || amiga.shell.isOpen || (e.target as Element).closest?.('aside, dialog')) return;
 
         // Leave the shortcuts of the browser alone, such as Command+R
         if (e.metaKey && !e.code.startsWith('Meta')) return;
@@ -77,7 +79,7 @@
         {#snippet input(width, height)}
             {#if visible && actions.showKeyboard}
                 <SiAmKeyboard {width} {height} onclose={() => actions.showKeyboard = false} />
-            {:else if visible && amiga.poweredOn && amiga.ports.includes('touch')}
+            {:else if visible && amiga.poweredOn && !amiga.shell.isOpen && amiga.ports.includes('touch')}
                 <SiTouchJoystick {width} {height} onmove={(x, y) => amiga.moveStick(x, y)} onfire={(down) => amiga.pressFire(down)} />
             {/if}
         {/snippet}
@@ -85,6 +87,7 @@
         {#if !amiga.poweredOn}
             {#if !machine}<SiAmStart />{:else if !amiga.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
         {/if}
+        {#if visible && amiga.shell.isOpen}<SiRetroShell shell={amiga.shell} enabled={!dialogOpen} />{/if}
         {#if visible}<SiAmDropOverlay />{/if}
         {#if amiga.saving}
             <div class="text-huge absolute inset-0 z-30 flex items-center justify-center bg-black/80 font-bold text-white" transition:fade={{ duration: 200 }}>Saving...</div>

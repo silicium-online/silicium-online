@@ -1,6 +1,7 @@
 // The connection between the emulator and the user interface
 
 import { audio } from '../emulator/audio.svelte';
+import { RetroShell } from '../emulator/retro-shell.svelte';
 import { loadCore } from '../emulator/core';
 import { saveFile } from '../emulator/files';
 import { defaultJoystick, TouchStick } from '../emulator/touch-stick';
@@ -87,6 +88,7 @@ export class C64 {
     error = $state('');
 
     suspended = false;                      // The user visits the hub
+    shell = new RetroShell(() => this.commandExecuted());
 
     private continues = false;              // The machine was not paused at this moment
     private machine = $state.raw<Machine>();
@@ -104,9 +106,12 @@ export class C64 {
     private inserted = this.track([]);      // The media in the drives and ports
     private openRoms: string[] = [];        // The checksums of the free ROMs
     private savedWarpLine = '';             // Set while the warp mode of the settings is overridden
+    private forcedWarpMode = 0;             // The mode that is used in the meantime
     private pal?: boolean;
     private refreshRate = 0;
     private frameTimes: number[] = [];
+    private insertions?: number[];          // The number of inserted disks, counted since RetroShell has been opened
+    private expected = new Set<number>();   // The drives the page itself has inserted a disk into
     private pending?: Snapshot;             // Restored as soon as the machine runs
     private messageTimer = 0;
     private session = 0;                    // Changes when the machine is closed
@@ -233,6 +238,8 @@ export class C64 {
         this.machine = undefined;
         this.ports = ['none', defaultJoystick()];
         this.pressed.clear();
+        this.shell.reset();
+        this.insertions = undefined;
     }
 
     // Throws an exception if a function of the core has failed
@@ -276,8 +283,9 @@ export class C64 {
         this.measureRefreshRate(now - this.lastTick);
         this.lastTick = now;
         this.updateKeys();
+        this.shell.update();
         if (this.poweredOn && !this.pending || this.showsNoise) this.video.draw();
-        if (this.poweredOn || this.starting) this.core._wakeUp();
+        if (this.poweredOn || this.starting || this.shell.isOpen) this.core._wakeUp();
     };
 
     // The refresh rate of the screen, which is the speed of the emulator in VSYNC mode
@@ -353,6 +361,7 @@ export class C64 {
             this.pal = pal;
             this.updateVideo();
         }
+        this.updateInsertions();
     }
 
     //
@@ -386,7 +395,8 @@ export class C64 {
                 this.savedWarpLine = '';
             } else {
                 this.savedWarpLine = this.exportConfig().match(warpLine)![0];
-                this.writeOption('C64.WARP_MODE', this.warping ? warpModes.never : warpModes.always);
+                this.forcedWarpMode = this.warping ? warpModes.never : warpModes.always;
+                this.writeOption('C64.WARP_MODE', this.forcedWarpMode);
             }
         });
     }
@@ -722,6 +732,7 @@ export class C64 {
                 this.updateStatus();
                 this.updateSettings();
                 this.identifyMedia(snapshot);
+                if (this.insertions) this.countInsertions();
                 this.showMessage('Snapshot restored');
 
             } finally {
@@ -781,6 +792,7 @@ export class C64 {
             }));
             if (target === 'drive8' || target === 'drive9') {
                 const nr = target === 'drive8' ? 0 : 1;
+                this.expected.add(nr);
                 this.drives[nr].name = name;
             }
             if (target !== 'memory') this.inserted.insert(target, { name, data });
@@ -845,6 +857,46 @@ export class C64 {
 
     rewindTape() { return this.perform(() => this.check(this.core._rewindTape())); }
     playOrStopTape() { return this.perform(() => this.check(this.tape.playing ? this.core._stopTape() : this.core._playTape())); }
+
+    //
+    // RetroShell
+    //
+
+    toggleShell() {
+        if (this.shell.isOpen) return this.shell.close();
+        if (!this.loaded || this.starting) return;
+        if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+        this.releaseKeys();
+        if (!this.insertions) this.countInsertions();
+        this.shell.open(this.core);
+    }
+
+    // Called after a command, which may have changed the settings and the media
+    private commandExecuted() {
+        this.updateStatus();
+        if (this.savedWarpLine && this.readOption('C64.WARP_MODE') !== this.forcedWarpMode) this.savedWarpLine = '';
+        this.updateSettings();
+        for (const slot of slots) if (!this.isInserted(slot)) this.inserted.remove(slot);
+    }
+
+    // RetroShell can insert disks, too. They are handled as if they had been inserted by a snapshot.
+    private updateInsertions() {
+        const { insertions } = this;
+        if (!insertions) return;
+        for (const [i, drive] of this.drives.entries()) {
+            const count = this.core._getInsertions(i);
+            if (count === insertions[i] || !drive.hasDisk) continue;
+            insertions[i] = count;
+            if (this.expected.delete(i)) continue;
+            const slot = i ? 'drive9' : 'drive8';
+            void this.perform(() => { drive.name = this.inserted.restore(slot, { name: 'Disk' }, this.media, () => this.exportMedium(slot, false)); });
+        }
+    }
+
+    private countInsertions() {
+        this.insertions = this.drives.map((_, i) => this.core._getInsertions(i));
+        this.expected.clear();
+    }
 
     //
     // Keyboard

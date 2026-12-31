@@ -56,6 +56,7 @@ export const icons = {
     'hand-tap': '\uec90',
     'squares-four': '\ue464',
     'file-arrow-down': '\ue232',
+    'terminal-window': '\ueae8',
 };
 
 export type Icon = keyof typeof icons;

@@ -20,6 +20,7 @@ export interface C64Core extends Core {
     _setRefreshRate(hz: number): void;
 
     _insertDisk(nr: number, name: number, ptr: number, size: number): number;
+    _getInsertions(nr: number): number;
     _ejectDisk(nr: number): number;
     _toggleProtection(nr: number): number;
     _exportCartridge(size: number): number;

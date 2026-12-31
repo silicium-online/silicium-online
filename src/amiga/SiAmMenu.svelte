@@ -52,12 +52,14 @@
             { text: 'Sidebar', enabled: !layout.isPhone, checked: layout.showSidebar, action: () => layout.toggleSidebar() },
             { text: 'Status Bar', checked: actions.showStatusBar, action: () => actions.toggleStatusBar() },
             separator,
+            { text: 'RetroShell', enabled: amiga.loaded && !amiga.starting, checked: amiga.shell.isOpen, action: () => actions.toggleShell() },
+            separator,
             { text: 'Full Screen', checked: actions.fullscreen, action: () => actions.toggleFullscreen() }
         ] },
         ...amiga.drives.flatMap((drive, nr) => drive.connected ? [{ title: `Df${nr}`, items: driveMenu(nr) }] : []),
         portMenu(amiga),
         { title: 'Keyboard', items: [
-            { text: 'Virtual Keyboard', checked: actions.showKeyboard, action: () => actions.showKeyboard = !actions.showKeyboard },
+            { text: 'Virtual Keyboard', checked: actions.showKeyboard, action: () => actions.toggleKeyboard() },
             separator,
             { text: 'Reset Keyboard Handler', enabled: on, action: () => amiga.resetKeyboard() }
         ] }

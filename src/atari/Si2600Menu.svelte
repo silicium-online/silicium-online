@@ -53,6 +53,8 @@
             { text: 'Sidebar', enabled: !layout.isPhone, checked: layout.showSidebar, action: () => layout.toggleSidebar() },
             { text: 'Status Bar', checked: actions.showStatusBar, action: () => actions.toggleStatusBar() },
             separator,
+            { text: 'RetroShell', enabled: atari.loaded && !atari.starting, checked: atari.shell.isOpen, action: () => atari.toggleShell() },
+            separator,
             { text: 'Full Screen', checked: actions.fullscreen, action: () => actions.toggleFullscreen() }
         ] },
         { title: 'Console', items: [

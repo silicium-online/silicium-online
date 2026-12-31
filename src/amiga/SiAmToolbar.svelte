@@ -12,13 +12,14 @@
         <SuBarGroup><SuBarButton symbol="sliders-horizontal" text="Machine Settings" enabled={amiga.loaded && !amiga.starting} onclick={() => actions.showSettings = true} /></SuBarGroup>
         <!-- On a phone, the row is too narrow for all buttons. The menus offer the same. -->
         <div class="@max-[334px]:hidden"><SuBarGroup><SuBarButton symbol="folder-open" text="Insert Disk" onclick={() => actions.chooseDisk(0)} /></SuBarGroup></div>
+        <div class="@max-[408px]:hidden"><SuBarGroup><SuBarButton symbol="terminal-window" text="RetroShell" enabled={amiga.loaded && !amiga.starting} checked={amiga.shell.isOpen} onclick={() => actions.toggleShell()} /></SuBarGroup></div>
     </div>
     <SuBarGroup>
         <SuBarButton symbol={portIcon(amiga, 0)} text="Control Port 1" items={portItems(amiga, 0)} />
         <SuBarButton symbol={portIcon(amiga, 1)} text="Control Port 2" items={portItems(amiga, 1)} />
     </SuBarGroup>
     <SuBarGroup>
-        <SuBarButton symbol="keyboard" text="Virtual Keyboard" checked={actions.showKeyboard} onclick={() => actions.showKeyboard = !actions.showKeyboard} />
+        <SuBarButton symbol="keyboard" text="Virtual Keyboard" checked={actions.showKeyboard} onclick={() => actions.toggleKeyboard()} />
     </SuBarGroup>
     <div class="@max-[298px]:hidden">
         <SuBarGroup>

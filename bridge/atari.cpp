@@ -50,6 +50,8 @@ template <class F> static bool guarded(F &&fn)
     return false;
 }
 
+#include "shell.h"
+
 // Progress of loadVm() (0 = loading, 1 = done, 2 = done, but the machine didn't start, -1 = failed)
 static std::atomic<int> loadState = 0;
 
@@ -75,6 +77,8 @@ static std::atomic<bool> updateFormat = false;
 // Called by the emulator thread
 static void onMessage(const void *, Message msg, std::exception_ptr exception)
 {
+    onShellMessage(msg);
+
     switch (msg.type) {
 
         case Msg::WORKSPACE_LOADED:

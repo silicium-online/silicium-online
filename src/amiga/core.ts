@@ -22,6 +22,7 @@ export interface AmigaCore extends Core {
 
     _connectDrive(nr: number): number;
     _insertDisk(nr: number, name: number, ptr: number, size: number): number;
+    _getInsertions(nr: number): number;
     _ejectDisk(nr: number): number;
     _protectDisk(nr: number, on: number): number;
     _exportDisk(nr: number, size: number): number;

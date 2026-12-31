@@ -3,11 +3,12 @@
     import { onMount, untrack } from 'svelte';
     import { fade } from 'svelte/transition';
     import { router } from '../router.svelte';
-    import type { Opened } from '../running.svelte';
+    import { running, type Opened } from '../running.svelte';
     import SuDialog from '../sulfur/SuDialog.svelte';
     import { actions as hub } from '../hub/HubActions.svelte';
     import { audio } from '../emulator/audio.svelte';
     import SiTouchJoystick from '../emulator/SiTouchJoystick.svelte';
+    import SiRetroShell from '../emulator/SiRetroShell.svelte';
     import SiWindow from '../emulator/SiWindow.svelte';
     import SiC64Menu from './SiC64Menu.svelte';
     import SiC64Toolbar from './SiC64Toolbar.svelte';
@@ -33,6 +34,7 @@
     onMount(() => {
         actions.updateFullscreen();
         opened.emulator = actions;
+        c64.shell.onquit = () => { if (machine) void running.powerOff(machine); };
     });
 
     // The address in the browser must be right while the user answers a question
@@ -51,8 +53,8 @@
         if (!visible) return;
         audio.unblock();
 
-        // The user edits a name in the sidebar or answers a question
-        if (dialogOpen || (e.target as Element).closest?.('aside, dialog')) return;
+        // The user edits a name in the sidebar, answers a question, or enters a command
+        if (dialogOpen || c64.shell.isOpen || (e.target as Element).closest?.('aside, dialog')) return;
 
         // Leave the shortcuts of the browser alone, such as Command+R
         if (down && (e.metaKey || e.ctrlKey && !e.altKey)) return;
@@ -82,12 +84,13 @@
         {#snippet input(width, height)}
             {#if visible && actions.showKeyboard}
                 <SiC64Keyboard {width} {height} onclose={() => actions.showKeyboard = false} />
-            {:else if visible && c64.poweredOn && c64.ports.includes('touch')}
+            {:else if visible && c64.poweredOn && !c64.shell.isOpen && c64.ports.includes('touch')}
                 <SiTouchJoystick {width} {height} onmove={(x, y) => c64.moveStick(x, y)} onfire={(down) => c64.pressFire(down)} />
             {/if}
         {/snippet}
         <SiC64Canvas {machine} {snapshot} />
         {#if !c64.poweredOn && !c64.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
+        {#if visible && c64.shell.isOpen}<SiRetroShell shell={c64.shell} enabled={!dialogOpen} />{/if}
         {#if visible}<SiC64DropOverlay />{/if}
         {#if c64.saving}
             <div class="text-huge absolute inset-0 z-30 flex items-center justify-center bg-black/80 font-bold text-white" transition:fade={{ duration: 200 }}>Saving...</div>

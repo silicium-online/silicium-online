@@ -14,6 +14,7 @@
         <!-- On a phone, the row is too narrow for all buttons. The menus offer the same. -->
         <div class="@max-[256px]:hidden"><SuBarGroup><SuBarButton symbol="sliders-horizontal" text="Machine Settings" enabled={atari.loaded && !atari.starting} onclick={() => actions.showSettings = true} /></SuBarGroup></div>
         <div class="@max-[400px]:hidden"><SuBarGroup><SuBarButton symbol="folder-open" text="Attach Cartridge" onclick={() => actions.choose()} /></SuBarGroup></div>
+        <div class="@max-[440px]:hidden"><SuBarGroup><SuBarButton symbol="terminal-window" text="RetroShell" enabled={atari.loaded && !atari.starting} checked={atari.shell.isOpen} onclick={() => atari.toggleShell()} /></SuBarGroup></div>
     </div>
     <SuBarGroup>
         <SuBarButton symbol={portIcon(atari, 0)} text="Control Port 1" items={portItems(atari, 0)} />

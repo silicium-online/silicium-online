@@ -3,11 +3,12 @@
     import { onMount } from 'svelte';
     import { fade } from 'svelte/transition';
     import { router } from '../router.svelte';
-    import type { Opened } from '../running.svelte';
+    import { running, type Opened } from '../running.svelte';
     import SuDialog from '../sulfur/SuDialog.svelte';
     import { actions as hub } from '../hub/HubActions.svelte';
     import { audio } from '../emulator/audio.svelte';
     import SiTouchJoystick from '../emulator/SiTouchJoystick.svelte';
+    import SiRetroShell from '../emulator/SiRetroShell.svelte';
     import SiWindow from '../emulator/SiWindow.svelte';
     import Si2600Menu from './Si2600Menu.svelte';
     import Si2600Toolbar from './Si2600Toolbar.svelte';
@@ -32,6 +33,7 @@
     onMount(() => {
         actions.updateFullscreen();
         opened.emulator = actions;
+        atari.shell.onquit = () => { if (machine) void running.powerOff(machine); };
     });
 
     // The address in the browser must be right while the user answers a question
@@ -44,8 +46,8 @@
         if (!visible) return;
         audio.unblock();
 
-        // The user edits a name in the sidebar or answers a question
-        if (dialogOpen || (e.target as Element).closest?.('aside, dialog')) return;
+        // The user edits a name in the sidebar, answers a question, or enters a command
+        if (dialogOpen || atari.shell.isOpen || (e.target as Element).closest?.('aside, dialog')) return;
 
         // Leave the shortcuts of the browser alone, such as Command+R
         if (down && (e.metaKey || e.ctrlKey && !e.altKey)) return;
@@ -73,13 +75,14 @@
         {#snippet toolbar()}<Si2600Toolbar />{/snippet}
         {#snippet statusBar()}<Si2600Statusbar />{/snippet}
         {#snippet input(width, height)}
-            {#if visible && atari.poweredOn && atari.ports.includes('touch')}
+            {#if visible && atari.poweredOn && !atari.shell.isOpen && atari.ports.includes('touch')}
                 <SiTouchJoystick {width} {height} onmove={(x, y) => atari.moveStick(x, y)} onfire={(down) => atari.pressFire(down)}
                                  onturn={atari.touchesPaddle ? (dx) => atari.turnStick(dx) : undefined} />
             {/if}
         {/snippet}
         <Si2600Canvas {machine} {snapshot} />
         {#if !atari.poweredOn && !atari.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
+        {#if visible && atari.shell.isOpen}<SiRetroShell shell={atari.shell} enabled={!dialogOpen} />{/if}
         {#if visible}<Si2600DropOverlay />{/if}
         {#if atari.saving}
             <div class="text-huge absolute inset-0 z-30 flex items-center justify-center bg-black/80 font-bold text-white" transition:fade={{ duration: 200 }}>Saving...</div>
