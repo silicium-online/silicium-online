@@ -47,10 +47,6 @@ export function keyName(code: string, label = ''): string {
     return text.toUpperCase().length === 1 ? text.toUpperCase() : text;         // There are letters without a capital one
 }
 
-// Named as in the desktop app. Only shows the keys of an ordinary joystick.
-export const keySetName = (set: KeySet) =>
-    `Keymap ${set === 'keys' ? 1 : 2} (${preferences.controls[set].slice(0, stickActions.length).map(({ code, label }) => keyName(code, label)).join(' ')})`;
-
 //
 // Recording
 //

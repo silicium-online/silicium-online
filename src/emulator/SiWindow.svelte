@@ -3,6 +3,8 @@
     import type { ComponentProps, Snippet } from 'svelte';
     import PageHeader from '../PageHeader.svelte';
     import BarToggles from '../BarToggles.svelte';
+    import SiKeyHint from './SiKeyHint.svelte';
+    import { keyHint } from './key-hint.svelte';
     import HubInfo from '../hub/HubInfo.svelte';
     import { actions as hub } from '../hub/HubActions.svelte';
     import { library } from '../hub/library.svelte';
@@ -19,8 +21,12 @@
     let width = $state(0);
     let height = $state(0);
 
+    // The hint belongs to the machine on the screen
+    const isShown = $derived(opened === running.visible);
+    $effect(() => { if (isShown) return () => keyHint.clear(); });
+
     // The info view is closed with a button above the sidebar. The machine is replaced in the library if it is saved.
-    const showsInfo = $derived(hub.showInfo && layout.showSidebar && opened === running.visible);
+    const showsInfo = $derived(hub.showInfo && layout.showSidebar && isShown);
     const machine = $derived(opened.machine && (library.find(opened.machine.key) ?? opened.machine));
 </script>
 
@@ -31,6 +37,7 @@
     <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden" bind:clientWidth={width} bind:clientHeight={height}>
         <main class="relative min-h-0 flex-1 overflow-hidden">
             {@render children()}
+            {#if isShown}<SiKeyHint />{/if}
             {#if showsInfo && machine}<HubInfo {machine} fills />{/if}
         </main>
         {@render input?.(width, height)}

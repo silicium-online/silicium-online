@@ -766,6 +766,15 @@ export class Atari {
         return this.ports.map((device, port) => [controllers.joystick, controllers.paddles].includes(this.controller(port as 0 | 1)) ? device : 'none');
     }
 
+    // Paddles can only be turned
+    keyActions(port: 0 | 1): StickAction[] {
+        switch (this.controller(port)) {
+            case controllers.joystick:  return ['up', 'down', 'left', 'right', 'fire'];
+            case controllers.paddles:   return ['left', 'right', 'fire'];
+            default:                    return [];
+        }
+    }
+
     private controller(port: 0 | 1) { return this.config[`PORT.DEVICE:${port}`]; }
 
     // Turns the knobs while a key is held down. It takes about a second from one end to the other.
