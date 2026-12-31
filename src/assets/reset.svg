@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+    <!-- Two arrows that form a circle, cut out of a disc -->
+    <mask id="sign">
+        <rect width="20" height="20" fill="white"/>
+        <path d="M12.2 8.24H14.84V5.6M14.84 8.24l-1.56-1.56a4.84 4.84 0 0 0-6.84.04M7.8 11.76H5.16V14.4M5.16 11.76l1.56 1.56a4.84 4.84 0 0 0 6.84-.04"
+              fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </mask>
+    <circle cx="10" cy="10" r="10" mask="url(#sign)"/>
+</svg>

@@ -86,6 +86,7 @@ export class Actions {
     resume() { this.atari.resume(); }
 
     pause() { void this.atari.pause(); }
+    reset() { void this.atari.hardReset(); }
 
     // Also switches the machine on
     run() {

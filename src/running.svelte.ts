@@ -16,6 +16,7 @@ export type Emulator = {
     suspend: () => Promise<string | undefined>,
     resume: () => void,
     pause: () => void,
+    reset: () => void,
     run: () => void,                        // Also switches the machine on
 
     // Saves the changes. Returns false if this takes longer, or if the user has to answer a question. Calls 'proceed' in this case.
@@ -69,7 +70,7 @@ class Running {
 
     private busy = false;
     private restarts = false;           // The next machine is started again, even if it is open
-    private continues = false;          // The next machine runs, even if the user has paused it
+    private task?: 'run' | 'reset';     // Carried out as soon as the next machine is on the screen
     private count = 0;
     private selection?: string;         // Selected in the hub as soon as the emulator has made way for it. May be empty.
 
@@ -132,10 +133,13 @@ class Running {
         if (this.isShown(machine)) this.visible!.emulator?.pause();
     }
 
-    // Continues a paused machine and brings it to the screen
-    run(machine: Machine) {
-        if (this.isShown(machine)) return this.visible!.emulator?.run();
-        this.continues = true;
+    // Continues or resets an open machine and brings it to the screen
+    run(machine: Machine) { this.perform(machine, 'run'); }
+    reset(machine: Machine) { this.perform(machine, 'reset'); }
+
+    private perform(machine: Machine, task: 'run' | 'reset') {
+        if (this.isShown(machine)) return this.visible!.emulator?.[task]();
+        this.task = task;
         this.select(machine.key);
     }
 
@@ -201,9 +205,10 @@ class Running {
 
     private async go(target: string) {
 
-        const { visible, selection, restarts, continues } = this;
+        const { visible, selection, restarts, task } = this;
         this.selection = undefined;
-        this.restarts = this.continues = false;
+        this.restarts = false;
+        this.task = undefined;
 
         if (isHub(target)) {
             if (!visible) return router.commit(target);
@@ -222,7 +227,7 @@ class Running {
                 this.current = own;
                 router.commit(target);
                 own.emulator?.resume();
-                if (continues) own.emulator?.run();
+                if (task) own.emulator?.[task]();
             };
             return visible && visible !== own ? this.hide(visible, show) : show();
         }

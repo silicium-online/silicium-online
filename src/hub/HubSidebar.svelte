@@ -16,6 +16,7 @@
     import play from '../assets/play.svg';
     import pause from '../assets/pause.svg';
     import power from '../assets/power.svg';
+    import reset from '../assets/reset.svg';
 
     const icons = { AMIGA: amigaCore, C64: c64Core, ATARI2600: atariCore };
 
@@ -53,11 +54,6 @@
 
     function start(machine: Machine) {
         if (!running.powerOn(machine)) actions.start(machine);
-        actions.showAssistant = false;
-    }
-
-    function resume(machine: Machine) {
-        running.run(machine);
         actions.showAssistant = false;
     }
 
@@ -103,6 +99,19 @@
 <!-- A disc with a cut-out symbol -->
 {#snippet disc(url: string)}<span class="size-3.5 bg-current" style:mask={`url("${url}") center / contain no-repeat`}></span>{/snippet}
 
+<!-- A button that appears while the mouse is over the machine. It may replace the status icon. A finger could hit it by accident
+     and opens the menu instead. The second click of a double-click is ignored, because the button may have changed. -->
+{#snippet tool(machine: Machine, url: string, text: string, action: (machine: Machine) => void, led?: { image: string, text: string })}
+    <button tabindex="-1" class="group -mr-1 h-6.5 w-6 shrink-0 items-center justify-center {led ? 'flex' : 'hidden group-hover/row:flex'}"
+            aria-label={led ? `${led.text}, ${text}` : text} title={text}
+            onmousedown={(e) => e.preventDefault()} onpointerdown={(e) => isTouch = e.pointerType === 'touch'}
+            ondblclick={(e) => e.stopPropagation()}
+            onclick={(e) => { e.stopPropagation(); if (e.detail > 1) return; if (isTouch) openMenu(e, machine); else { action(machine); actions.showAssistant = false; } }}>
+        {#if led}<img src={led.image} alt={led.text} title={led.text} class="size-4 group-hover/row:hidden">{/if}
+        <span class="opacity-70 group-hover:opacity-100 {led ? 'hidden group-hover/row:flex' : 'flex'}">{@render disc(url)}</span>
+    </button>
+{/snippet}
+
 <!-- A machine, or one of its snapshots -->
 {#snippet row(machine: Machine, snapshot: Snapshot | undefined, key: string, name: string, isSelected = key === running.selected)}
     <!-- svelte-ignore a11y_click_events_have_key_events (handled by the list) -->
@@ -147,34 +156,16 @@
             {#if status && status.state !== 'off'}
                 {const text = $derived(leds[status.state].text + (status.isHere ? '' : ' in another tab'))}
                 {#if status.isHere}
-                    <!-- Turns into two buttons under the mouse. A finger could hit them by accident and opens the menu instead. -->
-                    {const isPaused = $derived(status.state === 'paused')}
-                    {const label = $derived(isPaused ? 'Run' : 'Pause')}
-                    <button tabindex="-1" class="-mr-1 hidden h-6.5 w-6 shrink-0 items-center justify-center opacity-70 group-hover/row:flex hover:opacity-100"
-                            aria-label="Power Off" title="Power Off"
-                            onmousedown={(e) => e.preventDefault()} onpointerdown={(e) => isTouch = e.pointerType === 'touch'}
-                            ondblclick={(e) => e.stopPropagation()}
-                            onclick={(e) => { e.stopPropagation(); if (e.detail > 1) return; isTouch ? openMenu(e, machine) : running.powerOff(machine); }}>
-                        {@render disc(power)}
-                    </button>
-                    <!-- Located where the start button was. The second click of a double-click must not pause the machine. -->
-                    <button tabindex="-1" class="-mr-1 flex h-6.5 w-6 shrink-0 items-center justify-center" aria-label="{text}, {label}"
-                            onmousedown={(e) => e.preventDefault()} onpointerdown={(e) => isTouch = e.pointerType === 'touch'}
-                            ondblclick={(e) => e.stopPropagation()}
-                            onclick={(e) => { e.stopPropagation(); if (e.detail > 1) return; if (isTouch) openMenu(e, machine); else if (isPaused) resume(machine); else running.pause(machine); }}>
-                        <img src={leds[status.state].image} alt={text} title={text} class="size-4 group-hover/row:hidden">
-                        <span class="hidden opacity-70 group-hover/row:flex hover:opacity-100" title={label}>{@render disc(isPaused ? play : pause)}</span>
-                    </button>
+                    <!-- Under the mouse, the status icon turns into the buttons of the toolbar -->
+                    {#if status.state === 'paused'}{@render tool(machine, play, 'Run', (m) => running.run(m))}{:else}{@render tool(machine, pause, 'Pause', (m) => running.pause(m))}{/if}
+                    {@render tool(machine, reset, 'Reset', (m) => running.reset(m))}
+                    {@render tool(machine, power, 'Power Off', (m) => running.powerOff(m), { image: leds[status.state].image, text })}
                 {:else}
                     <img src={leds[status.state].image} alt={text} title={text} class="size-4 shrink-0">
                 {/if}
             {:else if running.canPowerOn(machine)}
-                <!-- Only appears under the mouse. A finger selects the machine and starts it in the hub. -->
-                <button tabindex="-1" class="-mr-1 hidden h-6.5 w-6 shrink-0 items-center justify-center opacity-70 group-hover/row:flex hover:opacity-100" aria-label="Start" title="Start"
-                        onmousedown={(e) => e.preventDefault()} ondblclick={(e) => e.stopPropagation()}
-                        onclick={(e) => { e.stopPropagation(); if (e.detail <= 1) start(machine); }}>
-                    {@render disc(play)}
-                </button>
+                <!-- A finger selects the machine and starts it in the hub -->
+                {@render tool(machine, power, 'Power On', start)}
             {/if}
         {/if}
     </div>

@@ -140,6 +140,7 @@ export class Actions {
     resume() { this.amiga.resume(); }
 
     pause() { void this.amiga.pause(); }
+    reset() { void this.amiga.hardReset(); }
 
     // Also switches the machine on
     run() {

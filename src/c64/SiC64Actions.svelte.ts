@@ -154,6 +154,7 @@ export class Actions {
     resume() { this.c64.resume(); }
 
     pause() { void this.c64.pause(); }
+    reset() { void this.c64.hardReset(); }
 
     // Also switches the machine on
     run() {
