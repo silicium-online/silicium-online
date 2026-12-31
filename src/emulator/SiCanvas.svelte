@@ -59,7 +59,12 @@
         e.preventDefault();
     }
 
-    const touch = new TouchMouse((dx, dy) => onmousemove(dx, dy), (button, down) => onmousebutton(button, down));
+    function moveMouse(dx: number, dy: number) {
+        const factor = preferences.controls.mouseSensitivity / 100;
+        onmousemove(dx * factor, dy * factor);
+    }
+
+    const touch = new TouchMouse(moveMouse, (button, down) => onmousebutton(button, down));
 
     function onpointerdown(e: PointerEvent & { currentTarget: HTMLElement }) {
         if (!touchable || e.pointerType !== 'touch') return;
@@ -73,6 +78,6 @@
      {onpointerdown} onpointermove={(e) => touch.move(e)} onpointerup={(e) => touch.up(e)} onpointercancel={(e) => touch.up(e, true)}>
     <canvas bind:this={canvas} class="shrink-0" style:width="{width}px" style:height="{height}px" {onmousedown}
             onmouseup={(e) => { if (mouseCaptured) onmousebutton(e.button, false); }}
-            onmousemove={(e) => { if (mouseCaptured) onmousemove(e.movementX, e.movementY); }}
+            onmousemove={(e) => { if (mouseCaptured) moveMouse(e.movementX, e.movementY); }}
             oncontextmenu={(e) => e.preventDefault()}></canvas>
 </div>

@@ -1,5 +1,13 @@
 // The settings of the hub (see Preferences.h). They are stored by the browser and apply to all machines.
 
+// A key of the keyboard. It is identified by its position. The label is empty if the user has not recorded the key.
+export type Key = { code: string, label: string };
+export type StickAction = 'up' | 'down' | 'left' | 'right' | 'fire';
+export type KeySet = 'keys' | 'keys2';
+
+type KeyRule = { codes: readonly string[] };
+const keySet = (...codes: string[]): KeyRule => ({ codes });        // Up, down, left, right, fire
+
 // The allowed values of each setting. The first one is the default. Numbers have a range.
 const settings = {
     general: {
@@ -24,12 +32,18 @@ const settings = {
         amigaModel: ['A500', 'A1000', 'A2000', 'A500P', 'A600', 'A1200', 'A3000', 'A4000'],
         amigaRom: ['native', 'aros', 'kickslopstart', 'diag'],
         atariModel: ['AUTO', 'NTSC', 'PAL', 'SECAM']
+    },
+    controls: {
+        mouseSensitivity: { value: 100, min: 50, max: 150 },        // Percent
+        keys: keySet('ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'),
+        keys2: keySet('KeyW', 'KeyZ', 'KeyA', 'KeyS', 'KeyD'),
+        c64KeyMap: ['symbolic', 'positional']
     }
 } as const;
 
 type Settings = typeof settings;
 export type Group = keyof Settings;
-type Values<G extends Group> = { -readonly [K in keyof Settings[G]]: Settings[G][K] extends readonly (infer T)[] ? T : number };
+type Values<G extends Group> = { -readonly [K in keyof Settings[G]]: Settings[G][K] extends readonly (infer T)[] ? T : Settings[G][K] extends KeyRule ? Key[] : number };
 
 const storageKey = 'preferences';
 
@@ -51,13 +65,19 @@ function isReadable() {
 const loadWarning = () => isReadable() ? '' : "Your settings can't be loaded.";
 
 type Range = { value: number, min: number, max: number };
-const isRange = (rule: readonly string[] | Range): rule is Range => 'min' in rule;
+type Rule = readonly string[] | Range | KeyRule;
+
+function checkKeys(value: unknown, { codes }: KeyRule): Key[] {
+    const isKey = (key: Partial<Key> | null) => typeof key?.code === 'string' && typeof key.label === 'string';
+    return Array.isArray(value) && value.length === codes.length && value.every(isKey) ? value : codes.map((code) => ({ code, label: '' }));
+}
 
 // Replaces missing and unknown values by the defaults
 function load<G extends Group>(group: G, stored = readStorage()[group] ?? {}): Values<G> {
-    return Object.fromEntries(Object.entries<readonly string[] | Range>(settings[group]).map(([name, rule]) => {
+    return Object.fromEntries(Object.entries<Rule>(settings[group]).map(([name, rule]) => {
         const value = stored[name];
-        if (!isRange(rule)) return [name, rule.find((item) => item === value) ?? rule[0]];
+        if ('codes' in rule) return [name, checkKeys(value, rule)];
+        if (!('min' in rule)) return [name, rule.find((item) => item === value) ?? rule[0]];
         return [name, Number.isInteger(value) ? Math.max(rule.min, Math.min(rule.max, value as number)) : rule.value];
     })) as Values<G>;
 }
@@ -67,6 +87,7 @@ class Preferences {
     general = $state.raw(load('general'));
     appearance = $state.raw(load('appearance'));
     emulator = $state.raw(load('emulator'));
+    controls = $state.raw(load('controls'));
     warning = $state(loadWarning());            // Shown in the status bar of the hub
 
     constructor() {
@@ -79,6 +100,7 @@ class Preferences {
             this.general = load('general');
             this.appearance = load('appearance');
             this.emulator = load('emulator');
+            this.controls = load('controls');
             this.warning = loadWarning();
             this.applyAppearance();
         });

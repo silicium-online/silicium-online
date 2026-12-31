@@ -13,9 +13,11 @@ import { romLibrary, type RomInfo } from '../hub/roms.svelte';
 import { encode, manifestFile, snapshotFiles, snapshotFolder, type RVMFile, type Snapshot } from '../hub/rvm';
 import type { C64Core } from './core';
 import { visibleArea } from './cutout';
-import { c64Keys, joystickKeys, mouseButtons, specialKeys } from './keys';
+import { c64Keys, mouseButtons, positionalKeys, specialKeys, stickActions } from './keys';
 import { noRoms, romSlots, type RomSlot } from './roms';
 import { loadRomsFirst, mediaFormat, storeSettings } from './workspace';
+import { preferences } from '../preferences.svelte';
+import { KeySticks } from '../emulator/key-sets.svelte';
 import type { Device } from '../emulator/ports';
 
 export type Drive = {
@@ -96,8 +98,9 @@ export class C64 {
     private video!: Video;
     private canvas!: HTMLCanvasElement;
     private lastTick = 0;
-    private pressed = new Set<string>();
-    private stick = new TouchStick(joystickKeys, (action) => this.core._triggerJoystick(this.ports.indexOf('touch'), action));
+    private pressed = new Map<string, readonly number[]>();         // The keys that are held down, and the ones of the C64 (positional mapping only)
+    private sticks = new KeySticks((port, action, down) => this.core._triggerJoystick(port, stickActions[action][down ? 'press' : 'release']));
+    private stick = new TouchStick(stickActions, (action) => this.core._triggerJoystick(this.ports.indexOf('touch'), action));
     private typed = '';                     // The key that is held down on the C64's keyboard
     private ready: Promise<void> = Promise.resolve();
     private frame = 0;
@@ -238,6 +241,7 @@ export class C64 {
         this.machine = undefined;
         this.ports = ['none', defaultJoystick()];
         this.pressed.clear();
+        this.sticks.clear();
         this.shell.reset();
         this.insertions = undefined;
     }
@@ -907,41 +911,45 @@ export class C64 {
 
         if (!this.poweredOn) return false;
 
+        if (down ? this.sticks.press(code, this.ports) : this.sticks.release(code)) return true;
+
         // Ignore keys that are not pressed
-        if (!down && !this.pressed.has(code)) return false;
+        if (!down) return this.release(code);
 
-        const joystick = joystickKeys[code];
-        const port = this.ports.indexOf('keys');
-
-        if (joystick && port >= 0) {
-
-            if (down) this.pressed.add(code); else this.pressed.delete(code);
-            this.core._triggerJoystick(port, down ? joystick.press : joystick.release);
-
-            // The opposite direction may still be held down
-            if (!down && code !== 'Space') {
-                for (const [other, action] of Object.entries(joystickKeys)) {
-                    if (action.release === joystick.release && this.pressed.has(other)) this.core._triggerJoystick(port, action.press);
-                }
-            }
+        const { core } = this;
+        if (preferences.controls.c64KeyMap === 'positional') {
+            const keys = positionalKeys[code];
+            if (!keys) return false;
+            for (const nr of keys) core._key(nr, 1);
+            this.pressed.set(code, keys);
             return true;
         }
 
         // Many characters need several keys, so a new one replaces the previous one
-        const { core } = this;
-        if (!down) {
-            this.pressed.delete(code);
-            if (code === this.typed) core._releaseKeys();
-            return true;
-        }
         const special = specialKeys[key];
         const character = key === 'Enter' ? 10 : key.length === 1 ? key.charCodeAt(0) : -1;
         if (!special && character < 0) return false;
         core._releaseKeys();
         if (special) for (const nr of special) core._key(nr, 1);
         else if (!core._pressCharacter(character)) return false;
-        this.pressed.add(code);
+        this.pressed.set(code, []);
         this.typed = code;
+        return true;
+    }
+
+    // Returns false if the key has not been pressed
+    private release(code: string) {
+        const keys = this.pressed.get(code);
+        if (!keys) return false;
+        this.pressed.delete(code);
+        if (keys.length === 0) {
+            if (code === this.typed) this.core._releaseKeys();
+            return true;
+        }
+
+        // Another key may hold down the same one, such as Shift
+        const held = new Set([...this.pressed.values()].flat());
+        for (const nr of keys) if (!held.has(nr)) this.core._key(nr, 0);
         return true;
     }
 
@@ -962,12 +970,8 @@ export class C64 {
     releaseKeys() {
         if (!this.loaded) return;
         this.stick.release();
-        const port = this.ports.indexOf('keys');
-        for (const code of this.pressed) {
-            if (port >= 0 && joystickKeys[code]) this.core._triggerJoystick(port, joystickKeys[code].release);
-            else if (code === this.typed) this.core._releaseKeys();
-        }
-        this.pressed.clear();
+        this.sticks.releaseAll();
+        for (const code of [...this.pressed.keys()]) this.release(code);
     }
 
     // Releases all keys

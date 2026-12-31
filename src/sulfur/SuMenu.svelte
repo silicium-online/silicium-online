@@ -9,6 +9,13 @@
     const gutter = $derived(items.some((item) => item.checked));
     let current = $state(-1);
 
+    // Moves the menu to the side if the window is too narrow
+    function fit(menu: HTMLElement) {
+        const { left, right } = menu.getBoundingClientRect();
+        const shift = Math.max(Math.min(innerWidth - 4 - right, 0), 4 - left);
+        if (shift) menu.style.translate = `${shift}px`;
+    }
+
     const isEnabled = (item: MenuItem) => item.enabled !== false;
 
     function trigger(item: MenuItem) {
@@ -37,7 +44,7 @@
 
 <svelte:window onkeydowncapture={onkeydown} onblur={onclose} />
 
-<div role="menu" class="bg-background/96 border-surface-border absolute top-full z-50 min-w-40 rounded-su border p-2 shadow-lg {right ? 'right-0' : 'left-0'}">
+<div role="menu" {@attach fit} class="bg-background/96 border-surface-border absolute top-full z-50 min-w-40 rounded-su border p-2 shadow-lg {right ? 'right-0' : 'left-0'}">
     {#each items as item, i}
         {#if item.text}
             <button role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} disabled={!isEnabled(item)}

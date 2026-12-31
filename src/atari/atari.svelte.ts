@@ -11,8 +11,10 @@ import { isWritable, library, snapshotsOf, type Machine } from '../hub/library.s
 import { encode, manifestFile, snapshotFiles, snapshotFolder, type RVMFile, type Snapshot } from '../hub/rvm';
 import type { AtariCore } from './core';
 import { visibleArea } from './cutout';
-import { buttonKeys, fire, joystickKeys, keypadKeys, switches, switchKeys } from './keys';
+import { buttonKeys, fire, keypadKeys, stickActions, switches, switchKeys } from './keys';
 import { changedSetup, mediaFormat, storeSetup, type Setup } from './workspace';
+import type { StickAction } from '../preferences.svelte';
+import { KeySticks } from '../emulator/key-sets.svelte';
 import type { Device } from '../emulator/ports';
 
 // The device of the user that operates a controller
@@ -80,7 +82,8 @@ export class Atari {
     private canvas!: HTMLCanvasElement;
     private lastTick = 0;
     private pressed = new Map<string, () => void>();        // The keys that are held down, and how to release them
-    private stick = new TouchStick(joystickKeys, (action) => this.triggerTouch(action));
+    private sticks = new KeySticks((port, action, down) => this.triggerStick(port, action, down));
+    private stick = new TouchStick(stickActions, (action) => this.triggerTouch(action));
     private ready: Promise<void> = Promise.resolve();
     private frame = 0;
     private timer = 0;
@@ -209,6 +212,7 @@ export class Atari {
         this.machine = undefined;
         this.ports = [defaultJoystick(), 'none'];
         this.pressed.clear();
+        this.sticks.clear();
         this.shell.reset();
     }
 
@@ -253,7 +257,7 @@ export class Atari {
         const duration = now - this.lastTick;
         this.measureRefreshRate(duration);
         this.lastTick = now;
-        this.turnPaddle(duration);
+        this.turnPaddles(duration);
         this.shell.update();
         if (this.poweredOn && !this.pending || this.showsNoise) this.video.draw();
         if (this.poweredOn || this.starting || this.shell.isOpen) this.core._wakeUp();
@@ -712,6 +716,12 @@ export class Atari {
     key({ code }: KeyboardEvent, down: boolean) {
 
         if (!this.poweredOn) return false;
+
+        // Only joysticks and paddles can be operated this way
+        const ports = this.ports.map((device, port) =>
+            [controllers.joystick, controllers.paddles].includes(this.controller(port as 0 | 1)) ? device : 'none');
+        if (down ? this.sticks.press(code, ports) : this.sticks.release(code)) return true;
+
         if (down) {
             const release = this.press(code);
             if (release) this.pressed.set(code, release);
@@ -745,44 +755,30 @@ export class Atari {
                 return () => core._pressKeypad(port, key, 0);
             }
         }
+    }
 
-        const joystick = joystickKeys[code];
-        const port = this.ports.indexOf('keys') as 0 | 1;
-        if (!joystick || port < 0) return;
-
-        switch (this.controller(port)) {
-
-            case controllers.joystick:
-                core._triggerJoystick(port, joystick.press);
-                return () => {
-                    core._triggerJoystick(port, joystick.release);
-
-                    // The opposite direction may still be held down
-                    if (joystick.opposite && this.pressed.has(joystick.opposite)) core._triggerJoystick(port, joystickKeys[joystick.opposite].press);
-                };
-
-            case controllers.paddles:
-                if (code !== 'Space') return () => { };             // See turnPaddle()
-                core._pressPaddle(port, 0, 1);
-                return () => core._pressPaddle(port, 0, 0);
-        }
+    // Called if a key of a key set is pressed or released
+    private triggerStick(port: 0 | 1, action: StickAction, down: boolean) {
+        if (this.controller(port) === controllers.joystick) this.core._triggerJoystick(port, stickActions[action][down ? 'press' : 'release']);
+        else if (action === 'fire') this.core._pressPaddle(port, 0, down ? 1 : 0);          // The directions are used by turnPaddles()
     }
 
     private controller(port: 0 | 1) { return this.config[`PORT.DEVICE:${port}`]; }
 
-    // Turns the knob while a cursor key is held down. It takes about a second from one end to the other.
-    private turnPaddle(duration: number) {
-
-        const port = this.ports.indexOf('keys') as 0 | 1;
-        if (port < 0 || this.controller(port) !== controllers.paddles || this.paused) return;
-        const direction = Number(this.pressed.has('ArrowRight')) - Number(this.pressed.has('ArrowLeft'));
-        if (direction) this.core._movePaddle(port, 0, direction * 0.0018 * Math.min(duration, 100));
+    // Turns the knobs while a key is held down. It takes about a second from one end to the other.
+    private turnPaddles(duration: number) {
+        if (this.paused) return;
+        for (const port of [0, 1] as const) {
+            const direction = Number(this.sticks.isHeld(port, 'right')) - Number(this.sticks.isHeld(port, 'left'));
+            if (direction && this.controller(port) === controllers.paddles) this.core._movePaddle(port, 0, direction * 0.0018 * Math.min(duration, 100));
+        }
     }
 
     // Browsers don't report the release of a key while another window is active
     releaseKeys() {
         if (!this.loaded) return;
         this.stick.release();
+        this.sticks.releaseAll();
         for (const [code, release] of [...this.pressed]) {
             this.pressed.delete(code);
             release();

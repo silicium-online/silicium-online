@@ -16,7 +16,8 @@ import { encode } from '../hub/rvm';
 import { romLibrary, type RomInfo } from '../hub/roms.svelte';
 import { aros, isBundled, type BundledRom } from './roms';
 import { visibleArea, type Viewport } from './cutout';
-import { amigaKeys, joystickKeys, mouseButtons } from './keys';
+import { amigaKeys, mouseButtons, stickActions } from './keys';
+import { KeySticks } from '../emulator/key-sets.svelte';
 import type { Device } from '../emulator/ports';
 
 export type Disk = { name: string, data: Uint8Array };
@@ -95,7 +96,8 @@ export class Amiga {
     private hardDriveMask = 0;
     private lastTick = 0;
     private pressed = new Set<string>();
-    private stick = new TouchStick(joystickKeys, (action) => this.core._triggerJoystick(this.ports.indexOf('touch'), action));
+    private sticks = new KeySticks((port, action, down) => this.core._triggerJoystick(port, stickActions[action][down ? 'press' : 'release']));
+    private stick = new TouchStick(stickActions, (action) => this.core._triggerJoystick(this.ports.indexOf('touch'), action));
     private ready: Promise<void> = Promise.resolve();
     private frame = 0;
     private timer = 0;
@@ -242,6 +244,7 @@ export class Amiga {
         this.machine = undefined;
         this.ports = ['mouse', defaultJoystick()];
         this.pressed.clear();
+        this.sticks.clear();
         this.shell.reset();
         this.insertions = undefined;
     }
@@ -887,28 +890,14 @@ export class Amiga {
 
         if (!this.poweredOn) return false;
 
+        if (down ? this.sticks.press(code, this.ports) : this.sticks.release(code)) return true;
+
         // Ignore keys that are not pressed
         if (!down && !this.pressed.has(code)) return false;
 
-        const joystick = joystickKeys[code];
         const amigaKey = amigaKeys[code];
-        const port = this.ports.indexOf('keys');
-
-        if (down) this.pressed.add(code); else this.pressed.delete(code);
-
-        if (joystick && port >= 0) {
-
-            this.core._triggerJoystick(port, down ? joystick.press : joystick.release);
-
-            // The opposite direction may still be held down
-            if (!down && code !== 'Space') {
-                for (const [other, action] of Object.entries(joystickKeys)) {
-                    if (action.release === joystick.release && this.pressed.has(other)) this.core._triggerJoystick(port, action.press);
-                }
-            }
-            return true;
-        }
         if (amigaKey === undefined) return false;
+        if (down) this.pressed.add(code); else this.pressed.delete(code);
         this.pressKey(amigaKey, down);
         return true;
     }
@@ -934,11 +923,8 @@ export class Amiga {
     releaseKeys() {
         if (!this.loaded) return;
         this.stick.release();
-        const port = this.ports.indexOf('keys');
-        for (const code of this.pressed) {
-            if (port >= 0 && joystickKeys[code]) this.core._triggerJoystick(port, joystickKeys[code].release);
-            else if (code in amigaKeys) this.core._key(amigaKeys[code], 0);
-        }
+        this.sticks.releaseAll();
+        for (const code of this.pressed) this.core._key(amigaKeys[code], 0);
         this.pressed.clear();
     }
 

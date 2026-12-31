@@ -1,3 +1,5 @@
+import type { StickActions } from '../emulator/touch-stick';
+
 // Assigns the keys of the browser to the keys of the Amiga (as in vAmiga.net)
 export const amigaKeys: Record<string, number> = {
     Escape: 0x45, F1: 0x50, F2: 0x51, F3: 0x52, F4: 0x53, F5: 0x54, F6: 0x55, F7: 0x56, F8: 0x57, F9: 0x58,
@@ -16,14 +18,13 @@ export const amigaKeys: Record<string, number> = {
     NumpadEnter: 0x43, Numpad0: 0x0f, NumpadDecimal: 0x3c,
 };
 
-// The actions of a joystick that is controlled by the cursor keys and the space bar
-// (up, down, left, right, fire; see JoystickTypes.h)
-export const joystickKeys: Record<string, { press: number, release: number }> = {
-    ArrowUp: { press: 0, release: 11 },
-    ArrowDown: { press: 1, release: 11 },
-    ArrowLeft: { press: 2, release: 10 },
-    ArrowRight: { press: 3, release: 10 },
-    Space: { press: 4, release: 13 }
+// The actions of a joystick (see JoystickTypes.h)
+export const stickActions: StickActions = {
+    up: { press: 0, release: 11 },
+    down: { press: 1, release: 11 },
+    left: { press: 2, release: 10 },
+    right: { press: 3, release: 10 },
+    fire: { press: 4, release: 13 }
 };
 
 // The actions of the left, middle, and right mouse button

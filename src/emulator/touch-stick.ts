@@ -1,6 +1,9 @@
 // The on-screen joystick (see SiTouchJoystick.svelte)
 
-type Actions = Record<string, { press: number, release: number }>;
+import type { StickAction } from '../preferences.svelte';
+
+// The numbers of the actions in the core
+export type StickActions = Record<StickAction, { press: number, release: number }>;
 
 // Devices without a mouse or a trackpad most likely have no keyboard either. They start with the on-screen joystick.
 export const defaultJoystick = () => matchMedia('(hover: none) and (pointer: coarse)').matches ? 'touch' : 'keys';
@@ -12,20 +15,19 @@ export class TouchStick {
     private y = 0;
     private fire = false;
 
-    // The actions are the ones of the cursor keys and the space bar
-    constructor(private actions: Actions, private trigger: (action: number) => void) { }
+    constructor(private actions: StickActions, private trigger: (action: number) => void) { }
 
     // Both values are -1, 0, or 1
     move(x: number, y: number) {
-        const { ArrowLeft, ArrowRight, ArrowUp, ArrowDown } = this.actions;
-        if (x !== this.x) this.trigger(x < 0 ? ArrowLeft.press : x > 0 ? ArrowRight.press : ArrowLeft.release);
-        if (y !== this.y) this.trigger(y < 0 ? ArrowUp.press : y > 0 ? ArrowDown.press : ArrowUp.release);
+        const { left, right, up, down } = this.actions;
+        if (x !== this.x) this.trigger(x < 0 ? left.press : x > 0 ? right.press : left.release);
+        if (y !== this.y) this.trigger(y < 0 ? up.press : y > 0 ? down.press : up.release);
         this.x = x;
         this.y = y;
     }
 
     press(down: boolean) {
-        if (down !== this.fire) this.trigger(down ? this.actions.Space.press : this.actions.Space.release);
+        if (down !== this.fire) this.trigger(down ? this.actions.fire.press : this.actions.fire.release);
         this.fire = down;
     }
 
