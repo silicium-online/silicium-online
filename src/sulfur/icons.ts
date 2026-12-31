@@ -57,6 +57,7 @@ export const icons = {
     'squares-four': '\ue464',
     'file-arrow-down': '\ue232',
     'terminal-window': '\ueae8',
+    'game-controller': '\ue26e',
 };
 
 export type Icon = keyof typeof icons;

@@ -42,6 +42,7 @@
     $effect(() => { if (actions.request) router.stay(); });
 
     const dialogOpen = $derived(!!actions.request || !!amiga.error || actions.showAbout || actions.showSettings || hub.showSettings);
+    $effect(() => { amiga.ignoresPads = dialogOpen; });
 
     function onkey(e: KeyboardEvent, down: boolean) {
 

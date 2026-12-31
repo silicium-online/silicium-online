@@ -17,7 +17,7 @@ import { c64Keys, mouseButtons, positionalKeys, specialKeys, stickActions } from
 import { noRoms, romSlots, type RomSlot } from './roms';
 import { loadRomsFirst, mediaFormat, storeSettings } from './workspace';
 import { preferences } from '../preferences.svelte';
-import { KeySticks } from '../emulator/key-sets.svelte';
+import { Sticks } from '../emulator/key-sets.svelte';
 import type { Device } from '../emulator/ports';
 
 export type Drive = {
@@ -90,6 +90,7 @@ export class C64 {
     error = $state('');
 
     suspended = false;                      // The user visits the hub
+    ignoresPads = false;                    // A dialog is open
     shell = new RetroShell(() => this.commandExecuted());
 
     private continues = false;              // The machine was not paused at this moment
@@ -99,7 +100,7 @@ export class C64 {
     private canvas!: HTMLCanvasElement;
     private lastTick = 0;
     private pressed = new Map<string, readonly number[]>();         // The keys that are held down, and the ones of the C64 (positional mapping only)
-    private sticks = new KeySticks((port, action, down) => this.core._triggerJoystick(port, stickActions[action][down ? 'press' : 'release']));
+    private sticks = new Sticks((port, action, down) => this.core._triggerJoystick(port, stickActions[action][down ? 'press' : 'release']));
     private stick = new TouchStick(stickActions, (action) => this.core._triggerJoystick(this.ports.indexOf('touch'), action));
     private typed = '';                     // The key that is held down on the C64's keyboard
     private ready: Promise<void> = Promise.resolve();
@@ -286,6 +287,7 @@ export class C64 {
         this.frame = requestAnimationFrame(this.tick);
         this.measureRefreshRate(now - this.lastTick);
         this.lastTick = now;
+        if (this.loaded) this.sticks.updatePads(this.ports, this.poweredOn && !this.ignoresPads && document.hasFocus());
         this.updateKeys();
         this.shell.update();
         if (this.poweredOn && !this.pending || this.showsNoise) this.video.draw();

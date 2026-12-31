@@ -47,6 +47,7 @@
     });
 
     const dialogOpen = $derived(!!actions.request || !!c64.error || actions.showAbout || actions.showSettings || hub.showSettings);
+    $effect(() => { c64.ignoresPads = dialogOpen; });
 
     function onkey(e: KeyboardEvent, down: boolean) {
 

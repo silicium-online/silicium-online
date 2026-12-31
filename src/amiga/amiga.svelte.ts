@@ -17,7 +17,7 @@ import { romLibrary, type RomInfo } from '../hub/roms.svelte';
 import { aros, isBundled, type BundledRom } from './roms';
 import { visibleArea, type Viewport } from './cutout';
 import { amigaKeys, mouseButtons, stickActions } from './keys';
-import { KeySticks } from '../emulator/key-sets.svelte';
+import { Sticks } from '../emulator/key-sets.svelte';
 import type { Device } from '../emulator/ports';
 
 export type Disk = { name: string, data: Uint8Array };
@@ -84,6 +84,7 @@ export class Amiga {
     error = $state('');
 
     suspended = false;                      // The user visits the hub
+    ignoresPads = false;                    // A dialog is open
     shell = new RetroShell(() => this.commandExecuted());
 
     private continues = false;              // The machine was not paused at this moment
@@ -96,7 +97,7 @@ export class Amiga {
     private hardDriveMask = 0;
     private lastTick = 0;
     private pressed = new Set<string>();
-    private sticks = new KeySticks((port, action, down) => this.core._triggerJoystick(port, stickActions[action][down ? 'press' : 'release']));
+    private sticks = new Sticks((port, action, down) => this.core._triggerJoystick(port, stickActions[action][down ? 'press' : 'release']));
     private stick = new TouchStick(stickActions, (action) => this.core._triggerJoystick(this.ports.indexOf('touch'), action));
     private ready: Promise<void> = Promise.resolve();
     private frame = 0;
@@ -289,6 +290,7 @@ export class Amiga {
         this.frame = requestAnimationFrame(this.tick);
         this.measureRefreshRate(now - this.lastTick);
         this.lastTick = now;
+        if (this.loaded) this.sticks.updatePads(this.ports, this.poweredOn && !this.ignoresPads && document.hasFocus());
         this.updateKeys();
         this.shell.update();
         if (this.poweredOn && !this.pending || this.showsNoise) this.video.draw();

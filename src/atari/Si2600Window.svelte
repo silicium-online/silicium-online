@@ -40,6 +40,7 @@
     $effect(() => { if (actions.request) router.stay(); });
 
     const dialogOpen = $derived(!!actions.request || !!atari.error || actions.showAbout || actions.showSettings || hub.showSettings);
+    $effect(() => { atari.ignoresPads = dialogOpen; });
 
     function onkey(e: KeyboardEvent, down: boolean) {
 

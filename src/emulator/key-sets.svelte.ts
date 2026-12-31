@@ -1,6 +1,7 @@
-// Joysticks that are operated with the keyboard. The user selects the keys in the settings of the hub (see ControlsPrefs.svelte).
+// Joysticks that are operated with the keyboard or a game pad. The user selects the keys in the settings of the hub (see ControlsPrefs.svelte).
 
 import { preferences, type KeySet, type StickAction } from '../preferences.svelte';
+import { gamepads } from './gamepads.svelte';
 import type { Device } from './ports';
 
 type Port = 0 | 1;
@@ -65,8 +66,12 @@ export function assignKey(set: KeySet, nr: number, { code, key }: KeyboardEvent)
 // Joysticks
 //
 
-export class KeySticks {
+// Returns nothing if the device is no game pad
+export const padIndex = (device: Device) => device.startsWith('pad') ? Number(device.slice(3)) : undefined;
 
+export class Sticks {
+
+    // The keys that are held down. The buttons of a game pad have names like 'pad0-fire'.
     private held = new Map<string, { port: Port, action: StickAction }>();
 
     constructor(private trigger: (port: Port, action: StickAction, down: boolean) => void) { }
@@ -78,12 +83,28 @@ export class KeySticks {
             if (device !== 'keys' && device !== 'keys2') continue;
             const nr = preferences.controls[device].findIndex((item) => item.code === code);
             if (nr < 0) continue;
-            const { action } = stickActions[nr];
-            this.held.set(code, { port, action });
-            this.trigger(port, action, true);
+            this.hold(code, port, stickActions[nr].action);
             return true;
         }
         return false;
+    }
+
+    private hold(code: string, port: Port, action: StickAction) {
+        this.held.set(code, { port, action });
+        this.trigger(port, action, true);
+    }
+
+    // Game pads don't send events, so this function is called once per screen refresh
+    updatePads(ports: Device[], enabled: boolean) {
+
+        const pressed = new Map<string, { port: Port, action: StickAction }>();
+        if (enabled) for (const port of [0, 1] as const) {
+            const device = ports[port];
+            const nr = padIndex(device);
+            if (nr !== undefined) for (const action of gamepads.read(nr)) pressed.set(`${device}-${action}`, { port, action });
+        }
+        for (const code of [...this.held.keys()]) if (code.startsWith('pad') && !pressed.has(code)) this.release(code);
+        for (const [code, { port, action }] of pressed) if (!this.held.has(code)) this.hold(code, port, action);
     }
 
     // Returns false if the key has not been pressed

@@ -14,7 +14,7 @@ import { visibleArea } from './cutout';
 import { buttonKeys, fire, keypadKeys, stickActions, switches, switchKeys } from './keys';
 import { changedSetup, mediaFormat, storeSetup, type Setup } from './workspace';
 import type { StickAction } from '../preferences.svelte';
-import { KeySticks } from '../emulator/key-sets.svelte';
+import { Sticks } from '../emulator/key-sets.svelte';
 import type { Device } from '../emulator/ports';
 
 // The device of the user that operates a controller
@@ -73,6 +73,7 @@ export class Atari {
     error = $state('');
 
     suspended = false;                      // The user visits the hub
+    ignoresPads = false;                    // A dialog is open
     shell = new RetroShell(() => this.commandExecuted());
 
     private continues = false;              // The machine was not paused at this moment
@@ -82,7 +83,7 @@ export class Atari {
     private canvas!: HTMLCanvasElement;
     private lastTick = 0;
     private pressed = new Map<string, () => void>();        // The keys that are held down, and how to release them
-    private sticks = new KeySticks((port, action, down) => this.triggerStick(port, action, down));
+    private sticks = new Sticks((port, action, down) => this.triggerStick(port, action, down));
     private stick = new TouchStick(stickActions, (action) => this.triggerTouch(action));
     private ready: Promise<void> = Promise.resolve();
     private frame = 0;
@@ -257,6 +258,7 @@ export class Atari {
         const duration = now - this.lastTick;
         this.measureRefreshRate(duration);
         this.lastTick = now;
+        if (this.loaded) this.sticks.updatePads(this.usablePorts, this.poweredOn && !this.ignoresPads && document.hasFocus());
         this.turnPaddles(duration);
         this.shell.update();
         if (this.poweredOn && !this.pending || this.showsNoise) this.video.draw();
@@ -716,11 +718,7 @@ export class Atari {
     key({ code }: KeyboardEvent, down: boolean) {
 
         if (!this.poweredOn) return false;
-
-        // Only joysticks and paddles can be operated this way
-        const ports = this.ports.map((device, port) =>
-            [controllers.joystick, controllers.paddles].includes(this.controller(port as 0 | 1)) ? device : 'none');
-        if (down ? this.sticks.press(code, ports) : this.sticks.release(code)) return true;
+        if (down ? this.sticks.press(code, this.usablePorts) : this.sticks.release(code)) return true;
 
         if (down) {
             const release = this.press(code);
@@ -757,10 +755,15 @@ export class Atari {
         }
     }
 
-    // Called if a key of a key set is pressed or released
+    // Called if a key of a key set or a button of a game pad is pressed or released
     private triggerStick(port: 0 | 1, action: StickAction, down: boolean) {
         if (this.controller(port) === controllers.joystick) this.core._triggerJoystick(port, stickActions[action][down ? 'press' : 'release']);
         else if (action === 'fire') this.core._pressPaddle(port, 0, down ? 1 : 0);          // The directions are used by turnPaddles()
+    }
+
+    // Only joysticks and paddles can be operated with a key set or a game pad
+    private get usablePorts() {
+        return this.ports.map((device, port) => [controllers.joystick, controllers.paddles].includes(this.controller(port as 0 | 1)) ? device : 'none');
     }
 
     private controller(port: 0 | 1) { return this.config[`PORT.DEVICE:${port}`]; }
