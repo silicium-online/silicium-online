@@ -20,9 +20,9 @@
                         items={[{ text: 'System Default', value: 'system' }, { text: 'Classic', value: 'classic' }, { text: 'Futuristic', value: 'futuristic' }]} />
         </SuSettingsSection>
         <SuSettingsSection header="CHROME">
-            <SuHelp text={'What is shown at the top of the page. "Icons" shows the toolbar, and "Menus" shows the menu bar. "Combined" adds a button that switches between both.'}>
+            <SuHelp text={'"Standard" shows the menu bar and the toolbar together at all times. "Compact" shows only one row at a time and lets you switch between them with a button embedded in the row, saving vertical space.'}>
                 <SuComboBox label="Controls" class="flex-1" value={values.controls} onselect={(controls) => preferences.set('appearance', { controls })}
-                            items={[{ text: 'Icons', value: 'icons' }, { text: 'Menus', value: 'menus' }, { text: 'Combined', value: 'combined' }]} />
+                            items={[{ text: 'Standard', value: 'standard' }, { text: 'Compact', value: 'compact' }]} />
             </SuHelp>
             <SuHelp text={'The look of the toolbar in the hub and in the emulators. "Small icons" shows flat icons. "Large buttons" shows each icon on a button with a frame.'}>
                 <SuComboBox label="Toolbar" class="flex-1" value={values.toolbar} onselect={(toolbar) => preferences.set('appearance', { toolbar })}

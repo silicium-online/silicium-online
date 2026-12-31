@@ -18,7 +18,7 @@ class Layout {
     private sidebar = $state<boolean>();            // Undefined, if the user has not decided yet
     private readonly startsInHub = isHub(location.hash);
 
-    showsMenu = $state(false);                      // Selects the menus if they share the header with the icons
+    showsMenu = $state(false);                      // Selects the menus if they share a row with the toolbar
 
     constructor() {
 

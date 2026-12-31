@@ -15,7 +15,7 @@ const settings = {
         font: ['system', 'classic', 'futuristic'],
         resizing: ['letterbox', 'stretch', 'crop'],
         statusBar: ['windows', 'always', 'never'],
-        controls: ['combined', 'icons', 'menus'],
+        controls: ['standard', 'compact'],
         toolbar: ['large', 'small']
     },
     emulator: {
