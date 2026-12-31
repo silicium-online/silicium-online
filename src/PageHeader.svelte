@@ -29,7 +29,7 @@
         {/if}
         <div class="flex {compact ? 'small:min-h-8 min-h-11.5' : 'small:mt-0 -mt-1'}">
             <!-- Belongs to the sidebar. On a phone, the sidebar is located below the header, and the row isn't divided. -->
-            <div class="flex shrink-0 small:py-1 items-center py-2 pl-2 {layout.showSidebar ? 'sm:w-64' : ''}">
+            <div class="flex shrink-0 small:py-1 items-center py-2 pl-2 {layout.showSidebar ? 'sm:w-64 sm:pr-2' : ''}">
                 <SuBarGroup>
                     {#if layout.isPhone && running.isVisible}
                         <SuBarButton symbol="house" text="Back to the Hub" onclick={() => layout.showHub()} />
@@ -38,7 +38,7 @@
                     {/if}
                 </SuBarGroup>
                 {#if layout.showSidebar}
-                    <div class="small:ml-0 small:gap-0 ml-1 flex gap-1">
+                    <div class="small:ml-0 small:gap-0 ml-1 flex flex-1 justify-between gap-1">
                         <SuBarGroup><SuBarButton symbol="info" text="Info" enabled={actions.canShowInfo} checked={actions.showInfo && actions.canShowInfo}
                                                  onclick={() => actions.showInfo = !actions.showInfo} /></SuBarGroup>
                         <SuBarGroup><SuBarButton symbol="gear" text="Settings" onclick={() => actions.showSettings = true} /></SuBarGroup>

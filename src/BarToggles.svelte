@@ -19,9 +19,9 @@
     const statusButton = { symbol: 'sidebar-simple', text: 'Status Bar', angle: -90, onclick: () => actions.toggleStatusBar() } as const;
     const fullscreenButton = $derived({ symbol: fullscreen ? 'corners-in' : 'corners-out', text: 'Full Screen', angle: 0, onclick: () => actions.toggleFullscreen() } as const);
     const buttons = $derived([
-        ...layout.isPhone ? [] : [toolbarButton, statusButton],
         ...document.fullscreenEnabled ? [fullscreenButton] : [],            // Not available on an iPhone
-        ...layout.isPhone ? [toolbarButton] : []
+        toolbarButton,
+        ...layout.isPhone ? [] : [statusButton]
     ]);
 
     // The floating buttons disappear if the mouse isn't moved. On a touch screen, they are always visible, but faint.
