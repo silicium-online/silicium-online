@@ -1,7 +1,8 @@
-<!-- The screen of an emulator. It has a ratio of 4:3, unless it is stretched (see CanvasWrapper.qml). -->
+<!-- The screen of an emulator (see CanvasWrapper.qml) -->
 <script lang="ts">
     import { onMount, untrack } from 'svelte';
     import { preferences } from '../preferences.svelte';
+    import { screenSize } from './screen-size';
     import { TouchMouse } from './touch-mouse';
 
     let { mouseCaptured, touchable = false, onopen, onclose, onresize, oncapture, oncapturechange, onmousebutton, onmousemove }: {
@@ -20,12 +21,7 @@
     let canvas: HTMLCanvasElement;
     let available = $state.raw([0, 0]);
 
-    const [width, height] = $derived.by(() => {
-        const [w, h] = available;
-        if (preferences.appearance.resizing === 'stretch') return [w, h];
-        const width = Math.floor((preferences.appearance.resizing === 'crop' ? Math.max : Math.min)(w, h * 4 / 3));
-        return [width, Math.floor(width * 3 / 4)];
-    });
+    const [width, height] = $derived(screenSize(available[0], available[1]));
 
     onMount(() => {
 

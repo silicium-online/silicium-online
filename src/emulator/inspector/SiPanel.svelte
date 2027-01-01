@@ -7,7 +7,10 @@
     import { takeFocus } from './focus';
     import { useInspector } from './panels';
 
-    let { name, cell, controls, children }: { name: PanelName, cell?: number, controls?: Snippet, children?: Snippet } = $props();
+    let { name, cell, fills = false, controls, children }: {
+        name: PanelName, cell?: number, controls?: Snippet, children?: Snippet,
+        fills?: boolean                                     // No margins
+    } = $props();
     const inspector = useInspector();
 </script>
 
@@ -15,5 +18,5 @@
 <section data-inspector aria-label={inspector().panels.find(({ value }) => value === name)?.text ?? 'None'} tabindex="-1" onmousedown={takeFocus}
          onfocusin={() => inspector().emulator.releaseKeys()} class="bg-background text-primary flex h-full flex-col outline-none">
     <SiPanelHeader {name} {cell} {controls} />
-    <div class="min-h-0 flex-1 overflow-auto px-2 pb-2">{@render children?.()}</div>
+    <div class="min-h-0 flex-1 overflow-auto {fills ? '' : 'px-2 pb-2'}">{@render children?.()}</div>
 </section>
