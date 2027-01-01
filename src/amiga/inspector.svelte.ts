@@ -7,6 +7,7 @@ import type { Position } from '../emulator/inspector/debugger';
 import type { AmigaCore } from './core';
 
 export type Instruction = { address: number, breakpoint: number, words: string, text: string };     // 0 = no breakpoint, 1 = enabled, 2 = disabled
+export type CopperInstruction = { address: number, breakpoint: number, illegal: boolean, text: string };
 export type Recorded = { address: number, flags: string, text: string };
 export type Guard = { address: number, enabled: boolean };
 
@@ -16,7 +17,8 @@ const windowSize = 256;
 // The list of the memory panel contains one megabyte. Browsers can't handle a list that contains all 16.
 export const sectionSize = 0x100000;
 
-type Panel = 'cpu' | 'trace' | 'memory' | 'cia' | 'agnus' | 'denise' | 'colors' | 'sprites' | 'paula';          // The ones that need data of their own
+// The panels that need data of their own
+type Panel = 'cpu' | 'trace' | 'memory' | 'cia' | 'agnus' | 'denise' | 'colors' | 'sprites' | 'paula' | 'copper' | 'blitter' | 'minterms' | 'ports';
 
 // The order of the values is the one of getCpu, getCia, and the other functions in bridge/amiga.cpp
 const readCpu = ({ next, flag, list }: Values) => ({
@@ -50,6 +52,22 @@ const readPaula = ({ next, list }: Values) => ({
     fifoCount: next(), fifo: list(6), channels: times(4, () => ({ registers: list(4), state: next() }))
 });
 
+const readCopper = ({ next, flag, list }: Values) => ({
+    pc: next(), locations: list(2), instructions: list(2), danger: flag(), lists: times(2, () => ({ start: next(), end: next() }))
+});
+
+const readBlitter = ({ next, flag }: Values) => ({
+    bltcon0: next(), bltcon1: next(), shiftA: next(), shiftB: next(),
+    a: { hold: next(), old: next(), new: next() }, b: { hold: next(), old: next(), new: next() }, c: next(), d: next(),
+    firstMask: next(), lastMask: next(), barrelA: { input: next(), output: next() }, barrelB: { input: next(), output: next() }, fill: { input: next(), output: next() },
+    busy: flag(), zero: flag(), firstWord: flag(), lastWord: flag()
+});
+
+const readPorts = ({ next, flag, list }: Values) => ({
+    potgo: next(), potgor: next(), control: times(2, () => ({ joydat: next(), potdat: next(), m0v: flag(), m1v: flag(), m0h: flag(), m1h: flag() })),
+    serper: next(), baudRate: next(), receive: list(2), transmit: list(2), lines: times(7, flag)
+});
+
 // Converts a color register, which has four bits per channel
 export const toCss = (value: number) => '#' + (value & 0xFFF).toString(16).padStart(3, '0').replace(/./g, '$&$&');
 
@@ -80,6 +98,16 @@ export class Inspector {
     denise = $state.raw(readDenise(noValues(223)));
     spriteData = $state.raw(new Uint32Array());     // The lines of the selected sprite. Each one consists of both data registers.
     paula = $state.raw(readPaula(noValues(35)));
+    copper = $state.raw(readCopper(noValues(10)));
+    copperList = $state.raw<CopperInstruction[]>([]);
+    copperBreakpoints = $state.raw<Guard[]>([]);
+    copperTarget = $state.raw({ address: -1 });     // The instruction the Copper list should show (see target)
+    selectedCopperList = $state(0);
+    symbolic = $state(true);                        // Copper instructions are shown as text instead of numbers
+    extraRows = $state([0, 0]);                     // The number of instructions shown behind the end of the Copper lists
+    blitter = $state.raw(readBlitter(noValues(24)));
+    ports = $state.raw(readPorts(noValues(27)));
+    serial = $state(['', '']);                      // The text that was sent and received
     selectedCia = $state(0);
     selectedSprite = $state(0);
 
@@ -92,6 +120,7 @@ export class Inspector {
     private lastUpdate = 0;
     private start = 0;                      // The address of the first disassembled instruction
     private lastPc = -1;
+    private lastCopperPc = -1;
     private texts = new Map<string, string>();
 
     open(core: AmigaCore) {
@@ -148,18 +177,27 @@ export class Inspector {
         if (['denise', 'colors', 'sprites'].some((panel) => this.watched.has(panel as Panel))) this.denise = readDenise(values(core._getDenise(this.selectedSprite), 223));
         if (this.watched.has('sprites')) this.refreshSprite(core);
         if (this.watched.has('paula')) this.paula = readPaula(values(core._getPaula(), 35));
+        if (this.watched.has('copper')) {
+            this.copper = readCopper(values(core._getCopper(), 10));
+            this.refreshCopperList(core);
+        }
+        if (this.watched.has('blitter') || this.watched.has('minterms')) this.blitter = readBlitter(values(core._getBlitter(), 24));
+        if (this.watched.has('ports')) {
+            this.ports = readPorts(values(core._getPorts(), 27));
+            this.refreshSerial(core);
+        }
         if (this.watched.has('trace')) {
             const trace = this.read('trace', core._getTrace(this.numbers));
             if (trace) this.trace = trace.map(([address, flags, text]) => ({ address: parseInt(address, 16), flags, text }));
         }
-        for (const [i, name] of (['breakpoints', 'watchpoints'] as const).entries()) {
+        for (const [i, name] of (['breakpoints', 'watchpoints', 'copperBreakpoints'] as const).entries()) {
             const guards = this.read(name, core._getGuards(i));
             if (guards) this[name] = guards.map(([address, enabled]) => ({ address: Number(address), enabled: enabled === '1' }));
         }
     }
 
-    // Selects a chip or a sprite
-    select(values: Partial<Pick<Inspector, 'selectedCia' | 'selectedSprite'>>) {
+    // Selects a chip, a sprite, or a Copper list
+    select(values: Partial<Pick<Inspector, 'selectedCia' | 'selectedSprite' | 'selectedCopperList' | 'symbolic'>>) {
         Object.assign(this, values);
         this.refresh();
     }
@@ -170,6 +208,51 @@ export class Inspector {
         const lines = core.HEAP32[ptr];
         const data = new Uint32Array(core.HEAP32.slice(ptr + 1, ptr + 1 + lines));
         if (data.join() !== this.spriteData.join()) this.spriteData = data;
+    }
+
+    private refreshCopperList(core: AmigaCore) {
+
+        const { pc, lists } = this.copper;
+        const { start } = lists[this.selectedCopperList];
+        const list = this.read('copper', core._getCopperList(start, this.copperLength + this.extraRows[this.selectedCopperList], this.symbolic ? 1 : 0, this.numbers));
+        if (list) this.copperList = list.map(([address, breakpoint, illegal, text]) => ({ address: Number(address), breakpoint: Number(breakpoint), illegal: illegal === '1', text }));
+
+        // Follow the Copper while the machine is paused. Otherwise, the list would scroll all the time.
+        if (this.paused && pc !== this.lastCopperPc) this.copperTarget = { address: pc };
+        this.lastCopperPc = this.paused ? pc : -1;
+    }
+
+    // The number of instructions in the selected Copper list
+    get copperLength() {
+        const { start, end } = this.copper.lists[this.selectedCopperList];
+        return Math.min(Math.max(0, (end - start) / 4), 500);
+    }
+
+    addCopperRows(count: number) {
+        const nr = this.selectedCopperList;
+        this.extraRows[nr] = Math.max(0, this.extraRows[nr] + count);
+        this.refresh();
+    }
+
+    // The list that contains the current instruction
+    get currentCopperList() { return this.copper.lists.findIndex(({ start, end }) => this.copper.pc >= start && this.copper.pc < end); }
+
+    goToCopperPc() {
+        const list = this.currentCopperList;
+        if (list < 0) return;
+        const address = this.copper.pc;
+        this.select({ selectedCopperList: list });
+        this.copperTarget = { address };
+    }
+
+    // The core only returns the new characters
+    private refreshSerial(core: AmigaCore) {
+        for (const i of [0, 1]) {
+            const text = core.UTF8ToString(core._readSerial(i));
+            if (!text) continue;
+            const all = this.serial[i] + text;
+            this.serial[i] = all.length > 8192 ? '...\n' + all.slice(-8000) : all;
+        }
     }
 
     // The core doesn't distinguish padded numbers (0 = hexadecimal, 1 = decimal)
@@ -263,20 +346,24 @@ export class Inspector {
 
     clearTrace() { this.change((core) => core._clearTrace()); }
 
-    // The first list contains the breakpoints, the second one the watchpoints
-    add(list: 0 | 1, address: number) { this.change((core) => core._addGuard(list, address)); }
-    move(list: 0 | 1, nr: number, address: number) { this.change((core) => core._moveGuard(list, nr, address)); }
-    toggle(list: 0 | 1, nr: number) { this.change((core) => core._toggleGuard(list, nr)); }
-    remove(list: 0 | 1, nr: number) { this.change((core) => core._removeGuard(list, nr)); }
+    // The lists are the breakpoints and the watchpoints of the CPU, and the breakpoints of the Copper
+    add(list: 0 | 1 | 2, address: number) { this.change((core) => core._addGuard(list, address)); }
+    move(list: 0 | 1 | 2, nr: number, address: number) { this.change((core) => core._moveGuard(list, nr, address)); }
+    toggle(list: 0 | 1 | 2, nr: number) { this.change((core) => core._toggleGuard(list, nr)); }
+    remove(list: 0 | 1 | 2, nr: number) { this.change((core) => core._removeGuard(list, nr)); }
 
     // Sets a breakpoint, or disables or enables it
-    cycleBreakpoint(address: number) {
-        const nr = this.breakpoints.findIndex((guard) => guard.address === address);
-        if (nr < 0) this.add(0, address); else this.toggle(0, nr);
+    cycleBreakpoint(address: number, list: 0 | 2 = 0) {
+        const nr = this.find(address, list);
+        if (nr < 0) this.add(list, address); else this.toggle(list, nr);
     }
 
-    toggleBreakpoint(address: number) {
-        const nr = this.breakpoints.findIndex((guard) => guard.address === address);
-        if (nr < 0) this.add(0, address); else this.remove(0, nr);
+    toggleBreakpoint(address: number, list: 0 | 2 = 0) {
+        const nr = this.find(address, list);
+        if (nr < 0) this.add(list, address); else this.remove(list, nr);
+    }
+
+    private find(address: number, list: 0 | 2) {
+        return (list ? this.copperBreakpoints : this.breakpoints).findIndex((guard) => guard.address === address);
     }
 }

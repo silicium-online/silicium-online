@@ -5,8 +5,8 @@
 
     type Guard = { address: number, enabled: boolean };
 
-    let { guards, digits = 4, onadd, onmove, ontoggle, onremove }: {
-        guards: Guard[], digits?: number, onadd: (address: number) => void, onmove: (nr: number, address: number) => void,
+    let { guards, digits = 4, placeholder = 'Enter Address...', onadd, onmove, ontoggle, onremove }: {
+        guards: Guard[], digits?: number, placeholder?: string, onadd: (address: number) => void, onmove: (nr: number, address: number) => void,
         ontoggle: (nr: number) => void, onremove: (nr: number) => void } = $props();
 </script>
 
@@ -21,6 +21,6 @@
         </div>
     {/each}
     <div class="flex items-center py-0.5 pr-6 pl-6.5">
-        <SiNumberField name="New Address" {digits} placeholder="Enter Address..." class="flex-1" onselect={onadd} />
+        <SiNumberField name="New Address" {digits} {placeholder} class="flex-1" onselect={onadd} />
     </div>
 </div>

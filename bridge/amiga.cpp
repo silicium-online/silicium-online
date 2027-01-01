@@ -977,24 +977,113 @@ EMSCRIPTEN_KEEPALIVE const double *getPaula()
     return result;
 }
 
-static GuardsAPI &guards(bool watch) { return watch ? emu->cpu.watchpoints : emu->cpu.breakpoints; }
+// Returns the state of the Copper: the program counter, both location registers, the instruction words, and the danger bit,
+// followed by the start and the end of both lists. The lists are only recorded while the inspector is open (track mode).
+EMSCRIPTEN_KEEPALIVE const double *getCopper()
+{
+    static double result[10];
+    guarded([] {
 
-// Returns the breakpoints or the watchpoints. The cells are the address and 1 if it is enabled.
-EMSCRIPTEN_KEEPALIVE const char *getGuards(bool watch)
+        const auto info = emu->isPaused() ? emu->agnus.copper.getInfo() : emu->agnus.copper.getCachedInfo();
+        double *p = result;
+        for (auto value : { info.coppc0, info.cop1lc, info.cop2lc, u32(info.cop1ins), u32(info.cop2ins), u32(info.cdang) }) *p++ = value;
+        for (auto value : { info.copList1Start, info.copList1End, info.copList2Start, info.copList2End }) *p++ = value;
+    });
+    return result;
+}
+
+// Disassembles Copper instructions. The cells are the address, the breakpoint (see getCode), 1 if the instruction is illegal,
+// and the instruction.
+EMSCRIPTEN_KEEPALIVE const char *getCopperList(double start, int count, bool symbolic, int numbers)
 {
     static std::string text;
     text.clear();
     guarded([&] {
-        for (isize i = 0; auto guard = guards(watch).guardNr(i); i++) text += std::format("{}\x1f{}\n", guard->addr, int(guard->enabled));
+
+        Suspended suspended;
+        auto &copper = emu->agnus.copper;
+        u32 addr = u32(start);
+        for (int i = 0; i < count; i++, addr += 4) {
+
+            auto guard = copper.breakpoints.guardAt(addr);
+            text += std::format("{}\x1f{}\x1f{}\x1f{}\n", addr, !guard ? 0 : guard->enabled ? 1 : 2, int(copper.isIllegalInstr(addr)),
+                                copper.disassemble(addr, symbolic, DasmNumbers(numbers)));
+        }
+    });
+    return text.c_str();
+}
+
+// Returns the state of the Blitter. See readBlitter in src/amiga/inspector.svelte.ts for the order.
+EMSCRIPTEN_KEEPALIVE const double *getBlitter()
+{
+    static double result[24];
+    guarded([] {
+
+        const auto info = emu->isPaused() ? emu->agnus.blitter.getInfo() : emu->agnus.blitter.getCachedInfo();
+        double *p = result;
+        for (auto value : { info.bltcon0, info.bltcon1, info.ash, info.bsh }) *p++ = value;
+        for (auto value : { info.ahold, info.aold, info.anew, info.bhold, info.bold, info.bnew, info.chold, info.dhold }) *p++ = value;
+        for (auto value : { info.bltafwm, info.bltalwm, info.barrelAin, info.barrelAout, info.barrelBin, info.barrelBout, info.fillIn, info.fillOut }) *p++ = value;
+        for (auto value : { info.bbusy, info.bzero, info.firstWord, info.lastWord }) *p++ = value;
+    });
+    return result;
+}
+
+// Returns the state of the ports: POTGO and POTGOR, JOYxDAT, POTxDAT, and the mouse signals of both control ports, SERPER,
+// the baud rate, the registers of the UART, and the lines of the serial port.
+EMSCRIPTEN_KEEPALIVE const double *getPorts()
+{
+    static double result[27];
+    guarded([] {
+
+        const bool paused = emu->isPaused();
+        const auto port1 = paused ? emu->controlPort1.getInfo() : emu->controlPort1.getCachedInfo();
+        const auto port2 = paused ? emu->controlPort2.getInfo() : emu->controlPort2.getCachedInfo();
+        const auto uart = paused ? emu->paula.uart.getInfo() : emu->paula.uart.getCachedInfo();
+        const auto serial = paused ? emu->serialPort.getInfo() : emu->serialPort.getCachedInfo();
+        double *p = result;
+        *p++ = port1.potgo;
+        *p++ = port1.potgor;
+        for (auto &port : { port1, port2 }) { *p++ = port.joydat; *p++ = port.potdat; *p++ = port.m0v; *p++ = port.m1v; *p++ = port.m0h; *p++ = port.m1h; }
+        *p++ = uart.serper;
+        *p++ = double(uart.baudRate);
+        for (auto value : { uart.receiveShiftReg, uart.receiveBuffer, uart.transmitShiftReg, uart.transmitBuffer }) *p++ = value;
+        for (auto value : { serial.txd, serial.rxd, serial.rts, serial.cts, serial.dsr, serial.cd, serial.dtr }) *p++ = value;
+    });
+    return result;
+}
+
+// Returns the characters that were sent or received by the serial port since the last call
+EMSCRIPTEN_KEEPALIVE const char *readSerial(bool incoming)
+{
+    static std::string text;
+    text.clear();
+    guarded([&] {
+        auto &port = emu->serialPort;
+        for (int c; (c = incoming ? port.readIncomingPrintableByte() : port.readOutgoingPrintableByte()) != -1; ) text += char(c);
+    });
+    return text.c_str();
+}
+
+// The CPU has breakpoints (0) and watchpoints (1), the Copper only has breakpoints (2)
+static GuardsAPI &guards(int list) { return list == 2 ? emu->agnus.copper.breakpoints : list == 1 ? emu->cpu.watchpoints : emu->cpu.breakpoints; }
+
+// Returns a list of breakpoints or watchpoints. The cells are the address and 1 if it is enabled.
+EMSCRIPTEN_KEEPALIVE const char *getGuards(int list)
+{
+    static std::string text;
+    text.clear();
+    guarded([&] {
+        for (isize i = 0; auto guard = guards(list).guardNr(i); i++) text += std::format("{}\x1f{}\n", guard->addr, int(guard->enabled));
     });
     return text.c_str();
 }
 
 // These functions fail if the address is already in use
-EMSCRIPTEN_KEEPALIVE bool addGuard(bool watch, double addr) { return guarded([&] { guards(watch).setAt(u32(addr)); }); }
-EMSCRIPTEN_KEEPALIVE bool moveGuard(bool watch, int nr, double addr) { return guarded([&] { guards(watch).moveTo(nr, u32(addr)); }); }
-EMSCRIPTEN_KEEPALIVE bool toggleGuard(bool watch, int nr) { return guarded([&] { guards(watch).toggle(nr); }); }
-EMSCRIPTEN_KEEPALIVE bool removeGuard(bool watch, int nr) { return guarded([&] { guards(watch).remove(nr); }); }
+EMSCRIPTEN_KEEPALIVE bool addGuard(int list, double addr) { return guarded([&] { guards(list).setAt(u32(addr)); }); }
+EMSCRIPTEN_KEEPALIVE bool moveGuard(int list, int nr, double addr) { return guarded([&] { guards(list).moveTo(nr, u32(addr)); }); }
+EMSCRIPTEN_KEEPALIVE bool toggleGuard(int list, int nr) { return guarded([&] { guards(list).toggle(nr); }); }
+EMSCRIPTEN_KEEPALIVE bool removeGuard(int list, int nr) { return guarded([&] { guards(list).remove(nr); }); }
 
 
 //

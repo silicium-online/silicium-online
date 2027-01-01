@@ -11,7 +11,7 @@ type KeyRule = { codes: readonly string[] };
 const keySet = (...codes: string[]): KeyRule => ({ codes: [...codes, '', '', '', '', '', ''] });       // The order of 'keyActions'
 
 // The panels of the inspector (see emulator/inspector/panels.ts)
-export type PanelName = 'screen' | 'cpu' | 'trace' | 'breakpoints' | 'memory' | 'cia' | 'vic' | 'sid' | 'agnus' | 'denise' | 'colors' | 'sprites' | 'paula' | 'events' | 'logic' | 'xray' | 'none';
+export type PanelName = 'screen' | 'cpu' | 'trace' | 'breakpoints' | 'memory' | 'cia' | 'vic' | 'sid' | 'agnus' | 'denise' | 'colors' | 'sprites' | 'paula' | 'copper' | 'blitter' | 'minterms' | 'ports' | 'events' | 'logic' | 'xray' | 'none';
 type PanelRule = { panels: readonly PanelName[], names: readonly PanelName[] };
 
 // The open panels in each layout, row by row
@@ -60,7 +60,7 @@ const settings = {
         splitY: { value: 500, min: 50, max: 950 },
         format: ['hex0', 'hex', 'dec0', 'dec']
     },
-    amigaPanels: arrangements('screen', 'cpu', 'trace', 'breakpoints', 'memory', 'cia', 'agnus', 'denise', 'colors', 'sprites', 'paula', 'none'),
+    amigaPanels: arrangements('screen', 'cpu', 'trace', 'breakpoints', 'memory', 'cia', 'agnus', 'denise', 'colors', 'sprites', 'paula', 'copper', 'blitter', 'minterms', 'ports', 'none'),
     c64Panels: arrangements('screen', 'cpu', 'trace', 'breakpoints', 'memory', 'cia', 'vic', 'sid', 'events', 'logic', 'xray', 'none')
 } as const;
 

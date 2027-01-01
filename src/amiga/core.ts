@@ -35,11 +35,16 @@ export interface AmigaCore extends Core {
     _getDenise(sprite: number): number;
     _getSpriteData(nr: number): number;
     _getPaula(): number;
-    _getGuards(watch: number): number;
-    _addGuard(watch: number, addr: number): number;
-    _moveGuard(watch: number, nr: number, addr: number): number;
-    _toggleGuard(watch: number, nr: number): number;
-    _removeGuard(watch: number, nr: number): number;
+    _getCopper(): number;
+    _getCopperList(start: number, count: number, symbolic: number, numbers: number): number;
+    _getBlitter(): number;
+    _getPorts(): number;
+    _readSerial(incoming: number): number;
+    _getGuards(list: number): number;
+    _addGuard(list: number, addr: number): number;
+    _moveGuard(list: number, nr: number, addr: number): number;
+    _toggleGuard(list: number, nr: number): number;
+    _removeGuard(list: number, nr: number): number;
 
     _getViewport(): number;
     _setRefreshRate(hz: number): void;

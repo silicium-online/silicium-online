@@ -28,6 +28,10 @@
     import SiAmColorsPanel from './inspector/SiAmColorsPanel.svelte';
     import SiAmSpritesPanel from './inspector/SiAmSpritesPanel.svelte';
     import SiAmPaulaPanel from './inspector/SiAmPaulaPanel.svelte';
+    import SiAmCopperPanel from './inspector/SiAmCopperPanel.svelte';
+    import SiAmBlitterPanel from './inspector/SiAmBlitterPanel.svelte';
+    import SiAmMintermsPanel from './inspector/SiAmMintermsPanel.svelte';
+    import SiAmPortsPanel from './inspector/SiAmPortsPanel.svelte';
     import type { InspectorProps } from '../emulator/inspector/panels';
     import { layout } from '../layout.svelte';
     import { preferences, type PanelName } from '../preferences.svelte';
@@ -62,7 +66,7 @@
     const panels: InspectorProps['panels'] = [
         { text: 'CPU', value: 'cpu' }, { text: 'Trace', value: 'trace' }, { text: 'Breakpoints', value: 'breakpoints' }, { text: 'Memory', value: 'memory' },
         { text: 'CIA', value: 'cia' }, { text: 'Agnus', value: 'agnus' }, { text: 'Denise', value: 'denise' }, { text: 'Colors', value: 'colors' }, { text: 'Sprites', value: 'sprites' },
-        { text: 'Paula', value: 'paula' }
+        { text: 'Paula', value: 'paula' }, { text: 'Copper', value: 'copper' }, { text: 'Blitter', value: 'blitter' }, { text: 'Minterms', value: 'minterms' }, { text: 'Ports', value: 'ports' }
     ];
     $effect(() => {
         if (!showsInspector) return;
@@ -110,7 +114,11 @@
     {:else if name === 'denise'}<SiAmDenisePanel />
     {:else if name === 'colors'}<SiAmColorsPanel />
     {:else if name === 'sprites'}<SiAmSpritesPanel />
-    {:else if name === 'paula'}<SiAmPaulaPanel />{/if}
+    {:else if name === 'paula'}<SiAmPaulaPanel />
+    {:else if name === 'copper'}<SiAmCopperPanel />
+    {:else if name === 'blitter'}<SiAmBlitterPanel />
+    {:else if name === 'minterms'}<SiAmMintermsPanel />
+    {:else if name === 'ports'}<SiAmPortsPanel />{/if}
 {/snippet}
 
 <svelte:window onkeydown={(e) => onkey(e, true)} onkeyup={(e) => onkey(e, false)} {onbeforeunload}
