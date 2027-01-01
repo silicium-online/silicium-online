@@ -19,7 +19,7 @@ const windowSize = 256;
 // The CPU can access 8 KB
 export const memorySize = 0x2000;
 
-type Panel = 'cpu' | 'trace' | 'memory' | 'pia' | 'tia' | 'events' | 'logic' | 'xray';  // The ones that need data of their own
+type Panel = 'registers' | 'cpu' | 'trace' | 'memory' | 'pia' | 'tia' | 'events' | 'logic' | 'xray';  // The ones that need data of their own
 
 const noCpu = () => ({ pc0: -1, pc: 0, sp: 0, a: 0, x: 0, y: 0, flags: 0, irq: 0, nmi: 0, rdy: false, jammed: false, isBusy: false });
 
@@ -154,7 +154,7 @@ export class Inspector {
         if (state < 0) { if (this.trap.enabled) this.trap = { ...this.trap, enabled: false }; }
         else this.trap = { enabled: !!state, line: next(), cycle: next() };
 
-        if (this.isWatched('cpu')) this.refreshCpu(core);
+        if (this.isWatched('registers') || this.isWatched('cpu')) this.refreshCpu(core);
         if (this.isWatched('memory')) this.refreshMemory(core);
         const values = (ptr: number, size: number) => new Values(core.HEAPF64.subarray(ptr >> 3, (ptr >> 3) + size));
         if (this.isWatched('pia')) this.pia = readPia(values(core._getPia(), 13));

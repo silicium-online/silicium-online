@@ -15,7 +15,7 @@ export type Guard = { address: number, enabled: boolean };
 // The number of disassembled instructions
 const windowSize = 256;
 
-type Panel = 'cpu' | 'trace' | 'memory' | 'cia' | 'vic' | 'sid' | 'events' | 'logic' | 'xray';  // The ones that need data of their own
+type Panel = 'registers' | 'cpu' | 'trace' | 'memory' | 'cia' | 'vic' | 'sid' | 'events' | 'logic' | 'xray';  // The ones that need data of their own
 
 const noCpu = () => ({
     pc0: -1, pc: 0, sp: 0, a: 0, x: 0, y: 0, port: 0, direction: 0, flags: 0, irq: 0, nmi: 0, rdy: false, jammed: false, isBusy: false
@@ -173,7 +173,7 @@ export class Inspector {
         if (state < 0) { if (this.trap.enabled) this.trap = { ...this.trap, enabled: false }; }
         else this.trap = { enabled: !!state, line: next(), cycle: next() };
 
-        if (this.watched.has('cpu')) this.refreshCpu(core);
+        if (this.watched.has('registers') || this.watched.has('cpu')) this.refreshCpu(core);
         if (this.watched.has('memory')) this.refreshMemory(core);
         const values = (ptr: number, size: number) => new Values(core.HEAPF64.subarray(ptr >> 3, (ptr >> 3) + size));
         if (this.watched.has('cia')) this.cia = readCia(values(core._getCia(this.selectedCia), 34));

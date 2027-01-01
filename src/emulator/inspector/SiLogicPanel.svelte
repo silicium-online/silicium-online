@@ -109,7 +109,7 @@
                     </div>
                 {/each}
             </div>
-            <div bind:this={view} bind:clientWidth={width} bind:clientHeight={height} onscroll={() => offset = view.scrollLeft}
+            <div bind:this={view} bind:clientWidth={width} bind:clientHeight={height} onscroll={(e) => offset = e.currentTarget.scrollLeft}
                  role="img" aria-label="Timing Diagram" {onpointermove} onpointerdown={onpointermove} onpointerleave={() => pointer = undefined}
                  class="bg-inset border-inset-border min-w-0 flex-1 overflow-x-scroll overflow-y-hidden rounded-su border">
                 <div class="h-full" style:width="{phases.length * columnWidth}px">

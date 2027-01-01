@@ -17,7 +17,8 @@
     import SiC64DropOverlay from './SiC64DropOverlay.svelte';
     import SiC64Keyboard from './keyboard/SiC64Keyboard.svelte';
     import SiC64ConfigWindow from './config/SiC64ConfigWindow.svelte';
-    import SiC64CPUPanel from './inspector/SiC64CPUPanel.svelte';
+    import SiC64RegistersPanel from './inspector/SiC64RegistersPanel.svelte';
+    import SiC64ProgramPanel from './inspector/SiC64ProgramPanel.svelte';
     import SiC64CIAPanel from './inspector/SiC64CIAPanel.svelte';
     import SiC64VICPanel from './inspector/SiC64VICPanel.svelte';
     import SiC64SIDPanel from './inspector/SiC64SIDPanel.svelte';
@@ -65,7 +66,8 @@
     // The emulator only collects data while the inspector is open
     const showsInspector = $derived(actions.showInspector && c64.loaded && !layout.isPhone);
     const panels: InspectorProps['panels'] = [
-        { text: 'CPU', value: 'cpu' }, { text: 'Trace', value: 'trace' }, { text: 'Breakpoints', value: 'breakpoints' }, { text: 'Memory', value: 'memory' },
+        { text: 'CPU (Registers)', value: 'registers' }, { text: 'CPU (Program)', value: 'cpu' },
+        { text: 'Trace', value: 'trace' }, { text: 'Breakpoints', value: 'breakpoints' }, { text: 'Memory', value: 'memory' },
         { text: 'CIA', value: 'cia' }, { text: 'VICII', value: 'vic' }, { text: 'SID', value: 'sid' },
         { text: 'Events', value: 'events' }, { text: 'Logic Analyzer', value: 'logic' }, { text: 'XRay', value: 'xray' }
     ];
@@ -106,7 +108,8 @@
 </script>
 
 {#snippet panel(name: PanelName)}
-    {#if name === 'cpu'}<SiC64CPUPanel />
+    {#if name === 'registers'}<SiC64RegistersPanel />
+    {:else if name === 'cpu'}<SiC64ProgramPanel />
     {:else if name === 'trace'}<SiC64TracePanel />
     {:else if name === 'breakpoints'}<SiC64BreakpointsPanel />
     {:else if name === 'memory'}<SiC64MemoryPanel />

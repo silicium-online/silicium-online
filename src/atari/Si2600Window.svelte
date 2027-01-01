@@ -16,7 +16,8 @@
     import Si2600Canvas from './Si2600Canvas.svelte';
     import Si2600DropOverlay from './Si2600DropOverlay.svelte';
     import Si2600ConfigWindow from './config/Si2600ConfigWindow.svelte';
-    import Si2600CPUPanel from './inspector/Si2600CPUPanel.svelte';
+    import Si2600RegistersPanel from './inspector/Si2600RegistersPanel.svelte';
+    import Si2600ProgramPanel from './inspector/Si2600ProgramPanel.svelte';
     import Si2600TracePanel from './inspector/Si2600TracePanel.svelte';
     import Si2600BreakpointsPanel from './inspector/Si2600BreakpointsPanel.svelte';
     import Si2600MemoryPanel from './inspector/Si2600MemoryPanel.svelte';
@@ -60,7 +61,8 @@
     // The emulator only collects data while the inspector is open
     const showsInspector = $derived(actions.showInspector && atari.loaded && !layout.isPhone);
     const panels: InspectorProps['panels'] = [
-        { text: 'CPU', value: 'cpu' }, { text: 'Trace', value: 'trace' }, { text: 'Breakpoints', value: 'breakpoints' }, { text: 'Memory', value: 'memory' },
+        { text: 'CPU (Registers)', value: 'registers' }, { text: 'CPU (Program)', value: 'cpu' },
+        { text: 'Trace', value: 'trace' }, { text: 'Breakpoints', value: 'breakpoints' }, { text: 'Memory', value: 'memory' },
         { text: 'PIA', value: 'pia' }, { text: 'TIA Registers', value: 'tia' }, { text: 'TIA Objects', value: 'objects' }, { text: 'TIA Signals', value: 'signals' },
         { text: 'Audio', value: 'audio' }, { text: 'Events', value: 'events' }, { text: 'Logic Analyzer', value: 'logic' }, { text: 'XRay', value: 'xray' }
     ];
@@ -101,7 +103,8 @@
 </script>
 
 {#snippet panel(name: PanelName)}
-    {#if name === 'cpu'}<Si2600CPUPanel />
+    {#if name === 'registers'}<Si2600RegistersPanel />
+    {:else if name === 'cpu'}<Si2600ProgramPanel />
     {:else if name === 'trace'}<Si2600TracePanel />
     {:else if name === 'breakpoints'}<Si2600BreakpointsPanel />
     {:else if name === 'memory'}<Si2600MemoryPanel />

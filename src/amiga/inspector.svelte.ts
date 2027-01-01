@@ -20,7 +20,7 @@ const windowSize = 256;
 export const sectionSize = 0x100000;
 
 // The panels that need data of their own
-type Panel = 'cpu' | 'trace' | 'memory' | 'cia' | 'agnus' | 'denise' | 'colors' | 'sprites' | 'paula' | 'copper' | 'blitter' | 'minterms' | 'ports' | 'events' | 'logic' | 'xray';
+type Panel = 'registers' | 'cpu' | 'trace' | 'memory' | 'cia' | 'agnus' | 'denise' | 'colors' | 'sprites' | 'paula' | 'copper' | 'blitter' | 'minterms' | 'ports' | 'events' | 'logic' | 'xray';
 
 // The order of the values is the one of getCpu, getCia, and the other functions in bridge/amiga.cpp
 const readCpu = ({ next, flag, list }: Values) => ({
@@ -199,7 +199,7 @@ export class Inspector {
         if (state < 0) { if (this.trap.enabled) this.trap = { ...this.trap, enabled: false }; }
         else this.trap = { enabled: !!state, line: next(), cycle: next() };
 
-        if (this.watched.has('cpu')) this.refreshCpu(core);
+        if (this.watched.has('registers') || this.watched.has('cpu')) this.refreshCpu(core);
         if (this.watched.has('memory')) this.refreshMemory(core);
         const values = (ptr: number, size: number) => new Values(core.HEAPF64.subarray(ptr >> 3, (ptr >> 3) + size));
         if (this.watched.has('cia')) this.cia = readCia(values(core._getCia(this.selectedCia), 29));

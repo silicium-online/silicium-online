@@ -18,7 +18,8 @@
     import SiAmDropOverlay from './SiAmDropOverlay.svelte';
     import SiAmKeyboard from './keyboard/SiAmKeyboard.svelte';
     import SiAmConfigWindow from './config/SiAmConfigWindow.svelte';
-    import SiAmCPUPanel from './inspector/SiAmCPUPanel.svelte';
+    import SiAmRegistersPanel from './inspector/SiAmRegistersPanel.svelte';
+    import SiAmProgramPanel from './inspector/SiAmProgramPanel.svelte';
     import SiAmTracePanel from './inspector/SiAmTracePanel.svelte';
     import SiAmBreakpointsPanel from './inspector/SiAmBreakpointsPanel.svelte';
     import SiAmMemoryPanel from './inspector/SiAmMemoryPanel.svelte';
@@ -67,7 +68,8 @@
     // The emulator only collects data while the inspector is open
     const showsInspector = $derived(actions.showInspector && amiga.loaded && !layout.isPhone);
     const panels: InspectorProps['panels'] = [
-        { text: 'CPU', value: 'cpu' }, { text: 'Trace', value: 'trace' }, { text: 'Breakpoints', value: 'breakpoints' }, { text: 'Memory', value: 'memory' },
+        { text: 'CPU (Registers)', value: 'registers' }, { text: 'CPU (Program)', value: 'cpu' },
+        { text: 'Trace', value: 'trace' }, { text: 'Breakpoints', value: 'breakpoints' }, { text: 'Memory', value: 'memory' },
         { text: 'CIA', value: 'cia' }, { text: 'Agnus', value: 'agnus' }, { text: 'Denise', value: 'denise' }, { text: 'Colors', value: 'colors' }, { text: 'Sprites', value: 'sprites' },
         { text: 'Paula', value: 'paula' }, { text: 'Copper', value: 'copper' }, { text: 'Blitter', value: 'blitter' }, { text: 'Minterms', value: 'minterms' }, { text: 'Ports', value: 'ports' },
         { text: 'Events', value: 'events' }, { text: 'Logic Analyzer', value: 'logic' }, { text: 'XRay', value: 'xray' }
@@ -109,7 +111,8 @@
 </script>
 
 {#snippet panel(name: PanelName)}
-    {#if name === 'cpu'}<SiAmCPUPanel />
+    {#if name === 'registers'}<SiAmRegistersPanel />
+    {:else if name === 'cpu'}<SiAmProgramPanel />
     {:else if name === 'trace'}<SiAmTracePanel />
     {:else if name === 'breakpoints'}<SiAmBreakpointsPanel />
     {:else if name === 'memory'}<SiAmMemoryPanel />
