@@ -1,4 +1,4 @@
-// The data of the inspectors (see SiC64InspectorController.cpp and SiC64CPUController.cpp). It is only read while an
+// The data of the inspectors (see SiC64InspectorController.cpp and the controllers of the panels). It is only read while an
 // inspector is open.
 
 import { coreFormat } from '../emulator/inspector/numbers';
@@ -12,9 +12,23 @@ export type Guard = { address: number, enabled: boolean };
 // The number of disassembled instructions
 const windowSize = 256;
 
+type Panel = 'cpu' | 'memory';
+
 const noCpu = () => ({
     pc0: -1, pc: 0, sp: 0, a: 0, x: 0, y: 0, port: 0, direction: 0, flags: 0, irq: 0, nmi: 0, rdy: false, jammed: false, isBusy: false
 });
+
+// What the memory panel shows
+class Memory {
+    source = $state(0);                             // The memory the CPU can see (see getMemory in bridge/c64.cpp)
+    address = $state(0);                            // Of the first visible row
+    jumps = $state(0);                              // Counted up whenever the list has to scroll to the address
+    lines = $state.raw(Array<boolean>(5).fill(false));
+    banks = $state.raw(Array<number>(16).fill(0));
+    rows = $state.raw<{ address: number, numbers: string, text: string }[]>([]);
+    bytesPerRow = 8;
+    rowCount = 0;
+}
 
 export class Inspector {
 
@@ -29,6 +43,10 @@ export class Inspector {
     // The instruction the list should show. Replaced whenever the list has to scroll.
     target = $state.raw({ address: -1, atTop: false });
 
+    showsDebugPage = $state(false);         // Of the CPU panel
+    memory = new Memory();
+
+    private watched = new Set<Panel>();
     private core?: C64Core;
     private paused = false;
     private lastUpdate = 0;
@@ -56,6 +74,13 @@ export class Inspector {
         this.texts.clear();
     }
 
+    // Called when a panel is opened. Returns the function to be called when it is closed.
+    watch(panel: Panel) {
+        this.watched.add(panel);
+        this.refresh();
+        return () => { this.watched.delete(panel); };
+    }
+
     // Called once per screen refresh
     update(now: number, paused: boolean) {
         if (!this.core || paused === this.paused && now - this.lastUpdate < 250) return;
@@ -75,7 +100,14 @@ export class Inspector {
         if (state < 0) { if (this.trap.enabled) this.trap = { ...this.trap, enabled: false }; }
         else this.trap = { enabled: !!state, line: next(), cycle: next() };
 
-        p = core._getCpu() >> 3;
+        if (this.watched.has('cpu')) this.refreshCpu(core);
+        if (this.watched.has('memory')) this.refreshMemory(core);
+    }
+
+    private refreshCpu(core: C64Core) {
+
+        let p = core._getCpu() >> 3;
+        const next = () => core.HEAPF64[p++];
         this.cpu = {
             pc0: next(), pc: next(), sp: next(), a: next(), x: next(), y: next(), port: next(), direction: next(), flags: next(),
             irq: next(), nmi: next(), rdy: !!next(), jammed: !!next(), isBusy: !!next()
@@ -101,16 +133,51 @@ export class Inspector {
         }
     }
 
+    private refreshMemory(core: C64Core) {
+
+        const { memory } = this;
+        const ptr = core._getMemory(memory.source);
+        const values = core.HEAPF64.slice(ptr >> 3, (ptr >> 3) + 21);
+        const key = values.join();
+        if (key !== this.texts.get('banks')) {
+            this.texts.set('banks', key);
+            memory.lines = [...values.slice(0, 5)].map(Boolean);
+            memory.banks = [...values.slice(5)];
+        }
+
+        const { address, bytesPerRow, rowCount } = memory;
+        const isDecimal = coreFormat() >= 2;
+        const rows = this.read('memory', core._getBytes(ptr, address, rowCount, bytesPerRow, isDecimal ? 1 : 0), `${address},${bytesPerRow}:`);
+        if (rows) memory.rows = rows.map(([numbers, text], i) => ({ address: address + i * bytesPerRow, numbers: numbers.trim(), text }));
+    }
+
+    private changeMemory(values: Partial<Memory>) {
+        Object.assign(this.memory, values);
+        if (this.core) this.refreshMemory(this.core);
+    }
+
+    inspectMemory(source: number) { this.changeMemory({ source }); }
+    scrollMemory(address: number) { this.changeMemory({ address }); }
+
+    // Rows start at a multiple of their length
+    resizeMemory(bytesPerRow: number, rowCount: number) {
+        this.changeMemory({ bytesPerRow, rowCount, address: this.memory.address - this.memory.address % bytesPerRow });
+    }
+
+    goToMemory(address: number) {
+        this.changeMemory({ address: address - address % this.memory.bytesPerRow, jumps: this.memory.jumps + 1 });
+    }
+
     private readCode() {
         const code = this.read('code', this.core!._getCode(this.start, windowSize, coreFormat()));
         if (code) this.code = code.map(([address, breakpoint, ...cells]) => ({ address: Number(address), breakpoint: Number(breakpoint), cells }));
     }
 
     // Splits a table into its cells. Returns nothing if it hasn't changed.
-    private read(name: string, ptr: number) {
+    private read(name: string, ptr: number, key = '') {
         const text = this.core!.UTF8ToString(ptr);
-        if (text === this.texts.get(name)) return;
-        this.texts.set(name, text);
+        if (key + text === this.texts.get(name)) return;
+        this.texts.set(name, key + text);
         return text.split('\n').slice(0, -1).map((line) => line.split('\x1f'));
     }
 

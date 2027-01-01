@@ -742,6 +742,50 @@ EMSCRIPTEN_KEEPALIVE const char *getTrace(int numbers)
 
 EMSCRIPTEN_KEEPALIVE void clearTrace() { guarded([] { emu->cpu.debugger.clearLog(); }); }
 
+// Returns the EXROM, GAME, CHAREN, LORAM, and HIRAM lines, followed by the types of the 16 banks (see MemType).
+// The source is 0 for the memory the CPU can see, 1 for the one the VICII can see, 2 for RAM, 3 for ROM, and 4 for IO.
+EMSCRIPTEN_KEEPALIVE const double *getMemory(int source)
+{
+    static double result[21];
+    guarded([&] {
+
+        const auto info = emu->isPaused() ? emu->mem.getInfo() : emu->mem.getCachedInfo();
+        double *p = result;
+        for (auto value : { info.exrom, info.game, info.charen, info.loram, info.hiram }) *p++ = value;
+        for (int i = 0; i < 16; i++) {
+
+            auto type = MemType::NONE;
+            switch (source) {
+                case 0:  type = info.peekSrc[i]; break;
+                case 1:  type = info.vicPeekSrc[i]; break;
+                case 2:  type = MemType::RAM; break;
+                case 3:  type = i == 0xA || i == 0xB ? MemType::BASIC : i == 0xD ? MemType::CHAR : i >= 0xE ? MemType::KERNAL : type; break;
+                default: type = i == 0xD ? MemType::IO : type; break;
+            }
+            *p++ = double(type);
+        }
+    });
+    return result;
+}
+
+// Returns rows with a certain number of bytes. The cells are the numbers and the characters. Called after getMemory().
+EMSCRIPTEN_KEEPALIVE const char *getBytes(const double *memory, int start, int rows, int count, bool decimal)
+{
+    static std::string text;
+    text.clear();
+    guarded([&] {
+
+        auto &dbg = emu->mem.debugger;
+        for (int i = 0, addr = start; i < rows && addr < 0x10000; i++, addr += count) {
+
+            auto type = MemType(memory[5 + (addr >> 12)]);
+            text += std::format("{}\x1f{}\n", decimal ? dbg.decDump(type, u16(addr), count) : dbg.hexDump(type, u16(addr), count),
+                                dbg.ascDump(type, u16(addr), count));
+        }
+    });
+    return text.c_str();
+}
+
 static GuardsAPI &guards(bool watch) { return watch ? emu->cpu.watchpoints : emu->cpu.breakpoints; }
 
 // Returns the breakpoints or watchpoints. The cells are the address and the state.

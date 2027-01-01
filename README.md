@@ -28,9 +28,9 @@ https://silicium-online.github.io.
 - Game pads work, too. Press a button on the pad, and it appears in the menus of the control ports.
 - The Amiga also supports the CD32 pad with its additional buttons. Select it in the Devices settings of the
   machine. It is operated with a game pad, or with keys that are assigned on the Devices page.
-- The C64 has an inspector, which shows what the CPU is doing. It is opened with the bug icon in the toolbar and docked
-  below the screen or to the right of it. Programs can be paused, executed step by step, and stopped at breakpoints.
-  Phones are too small for it. The other emulators and more panels will follow.
+- The C64 has an inspector, which is opened with the bug icon in the toolbar. Programs can be paused, executed step by
+  step, and stopped at breakpoints. There is an area below the screen and one to the right of it, and each one shows a
+  panel of your choice: CPU or Memory. Phones are too small for it. The other emulators and more panels will follow.
 - On phones and tablets, an on-screen joystick replaces the cursor keys. The buttons of the control ports
   in the toolbar, or the Ports menu, select the port it is connected to.
 - On a touch screen, the picture of the Amiga and the C64 works like a trackpad if a mouse is connected.

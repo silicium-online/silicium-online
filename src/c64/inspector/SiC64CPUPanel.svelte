@@ -1,11 +1,12 @@
 <!-- See SiC64CPUPanel.qml -->
 <script lang="ts">
-    import { tick } from 'svelte';
+    import { onMount, tick } from 'svelte';
     import SuButton from '../../sulfur/SuButton.svelte';
     import SuSegmentedControl from '../../sulfur/SuSegmentedControl.svelte';
     import SuSymbol from '../../sulfur/SuSymbol.svelte';
     import SiBox from '../../emulator/inspector/SiBox.svelte';
     import SiGuardList from '../../emulator/inspector/SiGuardList.svelte';
+    import SiLight from '../../emulator/inspector/SiLight.svelte';
     import SiNumberField from '../../emulator/inspector/SiNumberField.svelte';
     import { formatNumber } from '../../emulator/inspector/numbers';
     import { useC64 } from '../context';
@@ -14,7 +15,8 @@
     const { inspector } = c64;
     const { cpu } = $derived(inspector);
 
-    let page = $state(0);
+    onMount(() => inspector.watch('cpu'));
+
     let codeList = $state<HTMLElement>();
     let traceList = $state<HTMLElement>();
 
@@ -50,12 +52,6 @@
     const markers = ['Set Breakpoint', 'Disable Breakpoint', 'Enable Breakpoint'];
 </script>
 
-{#snippet led(name: string, on: boolean, isSmall = false)}
-    <span class="flex items-center gap-1 whitespace-nowrap {isSmall ? 'text-small' : ''}" role="img" aria-label="{name}: {on ? 'on' : 'off'}">
-        <span class="{isSmall ? 'size-2.5' : 'size-3'} shrink-0 rounded-[3px] border {on ? 'bg-accent border-accent' : 'bg-inset border-inset-border'}"></span>{name}
-    </span>
-{/snippet}
-
 {#snippet number(name: string, value: number, digits: number)}
     <span class="flex items-center gap-1">
         <span class="w-6 shrink-0">{name}:</span>
@@ -63,12 +59,12 @@
     </span>
 {/snippet}
 
-{#snippet pages()}<SuSegmentedControl items={['Program', 'Debug']} current={page} onselect={(nr) => page = nr} />{/snippet}
+{#snippet pages()}<SuSegmentedControl items={['Program', 'Debug']} current={inspector.showsDebugPage ? 1 : 0} onselect={(nr) => inspector.showsDebugPage = nr === 1} />{/snippet}
 
 <!-- In a narrow inspector, everything is stacked -->
 <div class="flex h-full flex-col gap-2 @min-[620px]:min-h-52 @min-[620px]:flex-row">
     <div class="order-2 flex min-h-88 min-w-0 flex-1 flex-col gap-2 @min-[620px]:order-1 @min-[620px]:min-h-0 @min-[800px]:flex-row">
-        {#if page === 0}
+        {#if !inspector.showsDebugPage}
             <SiBox title="Program" tabs={pages} class="min-h-50 flex-4 @min-[620px]:min-h-0">
                 {#snippet controls()}
                     <SiNumberField name="Go to Address" placeholder="Go to..." class="w-18" onselect={(address) => inspector.goTo(address)} />
@@ -133,10 +129,10 @@
         <SiBox title="Ports" class="shrink-0 grow">
             <div class="grid grid-cols-[repeat(4,auto)] justify-between gap-x-2 gap-y-1">
                 {#each lines as { name, on, sources }}
-                    {@render led(name, on)}
-                    {#each sources as [source, mask]}{@render led(source, mask !== 0, true)}{/each}
+                    <SiLight {name} {on} />
+                    {#each sources as [source, mask]}<SiLight name={source} on={mask !== 0} small />{/each}
                 {/each}
-                {@render led('RDY', cpu.rdy)}
+                <SiLight name="RDY" on={cpu.rdy} />
             </div>
         </SiBox>
     </div>

@@ -11,6 +11,7 @@ export interface Debugger {
     readonly paused: boolean;
     runOrPause(): void;
     step(kind: Step): void;
+    releaseKeys(): void;                                        // From now on, the keys belong to the inspector
     readonly inspector: {
         readonly beam: Position & { frame: number },
         readonly trap: Position & { enabled: boolean },         // Pauses the machine when the beam reaches the position

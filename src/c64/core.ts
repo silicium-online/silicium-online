@@ -57,6 +57,8 @@ export interface C64Core extends Core {
     _getCode(start: number, count: number, numbers: number): number;
     _getTrace(numbers: number): number;
     _clearTrace(): void;
+    _getMemory(source: number): number;
+    _getBytes(memory: number, start: number, rows: number, count: number, decimal: number): number;
     _getGuards(watch: number): number;
     _addGuard(watch: number, addr: number): number;
     _moveGuard(watch: number, nr: number, addr: number): number;

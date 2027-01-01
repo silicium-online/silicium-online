@@ -44,9 +44,11 @@ const settings = {
 
     // Not a part of the settings window. Changed with the controls of an inspector.
     inspector: {
-        side: ['bottom', 'right'],
-        height: { value: 320, min: 160, max: 4000 },        // Pixels, depending on the side
-        width: { value: 480, min: 320, max: 4000 },
+        areas: ['below', 'beside', 'both'],                 // The ones that are open, seen from the screen
+        below: ['cpu', 'memory'],                           // Their panels, which are never the same
+        beside: ['memory', 'cpu'],
+        height: { value: 320, min: 160, max: 4000 },        // The size of the lower area in pixels
+        sideWidth: { value: 0, min: 0, max: 4000 },         // 0 = the space the screen doesn't need
         format: ['hex0', 'hex', 'dec0', 'dec']
     }
 } as const;

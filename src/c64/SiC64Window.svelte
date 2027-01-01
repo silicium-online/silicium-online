@@ -17,7 +17,10 @@
     import SiC64DropOverlay from './SiC64DropOverlay.svelte';
     import SiC64Keyboard from './keyboard/SiC64Keyboard.svelte';
     import SiC64ConfigWindow from './config/SiC64ConfigWindow.svelte';
-    import SiC64Inspector from './inspector/SiC64Inspector.svelte';
+    import SiC64CPUPanel from './inspector/SiC64CPUPanel.svelte';
+    import SiC64MemoryPanel from './inspector/SiC64MemoryPanel.svelte';
+    import type { InspectorProps, PanelName } from '../emulator/inspector/panels';
+    import { preferences } from '../preferences.svelte';
     import { layout } from '../layout.svelte';
     import { C64 } from './c64.svelte';
     import { Actions } from './SiC64Actions.svelte';
@@ -51,6 +54,21 @@
     const dialogOpen = $derived(!!actions.request || !!c64.error || actions.showAbout || actions.showSettings || hub.showSettings);
     $effect(() => { c64.ignoresPads = dialogOpen; });
 
+    // The emulator only collects data while the inspector is open
+    const showsInspector = $derived(actions.showInspector && c64.loaded && !layout.isPhone);
+    const panels: InspectorProps['panels'] = [{ text: 'CPU', value: 'cpu' }, { text: 'Memory', value: 'memory' }];
+    $effect(() => {
+        if (!showsInspector) return;
+        untrack(() => c64.openInspector());
+        return () => c64.inspector.close();
+    });
+
+    // The core formats the numbers in the tables
+    $effect(() => {
+        void preferences.inspector.format;
+        untrack(() => c64.inspector.refresh());
+    });
+
     function onkey(e: KeyboardEvent, down: boolean) {
 
         if (!visible) return;
@@ -75,12 +93,16 @@
     }
 </script>
 
+{#snippet panel(name: PanelName)}
+    {#if name === 'cpu'}<SiC64CPUPanel />{:else}<SiC64MemoryPanel />{/if}
+{/snippet}
+
 <svelte:window onkeydown={(e) => onkey(e, true)} onkeyup={(e) => onkey(e, false)} {onbeforeunload}
                onblur={() => c64.releaseKeys()} onpointerup={() => { if (visible) audio.unblock(); }} />
 <svelte:document onfullscreenchange={() => actions.updateFullscreen()} />
 
 <div class={visible ? 'contents' : 'hidden'}>
-    <SiWindow {opened} {actions}>
+    <SiWindow {opened} {actions} inspector={showsInspector ? { emulator: c64, panels, panel, onclose: () => actions.showInspector = false } : undefined}>
         {#snippet menu()}<SiC64Menu />{/snippet}
         {#snippet toolbar()}<SiC64Toolbar />{/snippet}
         {#snippet statusBar()}<SiC64Statusbar />{/snippet}
@@ -91,7 +113,6 @@
                 <SiTouchJoystick {width} {height} onmove={(x, y) => c64.moveStick(x, y)} onfire={(down) => c64.pressFire(down)} />
             {/if}
         {/snippet}
-        {#snippet inspector()}{#if actions.showInspector && c64.loaded && !layout.isPhone}<SiC64Inspector />{/if}{/snippet}
         <SiC64Canvas {machine} {snapshot} />
         {#if !c64.poweredOn && !c64.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
         {#if visible && c64.shell.isOpen}<SiRetroShell shell={c64.shell} enabled={!dialogOpen} />{/if}
