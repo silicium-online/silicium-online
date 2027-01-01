@@ -45,23 +45,23 @@
     });
 </script>
 
-<SiPanel name="xray" fills={stacked}>
+<SiPanel name="xray">
     {#snippet controls()}<SuComboBox name="Mode" class="max-w-44 flex-1" items={modes.map((text, value) => ({ text, value }))} value={settings.mode} onselect={(mode) => onchange({ mode })} />{/snippet}
     {#if stacked}
-        <!-- The same area as the one of the screen (see SiCanvas.svelte) -->
-        <div bind:clientWidth={areaWidth} bind:clientHeight={areaHeight} role="img" aria-label="Preview" class="flex h-full items-center justify-center overflow-hidden bg-black">
+        <!-- The same area as the one of the screen (see SiWindow.svelte) -->
+        <div bind:clientWidth={areaWidth} bind:clientHeight={areaHeight} role="img" aria-label="Preview" class="flex h-full items-center justify-center overflow-hidden rounded-su bg-black">
             <canvas bind:this={canvas} width="0" height="0" class="shrink-0" style:width="{width}px" style:height="{height}px"></canvas>
         </div>
-        <div class="flex min-w-99 flex-col gap-1.5 p-2">
+        <div class="mt-2 flex min-w-95 flex-col gap-1.5">
             <div class="flex items-center gap-2 whitespace-nowrap">
                 {@render showOnScreen()}{@render overlay('w-32')}{@render zoomOut()}
             </div>
-            <!-- The height is the one of three rows, so the panel doesn't scroll if the mode changes -->
-            <div class="text-small grid h-14 max-w-140 shrink-0 auto-rows-min grid-cols-4 gap-x-2 gap-y-1 whitespace-nowrap">
+            <!-- The height is the one of four rows, so the panel doesn't scroll if the mode changes -->
+            <div class="text-small grid h-19 shrink-0 auto-rows-min grid-cols-3 gap-x-6 gap-y-1 whitespace-nowrap">
                 {#each rows as _, i}
-                    <div class="flex items-center gap-1">{@render row(i, 'w-4')}</div>
+                    <div class="flex items-center justify-between gap-1">{@render row(i, 'w-4')}</div>
                 {:else}
-                    <p class="text-secondary col-span-4 whitespace-normal">{hint}</p>
+                    <p class="text-secondary col-span-3 whitespace-normal">{hint}</p>
                 {/each}
             </div>
         </div>

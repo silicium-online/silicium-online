@@ -47,8 +47,9 @@
 <div class="page-content flex flex-col">
     {#if inspector}<SiInspectorToolbar {...inspector} />{/if}
     <SiGrid {inspector}>
-        <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden" bind:clientWidth={width} bind:clientHeight={height} onpointerdowncapture={leaveInspector}>
-            <main class="relative min-h-0 flex-1 overflow-hidden">
+        <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden {inspector ? 'bg-background' : ''}" bind:clientWidth={width} bind:clientHeight={height} onpointerdowncapture={leaveInspector}>
+            <!-- As a part of the inspector, the screen has the same margins as the panels -->
+            <main class="relative min-h-0 flex-1 overflow-hidden {inspector ? 'mx-2 mb-2 rounded-su' : ''}">
                 {@render children()}
                 {#if isShown}<SiKeyHint />{/if}
                 {#if showsInfo && machine}<HubInfo {machine} fills />{/if}
