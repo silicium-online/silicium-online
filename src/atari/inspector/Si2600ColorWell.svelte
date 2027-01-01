@@ -26,7 +26,7 @@
 <button bind:this={well} popovertarget={id} aria-label="Color of {name}" title="Pick a color and protect {name}" style:background-color={inspector.palette[color]}
         class="border-inset-border h-4.75 w-8 shrink-0 rounded-[3px] border"></button>
 <div bind:this={menu} {id} popover="auto" role="dialog" aria-label="Colors of {name}" {ontoggle} style:left="{position.left}px" style:top="{position.top}px"
-     class="bg-background border-toolbar-border text-primary fixed m-0 rounded-su border p-1.5 shadow-lg">
+     class="bg-background border-line text-primary fixed m-0 rounded-su border p-1.5 shadow-lg">
     <div class="grid grid-cols-8">
         {#each inspector.palette as value, nr}
             <button aria-label="Color {nr}" title="Color {nr}" aria-current={nr === color} style:background-color={value} onclick={() => choose(nr)}

@@ -66,7 +66,7 @@
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
     <div role="separator" data-inspector aria-label={isVertical ? 'Column Divider' : 'Row Divider'} aria-orientation={isVertical ? 'vertical' : 'horizontal'} aria-valuenow={preferences.inspector[split] / 10}
          tabindex="0" onpointerdown={(e) => onpointerdown(e, split)} onkeydown={(e) => onkeydown(e, split)} ondblclick={() => preferences.reset('inspector', [split])}
-         style:grid-area={area} class="bg-toolbar-border group relative z-10 touch-none outline-none {isVertical ? 'cursor-ew-resize' : 'cursor-ns-resize'}">
+         style:grid-area={area} class="bg-line group relative z-10 touch-none outline-none {isVertical ? 'cursor-ew-resize' : 'cursor-ns-resize'}">
         <div class="group-hover:bg-accent/60 group-focus-visible:bg-accent absolute transition-colors {isVertical ? '-inset-x-0.75 inset-y-0' : '-inset-y-0.75 inset-x-0'}"></div>
     </div>
 {/snippet}

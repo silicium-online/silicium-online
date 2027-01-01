@@ -31,6 +31,12 @@
     --radius-su: 4px;
 }
 
+/* The color of lines that are drawn on the background, such as the dividers of the inspector. In the dark mode of Solaris,
+   the border of the toolbar has the same color as the background. */
+:root { --su-line: var(--su-toolbar-border); }
+[data-color-theme=solaris] { --su-line: light-dark(var(--su-toolbar-border), var(--su-surface)); }
+@theme inline { --color-line: var(--su-line); }
+
 /* The appearance settings (see preferences.svelte.ts) */
 [data-color-scheme=light] { color-scheme: light; }
 [data-color-scheme=dark] { color-scheme: dark; }
