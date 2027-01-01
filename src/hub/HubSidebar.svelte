@@ -15,7 +15,7 @@
     import ledRunning from '../assets/led-round-green.png';
     import play from '../assets/play.svg';
     import pause from '../assets/pause.svg';
-    import power from '../assets/power.svg';
+    import stop from '../assets/stop.svg';
     import reset from '../assets/reset.svg';
 
     const icons = { AMIGA: amigaCore, C64: c64Core, ATARI2600: atariCore };
@@ -159,13 +159,13 @@
                     <!-- Under the mouse, the status icon turns into the buttons of the toolbar -->
                     {#if status.state === 'paused'}{@render tool(machine, play, 'Run', (m) => running.run(m))}{:else}{@render tool(machine, pause, 'Pause', (m) => running.pause(m))}{/if}
                     {@render tool(machine, reset, 'Reset', (m) => running.reset(m))}
-                    {@render tool(machine, power, 'Power Off', (m) => running.powerOff(m), { image: leds[status.state].image, text })}
+                    {@render tool(machine, stop, 'Power Off', (m) => running.powerOff(m), { image: leds[status.state].image, text })}
                 {:else}
                     <img src={leds[status.state].image} alt={text} title={text} class="size-4 shrink-0">
                 {/if}
             {:else if running.canPowerOn(machine)}
                 <!-- A finger selects the machine and starts it in the hub -->
-                {@render tool(machine, power, 'Power On', start)}
+                {@render tool(machine, play, 'Power On', start)}
             {/if}
         {/if}
     </div>
