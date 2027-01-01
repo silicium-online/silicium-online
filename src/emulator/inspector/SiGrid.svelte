@@ -1,7 +1,8 @@
 <!-- Arranges the screen of the emulator and the panels of the inspector. Without an inspector, there is only the screen. -->
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import { preferences, type PanelName } from '../../preferences.svelte';
+    import { preferences } from '../../preferences.svelte';
+    import SiPanel from './SiPanel.svelte';
     import SiPanelHeader from './SiPanelHeader.svelte';
     import { openPanels, provideInspector, type InspectorProps } from './panels';
 
@@ -17,7 +18,10 @@
     const { layout, splitX, splitY } = $derived(preferences.inspector);
     const hasColumns = $derived(!!inspector && layout !== 'rows');
     const hasRows = $derived(!!inspector && layout !== 'columns');
-    const place = (name: PanelName) => inspector ? places[layout][openPanels().indexOf(name)] : '1 / 1';
+    const place = (cell: number) => inspector ? places[layout][cell] : '1 / 1';
+
+    // The emulator needs the screen, even if it isn't shown
+    const hidesScreen = $derived(!!inspector && !openPanels().includes('screen'));
 
     let grid: HTMLElement;
     let dragged = $state.raw<{ splitX?: number, splitY?: number }>({});     // While a divider is being moved
@@ -66,13 +70,16 @@
 
 <!-- The panels are always created in the same order, so they keep their state if they change places -->
 <div bind:this={grid} class="grid min-h-0 flex-1" style:grid-template-columns={tracks(hasColumns, minWidth, dragged.splitX ?? splitX)} style:grid-template-rows={tracks(hasRows, minHeight, dragged.splitY ?? splitY)}>
-    <div class="flex min-h-0 min-w-0 flex-col" style:grid-area={place('screen')}>
+    <div class="min-h-0 min-w-0 flex-col {hidesScreen ? 'hidden' : 'flex'}" style:grid-area={place(openPanels().indexOf('screen'))}>
         {#if inspector}<div data-inspector class="bg-background text-primary"><SiPanelHeader name="screen" /></div>{/if}
         {@render children()}
     </div>
     {#if inspector}
         {#each inspector.panels.filter(({ value }) => openPanels().includes(value)) as { value } (value)}
-            <div class="min-h-0 min-w-0" style:grid-area={place(value)}>{@render inspector.panel(value)}</div>
+            <div class="min-h-0 min-w-0" style:grid-area={place(openPanels().indexOf(value))}>{@render inspector.panel(value)}</div>
+        {/each}
+        {#each openPanels() as name, cell}
+            {#if name === 'none'}<div class="min-h-0 min-w-0" style:grid-area={place(cell)}><SiPanel {name} {cell} /></div>{/if}
         {/each}
         {#if hasColumns}{@render divider('splitX', '1 / 2 / -1 / 3')}{/if}
         {#if hasRows}{@render divider('splitY', '2 / 1 / 3 / -1')}{/if}

@@ -12,10 +12,54 @@ export type Guard = { address: number, enabled: boolean };
 // The number of disassembled instructions
 const windowSize = 256;
 
-type Panel = 'cpu' | 'trace' | 'memory';           // The ones that need data of their own
+type Panel = 'cpu' | 'trace' | 'memory' | 'cia' | 'vic' | 'sid';           // The ones that need data of their own
 
 const noCpu = () => ({
     pc0: -1, pc: 0, sp: 0, a: 0, x: 0, y: 0, port: 0, direction: 0, flags: 0, irq: 0, nmi: 0, rdy: false, jammed: false, isBusy: false
+});
+
+// The values of the chips arrive as a list (see getCia, getVicii, and getSid in bridge/c64.cpp)
+class Values {
+    private pos = 0;
+    constructor(private readonly values: Float64Array) { }
+    next = () => this.values[this.pos++];
+    flag = () => !!this.next();
+    list = (count: number) => Array.from({ length: count }, this.next);
+    color = () => '#' + this.next().toString(16).padStart(6, '0');
+}
+
+const noValues = (size: number) => new Values(new Float64Array(size));
+
+const times = <T>(count: number, read: () => T) => Array.from({ length: count }, read);
+
+const readCia = ({ next, flag, list }: Values) => ({
+    ports: times(2, () => ({ port: next(), register: next(), direction: next() })),
+    timers: times(2, () => ({ count: next(), latch: next(), running: flag(), toggle: flag(), output: flag(), oneShot: flag() })),
+    mask: next(), control: next(), interrupts: flag(), time: list(4), alarm: list(4), alarmEnabled: flag(),
+    shift: next(), data: next(), idleCycles: next(), activity: Math.round(next() * 100)
+});
+
+// Ordered as in ScreenGeometry and DisplayMode
+const sizes = ['25 rows, 40 cols', '25 rows, 38 cols', '24 rows, 40 cols', '24 rows, 38 cols'];
+const modes = ['Standard Text', 'Multicolor Text', 'Standard Bitmap', 'Multicolor Bitmap', 'Extended BG Color', 'Invalid Text', 'Invalid Bitmap', 'Invalid Bitmap'];
+
+const readVicii = ({ next, flag, color }: Values) => ({
+    x: next(), y: next(), vc: next(), vcBase: next(), rc: next(), vmli: next(),
+    control1: next(), control2: next(), scrollX: next(), scrollY: next(),
+    den: flag(), badLine: flag(), displayState: flag(), vblank: flag(), hFlop: flag(), vFlop: flag(),
+    size: sizes[next()] ?? '', mode: modes[next()] ?? '', colors: times(5, color),
+    memorySelect: next(), ultimax: flag(), bank: next(), screen: next(), characters: next(), rasterline: next(), mask: next(), requests: next(),
+    lightpenX: next(), lightpenY: next(), lightpenLine: flag(), lightpenTriggered: flag(),
+    sprite: {
+        x: next(), y: next(), enabled: flag(), expandX: flag(), expandY: flag(), priority: flag(), multicolor: flag(),
+        hitsSprite: flag(), hitsBackground: flag(), colors: times(3, color)
+    }
+});
+
+const readSid = ({ next, flag, list }: Values) => ({
+    voices: times(3, () => ({ frequency: next(), pulseWidth: next(), waveform: next(), envelope: list(4), gate: flag(), test: flag(), sync: flag(), ring: flag() })),
+    volume: next(), potX: next(), potY: next(), cutoff: next(), resonance: next(), filterType: next(), filteredVoices: next(),
+    bufferLevel: Math.round(next() * 100), underflows: next(), overflows: next()
 });
 
 // What the memory panel shows
@@ -44,6 +88,13 @@ export class Inspector {
     target = $state.raw({ address: -1, atTop: false });
 
     memory = new Memory();
+    cia = $state.raw(readCia(noValues(34)));
+    vic = $state.raw(readVicii(noValues(47)));
+    sid = $state.raw(readSid(noValues(43)));
+    selectedCia = $state(0);
+    selectedSprite = $state(0);
+    selectedSid = $state(0);
+    waveformSource = $state(0);             // 0 = the audio output, 1 = the selected SID
 
     private watched = new Set<Panel>();
     private core?: C64Core;
@@ -101,6 +152,10 @@ export class Inspector {
 
         if (this.watched.has('cpu')) this.refreshCpu(core);
         if (this.watched.has('memory')) this.refreshMemory(core);
+        const values = (ptr: number, size: number) => new Values(core.HEAPF64.subarray(ptr >> 3, (ptr >> 3) + size));
+        if (this.watched.has('cia')) this.cia = readCia(values(core._getCia(this.selectedCia), 34));
+        if (this.watched.has('vic')) this.vic = readVicii(values(core._getVicii(this.selectedSprite), 47));
+        if (this.watched.has('sid')) this.sid = readSid(values(core._getSid(this.selectedSid), 43));
         if (this.watched.has('trace')) {
             const trace = this.read('trace', core._getTrace(coreFormat()));
             if (trace) this.trace = trace.map(([address, ...cells]) => ({ address: Number(address), cells }));
@@ -109,6 +164,19 @@ export class Inspector {
             const guards = this.read(name, core._getGuards(i));
             if (guards) this[name] = guards.map(([address, enabled]) => ({ address: Number(address), enabled: enabled === '1' }));
         }
+    }
+
+    // Selects a chip or a sprite
+    select(values: Partial<Pick<Inspector, 'selectedCia' | 'selectedSprite' | 'selectedSid'>>) {
+        Object.assign(this, values);
+        this.refresh();
+    }
+
+    waveform(width: number, height: number) {
+        const { core } = this;
+        if (!core || width <= 0 || height <= 0) return;
+        const ptr = core._drawWaveform(width, height, this.waveformSource ? this.selectedSid : -1);
+        return new ImageData(new Uint8ClampedArray(core.HEAPU8.subarray(ptr, ptr + 4 * width * height)), width, height);
     }
 
     private refreshCpu(core: C64Core) {

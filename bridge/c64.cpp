@@ -786,6 +786,108 @@ EMSCRIPTEN_KEEPALIVE const char *getBytes(const double *memory, int start, int r
     return text.c_str();
 }
 
+// Returns the state of a CIA. For both ports: pins, register, and direction. For both timers: counter, latch, running,
+// toggle, output on port B, and one-shot. The interrupt mask, the pending interrupts, and the interrupt line. The time
+// and the alarm time (hours, minutes, seconds, tenths), and if the alarm is enabled. The shift and the data register.
+// The number of cycles the CIA has been idle for, and the share of the cycles it was active.
+EMSCRIPTEN_KEEPALIVE const double *getCia(int nr)
+{
+    static double result[34];
+    guarded([&] {
+
+        auto &cia = nr ? emu->cia2 : emu->cia1;
+        const auto info = emu->isPaused() ? cia.getInfo() : cia.getCachedInfo();
+        const auto metrics = emu->isPaused() ? cia.getMetrics() : cia.getCachedMetrics();
+        double *p = result;
+        for (auto &port : { info.portA, info.portB }) { *p++ = port.port; *p++ = port.reg; *p++ = port.dir; }
+        for (auto &timer : { info.timerA, info.timerB }) {
+            *p++ = timer.count; *p++ = timer.latch; *p++ = timer.running; *p++ = timer.toggle; *p++ = timer.pbout; *p++ = timer.oneShot;
+        }
+        *p++ = info.imr;
+        *p++ = info.icr;
+        *p++ = !info.intLine;
+        for (auto &time : { info.tod.time, info.tod.alarm }) { *p++ = time.hour; *p++ = time.min; *p++ = time.sec; *p++ = time.tenth; }
+        *p++ = info.todIntEnable;
+        *p++ = info.ssr;
+        *p++ = info.sdr;
+        *p++ = double(metrics.idleSince);
+        *p++ = 1 - metrics.idlePercentage;
+    });
+    return result;
+}
+
+// Returns the state of the VICII and of one of its sprites. The colors are RGB values. See
+// readVicii in src/c64/inspector.svelte.ts for the order.
+EMSCRIPTEN_KEEPALIVE const double *getVicii(int sprite)
+{
+    static double result[47];
+    guarded([&] {
+
+        const auto info = emu->isPaused() ? emu->vicii.getInfo() : emu->vicii.getCachedInfo();
+        const auto spr = emu->vicii.getSpriteInfo(sprite);
+        auto color = [&](u8 nr) {
+            auto abgr = emu->vicii.getColor(nr);
+            return double((abgr & 0xFF) << 16 | (abgr & 0xFF00) | (abgr >> 16 & 0xFF));
+        };
+
+        double *p = result;
+        for (double value : { double(info.xCounter), double(info.yCounter), double(info.vc), double(info.vcBase), double(info.rc), double(info.vmli) }) *p++ = value;
+        for (auto value : { info.ctrl1, info.ctrl2, info.dx, info.dy }) *p++ = value;
+        for (auto value : { info.denBit, info.badLine, info.displayState, info.vblank, info.frameFF.main, info.frameFF.vertical }) *p++ = value;
+        *p++ = double(info.screenGeometry);
+        *p++ = double(info.displayMode);
+        for (auto value : { info.borderColor, info.bgColor0, info.bgColor1, info.bgColor2, info.bgColor3 }) *p++ = color(value);
+        *p++ = info.memSelect;
+        *p++ = info.ultimax;
+        for (auto value : { info.memoryBankAddr, info.screenMemoryAddr, info.charMemoryAddr, info.irqLine }) *p++ = value;
+        for (auto value : { info.imr, info.irr, info.latchedLPX, info.latchedLPY }) *p++ = value;
+        for (auto value : { info.lpLine, info.lpIrqHasOccurred }) *p++ = value;
+        *p++ = spr.x;
+        *p++ = spr.y;
+        for (auto value : { spr.enabled, spr.expandX, spr.expandY, spr.priority, spr.multicolor, spr.ssCollision, spr.sbCollision }) *p++ = value;
+        for (auto value : { spr.color, spr.extraColor1, spr.extraColor2 }) *p++ = color(value);
+    });
+    return result;
+}
+
+// Returns the state of a SID. For each voice: frequency, pulse width, waveform, ADSR, gate, test, sync, and ring. Then
+// volume, paddles, cutoff, resonance, filter type, and the filtered voices. At last, the state of the audio buffer.
+EMSCRIPTEN_KEEPALIVE const double *getSid(int nr)
+{
+    static double result[43];
+    guarded([&] {
+
+        const auto info = emu->isPaused() ? emu->sid.getInfo(nr) : emu->sid.getCachedInfo(nr);
+        const auto metrics = emu->isPaused() ? emu->audioPort.getMetrics() : emu->audioPort.getCachedMetrics();
+        double *p = result;
+        for (auto &voice : info.voice) {
+            *p++ = voice.frequency;
+            *p++ = voice.pulseWidth;
+            for (auto value : { voice.waveform, voice.attackRate, voice.decayRate, voice.sustainRate, voice.releaseRate }) *p++ = value;
+            for (auto value : { voice.gateBit, voice.testBit, voice.hardSync, voice.ringMod }) *p++ = value;
+        }
+        for (auto value : { info.volume, info.potX, info.potY }) *p++ = value;
+        *p++ = info.filterCutoff;
+        for (auto value : { info.filterResonance, info.filterType, info.filterEnableBits }) *p++ = value;
+        *p++ = metrics.fillLevel;
+        *p++ = double(metrics.bufferUnderflows);
+        *p++ = double(metrics.bufferOverflows);
+    });
+    return result;
+}
+
+// Draws the waveform of a SID, or the one of the audio output if the number is negative. Returns RGBA pixels.
+EMSCRIPTEN_KEEPALIVE const u32 *drawWaveform(int width, int height, int nr)
+{
+    static std::vector<u32> pixels;
+    static float amplitude = 0.001f;
+    guarded([&] {
+        pixels.assign(size_t(width) * height, 0);
+        amplitude = emu->sid.draw(pixels.data(), width, height, amplitude, 0xFF808080, nr);
+    });
+    return pixels.data();
+}
+
 static GuardsAPI &guards(bool watch) { return watch ? emu->cpu.watchpoints : emu->cpu.breakpoints; }
 
 // Returns the breakpoints or watchpoints. The cells are the address and the state.

@@ -5,7 +5,7 @@
     import SiLight from '../../emulator/inspector/SiLight.svelte';
     import SiNumberField from '../../emulator/inspector/SiNumberField.svelte';
     import SiPanel from '../../emulator/inspector/SiPanel.svelte';
-    import { formatNumber } from '../../emulator/inspector/numbers';
+    import SiValue from '../../emulator/inspector/SiValue.svelte';
     import { useC64 } from '../context';
 
     const { c64 } = useC64();
@@ -40,13 +40,6 @@
     const markers = ['Set Breakpoint', 'Disable Breakpoint', 'Enable Breakpoint'];
 </script>
 
-{#snippet number(name: string, value: number, digits: number)}
-    <span class="flex items-center justify-between gap-1">
-        {name}:
-        <output aria-label={name} class="bg-inset border-inset-border rounded-su border px-1 text-center font-mono text-[12px] {digits === 4 ? 'w-13' : 'w-9'}">{formatNumber(value, digits)}</output>
-    </span>
-{/snippet}
-
 <SiPanel name="cpu">
     {#snippet controls()}
         <SiNumberField name="Go to Address" placeholder="Go to..." class="w-18" onselect={(address) => inspector.goTo(address)} />
@@ -73,9 +66,9 @@
         </div>
         <div class="flex w-36 shrink-0 flex-col gap-3">
             <div class="grid grid-cols-2 gap-x-3 gap-y-1">
-                {@render number('PC', cpu.pc, 4)}
+                <SiValue name="PC" value={cpu.pc} digits={4} />
                 <span class="text-tiny text-status-error self-center leading-none">{cpu.isBusy && c64.paused ? 'Not in fetch phase' : ''}</span>
-                {#each registers as [name, value]}{@render number(name, value, 2)}{/each}
+                {#each registers as [name, value]}<SiValue {name} {value} />{/each}
             </div>
             <div class="flex justify-between">
                 {#each flags as [name, on]}

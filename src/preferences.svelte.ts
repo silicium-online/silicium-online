@@ -11,7 +11,7 @@ type KeyRule = { codes: readonly string[] };
 const keySet = (...codes: string[]): KeyRule => ({ codes: [...codes, '', '', '', '', '', ''] });       // The order of 'keyActions'
 
 // The panels of the inspector (see emulator/inspector/panels.ts)
-const panelNames = ['screen', 'cpu', 'trace', 'breakpoints', 'memory'] as const;
+const panelNames = ['screen', 'cpu', 'trace', 'breakpoints', 'memory', 'cia', 'vic', 'sid', 'none'] as const;
 export type PanelName = typeof panelNames[number];
 type PanelRule = { panels: readonly PanelName[] };
 
@@ -91,10 +91,10 @@ function checkKeys(value: unknown, { codes }: KeyRule): Key[] {
     return codes.map((code, i) => keys[i] ?? { code, label: '' });              // Older versions have stored fewer keys
 }
 
-// Each panel exists once, and the screen is always there
+// Each panel exists once. Only empty cells may occur several times.
 function isArrangement(value: unknown, { panels }: PanelRule) {
-    return Array.isArray(value) && value.length === panels.length && new Set(value).size === value.length
-        && value.every((name) => panelNames.includes(name)) && value.includes('screen');
+    return Array.isArray(value) && value.length === panels.length
+        && value.every((name, i) => panelNames.includes(name) && (name === 'none' || value.indexOf(name) === i));
 }
 
 // Replaces missing and unknown values by the defaults
