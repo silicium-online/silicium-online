@@ -1,5 +1,6 @@
 <!-- The dialogs of the hub. They may also appear while an emulator is visible, because the sidebar is always there. -->
 <script lang="ts">
+    import AboutDialog from '../AboutDialog.svelte';
     import SuDialog from '../sulfur/SuDialog.svelte';
     import HubImpressum from './HubImpressum.svelte';
     import PrefWindow from './settings/PrefWindow.svelte';
@@ -25,8 +26,7 @@
               okLabel="Delete" cancelable onaccept={library.removeSnapshot.bind(library, actions.deletingSnapshot.machine, actions.deletingSnapshot.snapshot)}
               onclose={() => actions.deletingSnapshot = null} />
 {:else if actions.showAbout}
-    <SuDialog title="Silicium Online" text={'C64, Amiga, and Atari 2600 Virtual Machines\nAn early version.\n\nCopyright (C) Dirk W. Hoffmann'}
-              image={icon} onclose={() => actions.showAbout = false} />
+    <AboutDialog image={icon} subtitle="C64, Amiga, and Atari 2600 Virtual Machines" onclose={() => actions.showAbout = false} />
 {:else if actions.showImpressum}
     <HubImpressum onclose={() => actions.showImpressum = false} />
 {/if}

@@ -12,8 +12,11 @@ const headers = {
     'Cross-Origin-Embedder-Policy': 'require-corp'
 };
 
-// The page has no version number yet, so bug reports contain the commit it was built from
-function version() {
+// The version number is taken from package.json, without a zero at the end
+const version = JSON.parse(readFileSync('package.json', 'utf8')).version.replace(/\.0$/, '');
+
+// Bug reports also contain the commit the page was built from
+function commit() {
     try {
         return execFileSync('git', ['describe', '--always', '--dirty'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     } catch { return 'unknown'; }
@@ -54,7 +57,7 @@ function finish(): Plugin {
 export default defineConfig({
     plugins: [svelte(), tailwindcss(), finish()],
     base: './',
-    define: { __VERSION__: JSON.stringify(version()) },
+    define: { __VERSION__: JSON.stringify(version), __COMMIT__: JSON.stringify(commit()) },
     build: { target: 'es2023' },
     server: { headers },
     preview: { headers }

@@ -4,8 +4,8 @@ Silicium Online brings [Silicium](https://github.com/dirkwhoffmann/silicium) to
 the web. It emulates the Commodore Amiga, the Commodore 64, and the Atari 2600 right
 in your browser, without any installation.
 
-The project is the successor to [vAmiga.net](https://vamiganet.github.io) and is
-still in an early stage. Once it is ready, it will be available at
+The project is the successor to [vAmiga.net](https://vamiganet.github.io). It is
+made for the browser of a desktop computer and available at
 https://silicium-online.github.io.
 
 ## How it works
@@ -35,8 +35,6 @@ https://silicium-online.github.io.
   chips. The C64 has CIA, VICII, and SID. The Amiga has CIA, Agnus, Denise, Colors, Sprites, Paula, Copper, Blitter,
   Control Ports, and Serial Port. The Atari 2600 has PIA, Audio, and three panels for the TIA. Phones are too small for
   the inspector.
-- On phones and tablets, an on-screen joystick replaces the cursor keys. The buttons of the control ports
-  in the toolbar, or the Ports menu, select the port it is connected to.
 - On a touch screen, the picture of the Amiga and the C64 works like a trackpad if a mouse is connected.
   Slide to move the mouse, and tap to click. Tap and slide holds the left button down. Two fingers do
   the same with the right button, so a slide with two fingers opens the menus of the Workbench.
@@ -85,6 +83,8 @@ npm run dev
 finished page to `dist`, and `npm run preview` shows it.
 
 ## Publishing
+
+The version number of the page is stored in `package.json`.
 
 The page is published by GitHub Pages from the repository
 [silicium-online.github.io](https://github.com/silicium-online/silicium-online.github.io).

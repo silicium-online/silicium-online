@@ -10,8 +10,7 @@ import { romLibrary, romName } from './roms.svelte';
 import { snapshotFiles, snapshotName, type Platform, type Snapshot } from './rvm';
 import * as storage from './storage';
 import { crc32 } from './zip';
-
-declare const __VERSION__: string;         // See vite.config.ts
+import { commit, version } from '../version';
 
 export type Row = [name: string, value: string];
 
@@ -221,7 +220,7 @@ export async function storageDetails(): Promise<Row[]> {
 export function report({ rows, script }: Details, storage: Row[]) {
     const list = (rows: Row[]) => rows.map(([name, value]) => `${name}: ${value.replaceAll('\n', ', ')}`).join('\n');
     return [
-        `Silicium Online ${__VERSION__}\n${navigator.userAgent}`,
+        `Silicium Online ${version} (${commit})\n${navigator.userAgent}`,
         list(rows), list(storage),
         ...script ? ['Setup script:\n\n```\n' + script.trim() + '\n```'] : []
     ].join('\n\n') + '\n';

@@ -1,11 +1,14 @@
 <!-- A modal dialog with an icon, a title and a text (SuUserDialog) -->
 <script lang="ts">
+    import type { Snippet } from 'svelte';
     import SuButton from './SuButton.svelte';
 
     // 'otherLabel' adds a third button
-    let { title, text, image, okLabel = 'OK', otherLabel, cancelable = false, onaccept, onother, onclose }: {
+    let { title, text, image, okLabel = 'OK', otherLabel, cancelable = false, onaccept, onother, onclose, children }: {
         title: string, text: string, image: string, okLabel?: string, otherLabel?: string, cancelable?: boolean,
-        onaccept?: () => void, onother?: () => void, onclose: () => void } = $props();
+        onaccept?: () => void, onother?: () => void, onclose: () => void,
+        children?: Snippet                      // Is shown below the text
+    } = $props();
 
     let dialog: HTMLDialogElement;
     $effect(() => dialog.showModal());
@@ -25,6 +28,7 @@
         <div class="min-w-0">
             <div id="dialog-title" class="font-bold">{title}</div>
             <div class="mt-2 wrap-break-word whitespace-pre-line">{text}</div>
+            {@render children?.()}
         </div>
     </div>
     <div class="mt-4 flex justify-end gap-2">

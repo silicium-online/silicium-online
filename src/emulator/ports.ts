@@ -4,6 +4,7 @@ import type { Icon } from '../sulfur/icons';
 import { gamepads } from './gamepads.svelte';
 import { keyHint } from './key-hint.svelte';
 import { padIndex, stickActions, type KeyAction } from './key-sets.svelte';
+import { offersTouchStick } from './touch-stick';
 import { separator, type MenuItem } from '../sulfur/menu';
 
 // Game pads are numbered by the browser
@@ -26,7 +27,7 @@ function devices(selected: Device): Entry[] {
         { device: 'keys', name: 'Keymap 1', icon: 'joystick' },
         { device: 'keys2', name: 'Keymap 2', icon: 'joystick' },
         ...pads.map((device): Entry => ({ device, name: gamepads.nameOf(padIndex(device)!), icon: 'game-controller' })),
-        { device: 'touch', name: 'On-Screen Joystick', icon: 'hand-tap' }
+        ...offersTouchStick ? [{ device: 'touch', name: 'On-Screen Joystick', icon: 'hand-tap' } as const] : []
     ];
 }
 

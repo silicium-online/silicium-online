@@ -5,8 +5,11 @@ import type { StickAction } from '../preferences.svelte';
 // The numbers of the actions in the core
 export type StickActions = Record<StickAction, { press: number, release: number }>;
 
+// At the moment, the page is made for computers. The on-screen joystick is complete, but not offered.
+export const offersTouchStick: boolean = false;
+
 // Devices without a mouse or a trackpad most likely have no keyboard either. They start with the on-screen joystick.
-export const defaultJoystick = () => matchMedia('(hover: none) and (pointer: coarse)').matches ? 'touch' : 'keys';
+export const defaultJoystick = () => offersTouchStick && matchMedia('(hover: none) and (pointer: coarse)').matches ? 'touch' : 'keys';
 
 // Turns the position of the stick into the actions of a joystick. Only reports changes.
 export class TouchStick {

@@ -1,5 +1,6 @@
 {
   "name": "silicium-online",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "scripts": {

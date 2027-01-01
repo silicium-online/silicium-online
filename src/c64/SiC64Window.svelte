@@ -4,6 +4,7 @@
     import { fade } from 'svelte/transition';
     import { router } from '../router.svelte';
     import { running, type Opened } from '../running.svelte';
+    import AboutDialog from '../AboutDialog.svelte';
     import SuDialog from '../sulfur/SuDialog.svelte';
     import { actions as hub } from '../hub/HubActions.svelte';
     import { audio } from '../emulator/audio.svelte';
@@ -157,5 +158,5 @@
     <SuDialog title={actions.request.title} text={(visible ? '' : `${machine?.manifest.name} is about to be closed. `) + actions.request.text} image={help} okLabel={actions.request.okLabel} otherLabel={actions.request.otherLabel} cancelable
               onaccept={actions.request.accept} onother={actions.request.other} onclose={() => actions.request = null} />
 {:else if actions.showAbout}
-    <SuDialog title="Silicium Online" text={'An early version.\n\nCopyright (C) Dirk W. Hoffmann'} image={icon} onclose={() => actions.showAbout = false} />
+    <AboutDialog image={icon} onclose={() => actions.showAbout = false} />
 {/if}

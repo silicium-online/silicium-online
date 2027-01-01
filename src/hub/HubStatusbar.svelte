@@ -7,6 +7,7 @@
     import { actions } from './HubActions.svelte';
     import github from '../assets/github.svg';
     import impressum from '../assets/impressum.svg';
+    import { version } from '../version';
 
     const warnings = $derived.by(() => {
         const machines = library.warning, roms = romLibrary.warning, { damaged } = romLibrary;
@@ -36,7 +37,7 @@
                 <SuSymbol symbol="warning" size={16} /><span class="truncate">{warnings}</span>
             </button>
         {:else}
-            <span class="text-tertiary truncate">An early version</span>
+            <span class="text-tertiary truncate">Version {version}</span>
         {/if}
     </div>
     <button class="hover:text-primary flex shrink-0 items-center gap-1.5" onclick={() => actions.showImpressum = true}>
