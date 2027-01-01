@@ -21,7 +21,7 @@
     import SiAmRegistersPanel from './inspector/SiAmRegistersPanel.svelte';
     import SiAmProgramPanel from './inspector/SiAmProgramPanel.svelte';
     import SiAmTracePanel from './inspector/SiAmTracePanel.svelte';
-    import SiAmBreakpointsPanel from './inspector/SiAmBreakpointsPanel.svelte';
+    import SiAmGuardsPanel from './inspector/SiAmGuardsPanel.svelte';
     import SiAmMemoryPanel from './inspector/SiAmMemoryPanel.svelte';
     import SiAmCIAPanel from './inspector/SiAmCIAPanel.svelte';
     import SiAmAgnusPanel from './inspector/SiAmAgnusPanel.svelte';
@@ -69,7 +69,7 @@
     const showsInspector = $derived(actions.showInspector && amiga.loaded && !layout.isPhone);
     const panels: InspectorProps['panels'] = [
         { text: 'CPU (Registers)', value: 'registers' }, { text: 'CPU (Program)', value: 'cpu' },
-        { text: 'Trace', value: 'trace' }, { text: 'Breakpoints', value: 'breakpoints' }, { text: 'Memory', value: 'memory' },
+        { text: 'Trace', value: 'trace' }, { text: 'Guards', value: 'breakpoints' }, { text: 'Memory', value: 'memory' },
         { text: 'CIA', value: 'cia' }, { text: 'Agnus', value: 'agnus' }, { text: 'Denise', value: 'denise' }, { text: 'Colors', value: 'colors' }, { text: 'Sprites', value: 'sprites' },
         { text: 'Paula', value: 'paula' }, { text: 'Copper', value: 'copper' }, { text: 'Blitter', value: 'blitter' }, { text: 'Minterms', value: 'minterms' }, { text: 'Ports', value: 'ports' },
         { text: 'Events', value: 'events' }, { text: 'Logic Analyzer', value: 'logic' }, { text: 'XRay', value: 'xray' }
@@ -114,7 +114,7 @@
     {#if name === 'registers'}<SiAmRegistersPanel />
     {:else if name === 'cpu'}<SiAmProgramPanel />
     {:else if name === 'trace'}<SiAmTracePanel />
-    {:else if name === 'breakpoints'}<SiAmBreakpointsPanel />
+    {:else if name === 'breakpoints'}<SiAmGuardsPanel />
     {:else if name === 'memory'}<SiAmMemoryPanel />
     {:else if name === 'cia'}<SiAmCIAPanel />
     {:else if name === 'agnus'}<SiAmAgnusPanel />

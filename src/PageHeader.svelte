@@ -27,9 +27,9 @@
                 {@render buttons?.()}
             </div>
         {/if}
-        <div class="flex {compact ? 'small:min-h-8 min-h-10' : 'small:mt-0 -mt-1'}">
+        <div class="flex {compact ? 'min-h-8' : 'small:mt-0 -mt-0.5'}">
             <!-- Belongs to the sidebar. On a phone, the sidebar is located below the header, and the row isn't divided. -->
-            <div class="flex shrink-0 small:py-1 items-center py-1.5 pl-2 {layout.showSidebar ? 'sm:w-64 sm:pr-2' : ''}">
+            <div class="flex shrink-0 items-center py-1 pl-2 {layout.showSidebar ? 'sm:w-64 sm:pr-2' : ''}">
                 <SuBarGroup>
                     {#if layout.isPhone && running.isVisible}
                         <SuBarButton symbol="house" text="Back to the Hub" onclick={() => layout.showHub()} />
@@ -45,7 +45,7 @@
                     </div>
                 {/if}
             </div>
-            <div class="flex min-w-0 small:gap-0 small:py-1 flex-1 items-center gap-1 py-1.5 pr-2 {layout.showSidebar ? 'pl-1 sm:pl-2' : 'pl-1'}">
+            <div class="flex min-w-0 small:gap-0 flex-1 items-center gap-1 py-1 pr-2 {layout.showSidebar ? 'pl-1 sm:pl-2' : 'pl-1'}">
                 {#if compact}
                     <SuBarGroup><SuBarButton symbol="list" text={layout.showsMenu ? 'Show Toolbar' : 'Show Menu'} onclick={() => layout.showsMenu = !layout.showsMenu} /></SuBarGroup>
                     <SuBarSpacer />

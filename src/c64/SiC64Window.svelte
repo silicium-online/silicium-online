@@ -27,7 +27,7 @@
     import SiC64XRayPanel from './inspector/SiC64XRayPanel.svelte';
     import SiC64MemoryPanel from './inspector/SiC64MemoryPanel.svelte';
     import SiC64TracePanel from './inspector/SiC64TracePanel.svelte';
-    import SiC64BreakpointsPanel from './inspector/SiC64BreakpointsPanel.svelte';
+    import SiC64GuardsPanel from './inspector/SiC64GuardsPanel.svelte';
     import type { InspectorProps } from '../emulator/inspector/panels';
     import { preferences, type PanelName } from '../preferences.svelte';
     import { layout } from '../layout.svelte';
@@ -67,7 +67,7 @@
     const showsInspector = $derived(actions.showInspector && c64.loaded && !layout.isPhone);
     const panels: InspectorProps['panels'] = [
         { text: 'CPU (Registers)', value: 'registers' }, { text: 'CPU (Program)', value: 'cpu' },
-        { text: 'Trace', value: 'trace' }, { text: 'Breakpoints', value: 'breakpoints' }, { text: 'Memory', value: 'memory' },
+        { text: 'Trace', value: 'trace' }, { text: 'Guards', value: 'breakpoints' }, { text: 'Memory', value: 'memory' },
         { text: 'CIA', value: 'cia' }, { text: 'VICII', value: 'vic' }, { text: 'SID', value: 'sid' },
         { text: 'Events', value: 'events' }, { text: 'Logic Analyzer', value: 'logic' }, { text: 'XRay', value: 'xray' }
     ];
@@ -111,7 +111,7 @@
     {#if name === 'registers'}<SiC64RegistersPanel />
     {:else if name === 'cpu'}<SiC64ProgramPanel />
     {:else if name === 'trace'}<SiC64TracePanel />
-    {:else if name === 'breakpoints'}<SiC64BreakpointsPanel />
+    {:else if name === 'breakpoints'}<SiC64GuardsPanel />
     {:else if name === 'memory'}<SiC64MemoryPanel />
     {:else if name === 'cia'}<SiC64CIAPanel />
     {:else if name === 'vic'}<SiC64VICPanel />
