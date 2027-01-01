@@ -1,5 +1,6 @@
-<!-- The frame of a panel. There is one layout for all sizes: more space only makes the lists larger. A panel has to fit into a
-     quarter of the window, which means about 400 x 300 pixels. If there is less space, it scrolls. -->
+<!-- The frame of a panel. There is one layout for all sizes: more space only makes the lists larger. Most panels fit into a
+     quarter of the window, which means about 400 x 300 pixels. Panels with many elements may use the full height of a column
+     (400 x 630). If there is less space, a panel scrolls. -->
 <script lang="ts">
     import type { Snippet } from 'svelte';
     import type { PanelName } from '../../preferences.svelte';
