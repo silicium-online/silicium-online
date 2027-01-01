@@ -14,7 +14,7 @@ import { encode, manifestFile, snapshotFiles, snapshotFolder, type RVMFile, type
 import type { C64Core } from './core';
 import { Inspector } from './inspector.svelte';
 import { steps, type Step } from '../emulator/inspector/debugger';
-import { visibleArea } from './cutout';
+import { fullArea, visibleArea } from './cutout';
 import { c64Keys, mouseButtons, positionalKeys, specialKeys, stickActions } from './keys';
 import { noRoms, romSlots, type RomSlot } from './roms';
 import type { Model } from './models';
@@ -118,6 +118,7 @@ export class C64 {
     private savedWarpLine = '';             // Set while the warp mode of the settings is overridden
     private forcedWarpMode = 0;             // The mode that is used in the meantime
     private pal?: boolean;
+    private zoomedOut = false;              // The whole texture is shown
     private refreshRate = 0;
     private frameTimes: number[] = [];
     private insertions?: number[];          // The number of inserted disks, counted since RetroShell has been opened
@@ -299,6 +300,8 @@ export class C64 {
         this.updateKeys();
         this.shell.update();
         this.inspector.update(now, this.paused);
+        this.video.overlay = this.inspector.overlay;
+        if (this.loaded && this.inspector.zoomsOut !== this.zoomedOut) this.updateVideo();
         if (this.poweredOn && !this.pending || this.showsNoise) this.video.draw();
         if (this.poweredOn || this.starting || this.shell.isOpen) this.core._wakeUp();
     };
@@ -318,10 +321,11 @@ export class C64 {
 
     // Applies the settings that are not handled by the core
     private updateVideo() {
-        const { config } = this;
-        this.video.setCutout(visibleArea({
+        const { config, core } = this;
+        this.zoomedOut = this.inspector.zoomsOut;
+        this.video.setCutout(this.zoomedOut ? fullArea(core._texWidth(), core._texHeight()) : visibleArea({
             hZoom: config['MON.HZOOM'], vZoom: config['MON.VZOOM'], hCenter: config['MON.HCENTER'], vCenter: config['MON.VCENTER']
-        }, !!this.core._isPal()));
+        }, !!core._isPal()));
         this.video.draw(true);
     }
 

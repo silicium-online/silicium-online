@@ -3,6 +3,7 @@
 
 import { coreFormat } from '../emulator/inspector/numbers';
 import type { Position } from '../emulator/inspector/debugger';
+import type { Overlay } from '../emulator/video';
 import type { C64Core } from './core';
 
 export type Instruction = { address: number, breakpoint: number, cells: string[] };     // 0 = no breakpoint, 1 = enabled, 2 = disabled
@@ -12,7 +13,7 @@ export type Guard = { address: number, enabled: boolean };
 // The number of disassembled instructions
 const windowSize = 256;
 
-type Panel = 'cpu' | 'trace' | 'memory' | 'cia' | 'vic' | 'sid';           // The ones that need data of their own
+type Panel = 'cpu' | 'trace' | 'memory' | 'cia' | 'vic' | 'sid' | 'events' | 'logic';           // The ones that need data of their own
 
 const noCpu = () => ({
     pc0: -1, pc: 0, sp: 0, a: 0, x: 0, y: 0, port: 0, direction: 0, flags: 0, irq: 0, nmi: 0, rdy: false, jammed: false, isBusy: false
@@ -62,6 +63,40 @@ const readSid = ({ next, flag, list }: Values) => ({
     bufferLevel: Math.round(next() * 100), underflows: next(), overflows: next()
 });
 
+// The state of an event slot. Only pending events have a trigger.
+export type Event = { slot: string, name: string, trigger?: { clock: string, frame: number, line: number, cycle: number, due: number } };
+
+const readEvents = ([clocks, ...slots]: string[][]) => ({
+    clocks,
+    slots: slots.map(([slot, name, clock, ...rest]): Event => {
+        const [frame, line, cycle, due] = rest.map(Number);
+        return { slot, name, trigger: clock ? { clock, frame, line, cycle, due } : undefined };
+    })
+});
+
+// The number of CPU cycles shown by the logic analyzer, which is a bit more than four lines
+export const sampleCount = 256;
+
+// Ordered as in LogicAnalyzerSample. There are two clock phases. The owner of the bus is 0 = none, 1 = CPU, and 2 = VICII.
+const readSample = ({ next, flag, list }: Values) => ({
+    frame: next(), line: next(), cycle: next(), clock: next(), reads: flag(), isAvailable: flag(),
+    phases: times(2, () => ({ address: next(), data: next(), owner: next(), access: next(), symbol: '' })),
+    values: list(4)
+});
+export type Sample = ReturnType<typeof readSample>;
+
+const readLogic = (values: Values) => ({
+    isConnected: values.flag(), probes: values.list(4), addresses: values.list(4),
+    samples: times(values.next(), () => readSample(values))
+});
+
+const toHex = (color: number) => '#' + [color, color >> 8, color >> 16].map((value) => (value & 0xFF).toString(16).padStart(2, '0')).join('');
+const fromHex = (color: string) => [5, 3, 1].reduce((result, i) => result << 8 | parseInt(color.slice(i, i + 2), 16), 0);
+
+const readXray = ({ next, flag }: Values) => ({
+    mode: next(), overlay: flag(), style: next(), opacity: next(), channels: times(6, flag), layers: next(), colors: times(11, () => toHex(next()))
+});
+
 // What the memory panel shows
 class Memory {
     source = $state(0);                             // The memory the CPU can see (see getMemory in bridge/c64.cpp)
@@ -91,6 +126,11 @@ export class Inspector {
     cia = $state.raw(readCia(noValues(34)));
     vic = $state.raw(readVicii(noValues(47)));
     sid = $state.raw(readSid(noValues(43)));
+    events = $state.raw(readEvents([[]]));
+    logic = $state.raw(readLogic(noValues(10)));
+    xray = $state.raw(readXray(noValues(22)));
+    showsSymbols = $state(false);           // The logic analyzer shows names instead of addresses
+    zoomedOut = $state(false);              // The screen includes the blanking areas
     selectedCia = $state(0);
     selectedSprite = $state(0);
     selectedSid = $state(0);
@@ -112,6 +152,7 @@ export class Inspector {
     }
 
     close() {
+        if (this.core) this.setOption('LA.CONNECT', 0);
         this.core?._setInspecting(0);
         this.core?._setTracing(0);
         this.reset();
@@ -128,7 +169,10 @@ export class Inspector {
     watch(panel: Panel) {
         this.watched.add(panel);
         this.refresh();
-        return () => { this.watched.delete(panel); };
+        return () => {
+            this.watched.delete(panel);
+            if (panel === 'logic' && this.core) this.setOption('LA.CONNECT', 0);
+        };
     }
 
     // Called once per screen refresh
@@ -156,6 +200,12 @@ export class Inspector {
         if (this.watched.has('cia')) this.cia = readCia(values(core._getCia(this.selectedCia), 34));
         if (this.watched.has('vic')) this.vic = readVicii(values(core._getVicii(this.selectedSprite), 47));
         if (this.watched.has('sid')) this.sid = readSid(values(core._getSid(this.selectedSid), 43));
+        this.xray = readXray(values(core._getXray(), 22));
+        if (this.watched.has('logic')) this.refreshLogic(core);
+        if (this.watched.has('events')) {
+            const events = this.read('events', core._getEvents());
+            if (events?.length) this.events = readEvents(events);
+        }
         if (this.watched.has('trace')) {
             const trace = this.read('trace', core._getTrace(coreFormat()));
             if (trace) this.trace = trace.map(([address, ...cells]) => ({ address: Number(address), cells }));
@@ -177,6 +227,67 @@ export class Inspector {
         if (!core || width <= 0 || height <= 0) return;
         const ptr = core._drawWaveform(width, height, this.waveformSource ? this.selectedSid : -1);
         return new ImageData(new Uint8ClampedArray(core.HEAPU8.subarray(ptr, ptr + 4 * width * height)), width, height);
+    }
+
+    // The signals are only recorded while the panel is open
+    private refreshLogic(core: C64Core) {
+        const ptr = core._getLogic(sampleCount) >> 3;
+        const logic = readLogic(new Values(core.HEAPF64.subarray(ptr)));
+        if (!logic.isConnected) this.setOption('LA.CONNECT', 1);
+        if (this.showsSymbols) {
+            for (const [i, line] of core.UTF8ToString(core._getSymbols()).split('\n').slice(0, -1).entries()) {
+                line.split('\x1f').forEach((symbol, phase) => logic.samples[i].phases[phase].symbol = symbol);
+            }
+        }
+        this.logic = logic;
+    }
+
+    // Connects a channel of the logic analyzer with a signal (see Probe), or with an address
+    connect(channel: number, probe: number, address?: number) {
+        this.change(() => {
+            if (address !== undefined) this.setOption(`LA.ADDR${channel}`, address);
+            this.setOption(`LA.PROBE${channel}`, probe);
+        });
+    }
+
+    showSymbols(showsSymbols: boolean) {
+        this.showsSymbols = showsSymbols;
+        this.refresh();
+    }
+
+    setXray(values: { mode?: number, overlay?: boolean, style?: number, opacity?: number, layers?: number }) {
+        const names = { mode: 'XRAY.MODE', overlay: 'XRAY.OVERLAY', style: 'XRAY.OVERLAY_STYLE', opacity: 'XRAY.OVERLAY_OPACITY', layers: 'VICII.CUT_LAYERS' };
+        this.change(() => { for (const [name, value] of Object.entries(values)) this.setOption(names[name as keyof typeof names], Number(value)); });
+    }
+
+    setXrayChannel(nr: number, value: boolean) { this.change(() => this.setOption(`XRAY.DMA_CHANNEL${nr}`, value ? 1 : 0)); }
+    setXrayColor(nr: number, color: string) { this.change(() => this.setOption(`XRAY.COLOR${nr}`, fromHex(color))); }
+
+    // Draws the picture of the XRay view
+    xrayImage() {
+        const { core } = this;
+        if (!core) return;
+        const width = core._texWidth(), height = core._texHeight();
+        core._lockTexture();
+        const ptr = core._getXrayTexture();
+        const image = new ImageData(new Uint8ClampedArray(core.HEAPU8.subarray(ptr, ptr + 4 * width * height)), width, height);
+        core._unlockTexture();
+        return image;
+    }
+
+    // What is blended into the screen. Both settings only have an effect while the inspector is open.
+    get overlay(): Overlay | undefined {
+        const { core, xray: { mode, overlay, style, opacity } } = this;
+        return core && mode && overlay ? { pixels: () => core._getXrayTexture(), style, opacity: opacity / 255 } : undefined;
+    }
+
+    get zoomsOut() { return !!this.core && this.zoomedOut; }
+
+    private setOption(name: string, value: number) {
+        const core = this.core!, size = name.length + 1, ptr = core._malloc(size);
+        core.stringToUTF8(name, ptr, size);
+        core._setOption(ptr, value, -1);
+        core._free(ptr);
     }
 
     private refreshCpu(core: C64Core) {

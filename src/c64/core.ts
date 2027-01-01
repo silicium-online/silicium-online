@@ -61,6 +61,11 @@ export interface C64Core extends Core {
     _getVicii(sprite: number): number;
     _getSid(nr: number): number;
     _drawWaveform(width: number, height: number, nr: number): number;
+    _getEvents(): number;
+    _getLogic(count: number): number;
+    _getSymbols(): number;
+    _getXray(): number;
+    _getXrayTexture(): number;
     _getMemory(source: number): number;
     _getBytes(memory: number, start: number, rows: number, count: number, decimal: number): number;
     _getGuards(watch: number): number;

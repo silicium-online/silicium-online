@@ -888,6 +888,93 @@ EMSCRIPTEN_KEEPALIVE const u32 *drawWaveform(int width, int height, int nr)
     return pixels.data();
 }
 
+// Returns the clocks of the CPU, the VICII (in frames), and both CIAs in the first row. The others describe the event slots:
+// name, event, trigger cycle, frame (relative to the current one), line, cycle, and the time until the event is due.
+// If nothing is pending, the last five cells are missing.
+EMSCRIPTEN_KEEPALIVE const char *getEvents()
+{
+    static std::string text;
+    text.clear();
+    guarded([] {
+
+        const auto info = emu->isPaused() ? emu->c64.getInfo() : emu->c64.getCachedInfo();
+        text = std::format("{}\x1f{}\x1f{}\x1f{}\n", info.cpuProgress, info.frame, info.cia1Progress, info.cia2Progress);
+        for (long i = 0; i < SLOT_COUNT; i++) {
+
+            auto &slot = info.slotInfo[i];
+            text += std::format("{}\x1f{}", EventSlotEnum::key(EventSlot(i)), slot.eventName ? slot.eventName : "");
+            if (slot.trigger != INT64_MAX) {     // Nothing is pending
+                text += std::format("\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}", slot.trigger, slot.frameRel, slot.vpos, slot.hpos, slot.triggerRel);
+            }
+            text += '\n';
+        }
+    });
+    return text.c_str();
+}
+
+// The samples of the logic analyzer that are shown
+static std::vector<LogicAnalyzerSample> samples;
+
+// Returns the state of the logic analyzer: if it is connected, its probes, their addresses, and the number of samples. They
+// are followed by the latest samples. See readLogic in src/c64/inspector.svelte.ts for the order.
+EMSCRIPTEN_KEEPALIVE const double *getLogic(int count)
+{
+    static std::vector<double> result;
+    result.clear();
+    guarded([&] {
+
+        const auto config = emu->logicAnalyzer.getConfig();
+        samples = emu->logicAnalyzer.getTrace();
+        if (isize(samples.size()) > count) samples.erase(samples.begin(), samples.end() - count);
+
+        auto put = [](auto... values) { (result.push_back(double(values)), ...); };
+        put(config.connect);
+        for (auto probe : config.channel) put(probe);
+        for (auto addr : config.addr) put(addr);
+        put(samples.size());
+        for (auto &s : samples) {
+            put(s.frame, s.vpos, s.hpos, s.cycle, s.read, (s.lines & LA::BA) != 0);
+            put(s.addrPhi1, s.dataPhi1, s.ownerPhi1, s.accessPhi1, s.addrPhi2, s.dataPhi2, s.owner, s.accessPhi2);
+            for (auto value : s.values) put(value);
+        }
+    });
+    if (result.size() < 10) result.assign(10, 0);
+    return result.data();
+}
+
+// Returns the names of the registers or memory areas that have been accessed in both clock phases of each sample. Has to be
+// called after getLogic().
+EMSCRIPTEN_KEEPALIVE const char *getSymbols()
+{
+    static std::string text;
+    text.clear();
+    guarded([] {
+        for (auto &s : samples) {
+            text += std::format("{}\x1f{}\n", LogicAnalyzerAPI::symbolize(s.addrPhi1, s.typePhi1), LogicAnalyzerAPI::symbolize(s.addrPhi2, s.typePhi2));
+        }
+    });
+    return text.c_str();
+}
+
+// Returns the settings of the XRay view: mode, overlay, its style and opacity, the DMA channels, the layers, and the colors
+EMSCRIPTEN_KEEPALIVE const double *getXray()
+{
+    static double result[11 + XRAY_COLOR_COUNT];
+    guarded([] {
+
+        const auto config = emu->xray.getConfig();
+        double *p = result;
+        *p++ = double(config.mode);
+        *p++ = config.dmaOverlay;
+        *p++ = double(config.dmaDisplayMode);
+        *p++ = config.dmaOpacity;
+        for (auto channel : config.dmaChannel) *p++ = channel;
+        *p++ = config.cutLayers;
+        for (auto color : config.dmaColor) *p++ = color & 0xFFFFFF;
+    });
+    return result;
+}
+
 static GuardsAPI &guards(bool watch) { return watch ? emu->cpu.watchpoints : emu->cpu.breakpoints; }
 
 // Returns the breakpoints or watchpoints. The cells are the address and the state.
@@ -930,6 +1017,9 @@ EMSCRIPTEN_KEEPALIVE const u32 *lockTexture()
     textureInfo[0] = int(nr);
     return result;
 }
+
+// Returns the picture drawn by the XRay view. Only allowed between lockTexture() and unlockTexture().
+EMSCRIPTEN_KEEPALIVE const u32 *getXrayTexture() { return emu->videoPort.getXrayTexture(); }
 
 EMSCRIPTEN_KEEPALIVE void unlockTexture() { emu->videoPort.unlockTexture(); }
 EMSCRIPTEN_KEEPALIVE const int *getTextureInfo() { return textureInfo; }

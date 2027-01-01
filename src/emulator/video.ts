@@ -3,6 +3,9 @@ import type { Core } from './core';
 // A part of the emulator texture, in texels
 export type Cutout = { x: number, y: number, w: number, h: number };
 
+// Blends another picture into the one of the emulator (0 = foreground layer, 1 = background layer, 2 = mixed layers)
+export type Overlay = { pixels: () => number, style: number, opacity: number };
+
 const vertexShader = `#version 300 es
     uniform vec4 cutout;
     out vec2 uv;
@@ -21,6 +24,8 @@ const fragmentShader = `#version 300 es
     uniform int mode;
     uniform vec2 brightness;        // Long field, short field
     uniform bool sharp;             // Don't blur the columns either
+    uniform sampler2D xray;
+    uniform vec3 overlay;           // 1 = switched on, style, opacity
     in vec2 uv;
     out vec4 color;
     float sharpen(float x) {
@@ -37,6 +42,15 @@ const fragmentShader = `#version 300 es
             pos.x = sharpen(uv.x * width) / width;
         }
         vec3 texel = useLong ? texture(longField, pos).rgb * brightness.x : texture(shortField, pos).rgb * brightness.y;
+
+        // The same arithmetic as in sic64merge.frag: black parts of the overlay dim the picture
+        if (overlay.x > 0.5) {
+            vec3 effect = texture(xray, pos).rgb;
+            bool isEffect = effect != vec3(0.0);
+            float opacity = overlay.z;
+            if (isEffect) texel = overlay.y == 1.0 ? effect : mix(effect, texel, 1.0 - opacity);
+            else if (overlay.y > 0.5) texel *= overlay.y == 1.0 ? opacity : 1.0 - opacity;
+        }
         color = vec4(texel, 1.0);
     }`;
 
@@ -46,12 +60,16 @@ export class Video {
     private mode: WebGLUniformLocation;
     private brightness: WebGLUniformLocation;
     private cutout: WebGLUniformLocation;
+    private overlayLocation: WebGLUniformLocation;
+    private hadOverlay = false;
     private lastNr = -1;
     private interlaced = false;
     private flickerCount = 0;
 
     // The loss of brightness of the two half pictures, which take turns (0 ... 1)
     jitter = 0;
+
+    overlay?: Overlay;
 
     constructor(private core: Core, canvas: HTMLCanvasElement, { sharp = false } = {}) {
 
@@ -71,20 +89,22 @@ export class Video {
         gl.useProgram(program);
 
         const w = core._texWidth(), h = core._texHeight();
-        for (const unit of [0, 1]) {
+        for (const unit of [0, 1, 2]) {
             gl.activeTexture(gl.TEXTURE0 + unit);
             gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
             gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, unit === 2 ? gl.NEAREST : gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, unit === 2 ? gl.NEAREST : gl.LINEAR);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         }
         const location = (name: string) => gl.getUniformLocation(program, name)!;
         gl.uniform1i(location('longField'), 0);
         gl.uniform1i(location('shortField'), 1);
+        gl.uniform1i(location('xray'), 2);
         gl.uniform1i(location('sharp'), sharp ? 1 : 0);
         this.cutout = location('cutout');
+        this.overlayLocation = location('overlay');
         this.brightness = location('brightness');
         this.mode = location('mode');
     }
@@ -97,28 +117,33 @@ export class Video {
         this.gl.uniform4f(this.cutout, x / width, y / height, w / width, h / height);
     }
 
+    private upload(unit: number, pixels: number) {
+        const { core, gl } = this;
+        const w = core._texWidth(), h = core._texHeight();
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(core.HEAPU8.buffer, pixels, w * h * 4));
+    }
+
     // Draws the latest picture if it is a new one, or if it flickers
     draw(force = false) {
 
-        const { core, gl } = this;
+        const { core, gl, overlay } = this;
         const pixels = core._lockTexture();
         const info = core._getTextureInfo() >> 2;
         const nr = core.HEAP32[info], long = core.HEAP32[info + 1], prevLong = core.HEAP32[info + 2];
         const isNew = nr !== this.lastNr;
 
         if (isNew) {
-            const w = core._texWidth(), h = core._texHeight();
-            gl.activeTexture(gl.TEXTURE0 + (long ? 0 : 1));
-            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE,
-                             new Uint8Array(core.HEAPU8.buffer, pixels, w * h * 4));
+            this.upload(long ? 0 : 1, pixels);
             this.lastNr = nr;
         }
+        if (overlay) this.upload(2, overlay.pixels());
         core._unlockTexture();
 
         if (isNew) this.interlaced = long !== prevLong;
         const flickers = this.interlaced && this.jitter > 0;
 
-        if (isNew || force || flickers) {
+        if (isNew || force || flickers || overlay || this.hadOverlay) {
 
             // Each half picture is dimmed for two refreshes of the screen
             const dimLong = this.flickerCount % 4 < 2;
@@ -126,6 +151,8 @@ export class Video {
             const weight = 1 - this.jitter;
             gl.uniform2f(this.brightness, flickers && dimLong ? weight : 1, flickers && !dimLong ? weight : 1);
             gl.uniform1i(this.mode, this.interlaced ? 2 : long ? 1 : 0);
+            gl.uniform3f(this.overlayLocation, overlay ? 1 : 0, overlay?.style ?? 0, overlay?.opacity ?? 0);
+            this.hadOverlay = !!overlay;
             gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         }
