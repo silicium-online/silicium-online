@@ -11,6 +11,7 @@ export interface Debugger {
     readonly paused: boolean;
     runOrPause(): void;
     step(kind: Step): void;
+    readonly stepsCycles: boolean;                              // The core can stop in the middle of an instruction
     releaseKeys(): void;                                        // From now on, the keys belong to the inspector
     readonly inspector: {
         readonly beam: Position & { frame: number },

@@ -32,7 +32,7 @@
             <SuBarButton symbol="arrow-bend-right-down" text="Step Over" enabled={canStep} onclick={() => emulator.step('over')} />
         </SuBarGroup>
         <SuBarGroup>
-            <SuBarButton symbol="pulse" text="Step Cycle" enabled={canStep} onclick={() => emulator.step('cycle')} />
+            {#if emulator.stepsCycles}<SuBarButton symbol="pulse" text="Step Cycle" enabled={canStep} onclick={() => emulator.step('cycle')} />{/if}
             <SuBarButton symbol="arrow-line-right" text="Finish Line" enabled={canStep} onclick={() => emulator.step('line')} />
             <SuBarButton symbol="arrow-line-down" text="Finish Frame" enabled={canStep} onclick={() => emulator.step('frame')} />
         </SuBarGroup>

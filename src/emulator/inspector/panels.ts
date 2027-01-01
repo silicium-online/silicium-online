@@ -6,6 +6,7 @@ import type { Debugger } from './debugger';
 
 export type InspectorProps = {
     emulator: Debugger,
+    arrangement: 'amigaPanels' | 'c64Panels',               // Each emulator remembers its own panels
     panels: { text: string, value: PanelName }[],           // The ones of this emulator
     panel: Snippet<[name: PanelName]>,
     onclose: () => void
@@ -15,10 +16,10 @@ export type InspectorProps = {
 export const [useInspector, provideInspector] = createContext<() => InspectorProps>();
 
 // The panels on the screen. Each layout remembers its own ones.
-export const openPanels = () => preferences.inspector[preferences.inspector.layout];
+export const openPanels = ({ arrangement }: InspectorProps) => preferences[arrangement][preferences.inspector.layout];
 
-// Shows a panel in a cell. Each one exists once, so if it is open already, the other cell becomes empty.
-export function choosePanel(cell: number, name: PanelName) {
-    const panels = openPanels().map((panel, i) => i === cell ? name : panel === name ? 'none' : panel);
-    preferences.set('inspector', { [preferences.inspector.layout]: panels });
+// Shows a panel in a cell. Each one exists once, so the menus only offer the ones that aren't open. Empty cells may occur several times.
+export function choosePanel(inspector: InspectorProps, cell: number, name: PanelName) {
+    const panels = openPanels(inspector).map((panel, i) => i === cell ? name : panel);
+    preferences.set(inspector.arrangement, { [preferences.inspector.layout]: panels });
 }

@@ -53,6 +53,7 @@
             { text: 'Status Bar', checked: actions.showStatusBar, action: () => actions.toggleStatusBar() },
             separator,
             { text: 'RetroShell', enabled: amiga.loaded && !amiga.starting, checked: amiga.shell.isOpen, action: () => actions.toggleShell() },
+            { text: 'Inspector', enabled: amiga.loaded && !layout.isPhone, checked: actions.showInspector, action: () => actions.showInspector = !actions.showInspector },
             separator,
             { text: 'Full Screen', checked: actions.fullscreen, action: () => actions.toggleFullscreen() }
         ] },

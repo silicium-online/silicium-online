@@ -15,10 +15,13 @@ const base = () => format().startsWith('hex') ? 16 : 10;
 // The number of the format inside the core
 export const coreFormat = () => numberFormats.findIndex(({ value }) => value === format());
 
-// Padded numbers have the given number of digits. Bytes and addresses need one more in the decimal format.
+// The number of digits of bytes, words, addresses, and long words in the decimal format
+const decimalDigits: Record<number, number> = { 2: 3, 4: 5, 6: 8, 8: 10 };
+export const digitCount = (digits: number) => base() === 10 ? decimalDigits[digits] ?? digits : digits;
+
+// Padded numbers have the given number of digits, or more in the decimal format
 export function formatNumber(value: number, digits: number) {
-    const width = base() === 10 && (digits === 2 || digits === 4) ? digits + 1 : digits;
-    return value.toString(base()).toUpperCase().padStart(format().endsWith('0') ? width : 0, '0');
+    return value.toString(base()).toUpperCase().padStart(format().endsWith('0') ? digitCount(digits) : 0, '0');
 }
 
 // Returns undefined if the text is no number. A prefix selects the hexadecimal format.

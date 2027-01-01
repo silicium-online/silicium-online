@@ -18,6 +18,29 @@ export interface AmigaCore extends Core {
     _exportRom(ext: number, size: number): number;
     _scanRoms(folder: number): number;
 
+    _setInspecting(value: number): void;
+    _setTracing(value: number): void;
+    _step(kind: number): number;
+    _isPaused(): number;
+    _getBeam(): number;
+    _setBeamTrap(enabled: number, line: number, cycle: number): void;
+    _getCpu(): number;
+    _getCode(start: number, count: number, numbers: number): number;
+    _getTrace(numbers: number): number;
+    _clearTrace(): void;
+    _getMemory(source: number): number;
+    _getBytes(source: number, start: number, rows: number, count: number, decimal: number): number;
+    _getCia(nr: number): number;
+    _getAgnus(): number;
+    _getDenise(sprite: number): number;
+    _getSpriteData(nr: number): number;
+    _getPaula(): number;
+    _getGuards(watch: number): number;
+    _addGuard(watch: number, addr: number): number;
+    _moveGuard(watch: number, nr: number, addr: number): number;
+    _toggleGuard(watch: number, nr: number): number;
+    _removeGuard(watch: number, nr: number): number;
+
     _getViewport(): number;
     _setRefreshRate(hz: number): void;
 

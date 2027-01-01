@@ -21,7 +21,8 @@
     const place = (cell: number) => inspector ? places[layout][cell] : '1 / 1';
 
     // The emulator needs the screen, even if it isn't shown
-    const hidesScreen = $derived(!!inspector && !openPanels().includes('screen'));
+    const open = $derived(inspector ? openPanels(inspector) : []);
+    const hidesScreen = $derived(!!inspector && !open.includes('screen'));
 
     let grid: HTMLElement;
     let dragged = $state.raw<{ splitX?: number, splitY?: number }>({});     // While a divider is being moved
@@ -70,15 +71,15 @@
 
 <!-- The panels are always created in the same order, so they keep their state if they change places -->
 <div bind:this={grid} class="grid min-h-0 flex-1" style:grid-template-columns={tracks(hasColumns, minWidth, dragged.splitX ?? splitX)} style:grid-template-rows={tracks(hasRows, minHeight, dragged.splitY ?? splitY)}>
-    <div class="min-h-0 min-w-0 flex-col {hidesScreen ? 'hidden' : 'flex'}" style:grid-area={place(openPanels().indexOf('screen'))}>
+    <div class="min-h-0 min-w-0 flex-col {hidesScreen ? 'hidden' : 'flex'}" style:grid-area={place(open.indexOf('screen'))}>
         {#if inspector}<div data-inspector class="bg-background text-primary"><SiPanelHeader name="screen" /></div>{/if}
         {@render children()}
     </div>
     {#if inspector}
-        {#each inspector.panels.filter(({ value }) => openPanels().includes(value)) as { value } (value)}
-            <div class="min-h-0 min-w-0" style:grid-area={place(openPanels().indexOf(value))}>{@render inspector.panel(value)}</div>
+        {#each inspector.panels.filter(({ value }) => open.includes(value)) as { value } (value)}
+            <div class="min-h-0 min-w-0" style:grid-area={place(open.indexOf(value))}>{@render inspector.panel(value)}</div>
         {/each}
-        {#each openPanels() as name, cell}
+        {#each open as name, cell}
             {#if name === 'none'}<div class="min-h-0 min-w-0" style:grid-area={place(cell)}><SiPanel {name} {cell} /></div>{/if}
         {/each}
         {#if hasColumns}{@render divider('splitX', '1 / 2 / -1 / 3')}{/if}

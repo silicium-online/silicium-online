@@ -2,6 +2,7 @@
 // inspector is open.
 
 import { coreFormat } from '../emulator/inspector/numbers';
+import { noValues, times, Values } from '../emulator/inspector/values';
 import type { Position } from '../emulator/inspector/debugger';
 import type { Overlay } from '../emulator/video';
 import type { C64Core } from './core';
@@ -19,20 +20,7 @@ const noCpu = () => ({
     pc0: -1, pc: 0, sp: 0, a: 0, x: 0, y: 0, port: 0, direction: 0, flags: 0, irq: 0, nmi: 0, rdy: false, jammed: false, isBusy: false
 });
 
-// The values of the chips arrive as a list (see getCia, getVicii, and getSid in bridge/c64.cpp)
-class Values {
-    private pos = 0;
-    constructor(private readonly values: Float64Array) { }
-    next = () => this.values[this.pos++];
-    flag = () => !!this.next();
-    list = (count: number) => Array.from({ length: count }, this.next);
-    color = () => '#' + this.next().toString(16).padStart(6, '0');
-}
-
-const noValues = (size: number) => new Values(new Float64Array(size));
-
-const times = <T>(count: number, read: () => T) => Array.from({ length: count }, read);
-
+// The order of the values is the one of getCia, getVicii, and the other functions in bridge/c64.cpp
 const readCia = ({ next, flag, list }: Values) => ({
     ports: times(2, () => ({ port: next(), register: next(), direction: next() })),
     timers: times(2, () => ({ count: next(), latch: next(), running: flag(), toggle: flag(), output: flag(), oneShot: flag() })),

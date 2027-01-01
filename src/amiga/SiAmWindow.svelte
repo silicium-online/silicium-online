@@ -1,6 +1,6 @@
 <!-- The window of SiAmiga (see SiAmWindow.qml) -->
 <script lang="ts">
-    import { onMount } from 'svelte';
+    import { onMount, untrack } from 'svelte';
     import { fade } from 'svelte/transition';
     import { router } from '../router.svelte';
     import { running, type Opened } from '../running.svelte';
@@ -18,6 +18,19 @@
     import SiAmDropOverlay from './SiAmDropOverlay.svelte';
     import SiAmKeyboard from './keyboard/SiAmKeyboard.svelte';
     import SiAmConfigWindow from './config/SiAmConfigWindow.svelte';
+    import SiAmCPUPanel from './inspector/SiAmCPUPanel.svelte';
+    import SiAmTracePanel from './inspector/SiAmTracePanel.svelte';
+    import SiAmBreakpointsPanel from './inspector/SiAmBreakpointsPanel.svelte';
+    import SiAmMemoryPanel from './inspector/SiAmMemoryPanel.svelte';
+    import SiAmCIAPanel from './inspector/SiAmCIAPanel.svelte';
+    import SiAmAgnusPanel from './inspector/SiAmAgnusPanel.svelte';
+    import SiAmDenisePanel from './inspector/SiAmDenisePanel.svelte';
+    import SiAmColorsPanel from './inspector/SiAmColorsPanel.svelte';
+    import SiAmSpritesPanel from './inspector/SiAmSpritesPanel.svelte';
+    import SiAmPaulaPanel from './inspector/SiAmPaulaPanel.svelte';
+    import type { InspectorProps } from '../emulator/inspector/panels';
+    import { layout } from '../layout.svelte';
+    import { preferences, type PanelName } from '../preferences.svelte';
     import { Amiga } from './amiga.svelte';
     import { Actions } from './SiAmActions.svelte';
     import { provideAmiga } from './context';
@@ -44,13 +57,32 @@
     const dialogOpen = $derived(!!actions.request || !!amiga.error || actions.showAbout || actions.showSettings || hub.showSettings);
     $effect(() => { amiga.ignoresPads = dialogOpen; });
 
+    // The emulator only collects data while the inspector is open
+    const showsInspector = $derived(actions.showInspector && amiga.loaded && !layout.isPhone);
+    const panels: InspectorProps['panels'] = [
+        { text: 'CPU', value: 'cpu' }, { text: 'Trace', value: 'trace' }, { text: 'Breakpoints', value: 'breakpoints' }, { text: 'Memory', value: 'memory' },
+        { text: 'CIA', value: 'cia' }, { text: 'Agnus', value: 'agnus' }, { text: 'Denise', value: 'denise' }, { text: 'Colors', value: 'colors' }, { text: 'Sprites', value: 'sprites' },
+        { text: 'Paula', value: 'paula' }
+    ];
+    $effect(() => {
+        if (!showsInspector) return;
+        untrack(() => amiga.openInspector());
+        return () => amiga.inspector.close();
+    });
+
+    // The core formats the numbers in the tables
+    $effect(() => {
+        void preferences.inspector.format;
+        untrack(() => amiga.inspector.refresh());
+    });
+
     function onkey(e: KeyboardEvent, down: boolean) {
 
         if (!visible) return;
         audio.unblock();
 
-        // The user edits a name in the sidebar, answers a question, or enters a command
-        if (dialogOpen || amiga.shell.isOpen || (e.target as Element).closest?.('aside, dialog')) return;
+        // The user edits a name in the sidebar, answers a question, enters a command, or works with the inspector
+        if (dialogOpen || amiga.shell.isOpen || (e.target as Element).closest?.('aside, dialog, [data-inspector]')) return;
 
         // Leave the shortcuts of the browser alone, such as Command+R
         if (e.metaKey && !e.code.startsWith('Meta')) return;
@@ -68,12 +100,25 @@
     }
 </script>
 
+{#snippet panel(name: PanelName)}
+    {#if name === 'cpu'}<SiAmCPUPanel />
+    {:else if name === 'trace'}<SiAmTracePanel />
+    {:else if name === 'breakpoints'}<SiAmBreakpointsPanel />
+    {:else if name === 'memory'}<SiAmMemoryPanel />
+    {:else if name === 'cia'}<SiAmCIAPanel />
+    {:else if name === 'agnus'}<SiAmAgnusPanel />
+    {:else if name === 'denise'}<SiAmDenisePanel />
+    {:else if name === 'colors'}<SiAmColorsPanel />
+    {:else if name === 'sprites'}<SiAmSpritesPanel />
+    {:else if name === 'paula'}<SiAmPaulaPanel />{/if}
+{/snippet}
+
 <svelte:window onkeydown={(e) => onkey(e, true)} onkeyup={(e) => onkey(e, false)} {onbeforeunload}
                onblur={() => amiga.releaseKeys()} onpointerup={() => { if (visible) audio.unblock(); }} />
 <svelte:document onfullscreenchange={() => actions.updateFullscreen()} />
 
 <div class={visible ? 'contents' : 'hidden'}>
-    <SiWindow {opened} {actions}>
+    <SiWindow {opened} {actions} inspector={showsInspector ? { emulator: amiga, arrangement: 'amigaPanels', panels, panel, onclose: () => actions.showInspector = false } : undefined}>
         {#snippet menu()}<SiAmMenu />{/snippet}
         {#snippet toolbar()}<SiAmToolbar />{/snippet}
         {#snippet statusBar()}<SiAmStatusbar />{/snippet}

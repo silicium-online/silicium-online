@@ -6,6 +6,8 @@ import { defaultJoystick, TouchStick } from '../emulator/touch-stick';
 import { Video } from '../emulator/video';
 import { audio } from '../emulator/audio.svelte';
 import { RetroShell } from '../emulator/retro-shell.svelte';
+import { Inspector } from './inspector.svelte';
+import { steps, type Step } from '../emulator/inspector/debugger';
 import type { AmigaCore } from './core';
 import { isWritable, library, snapshotsOf, type Machine } from '../hub/library.svelte';
 import { manifestFile, snapshotFiles, snapshotFolder, type RVMFile, type Snapshot } from '../hub/rvm';
@@ -87,7 +89,10 @@ export class Amiga {
     suspended = false;                      // The user visits the hub
     ignoresPads = false;                    // A dialog is open
     shell = new RetroShell(() => this.commandExecuted());
+    inspector = new Inspector();
+    readonly stepsCycles = false;
 
+    private stepping = false;               // The machine runs for a moment, which is not shown
     private continues = false;              // The machine was not paused at this moment
     private machine = $state.raw<Machine>();
     private inserted = this.track([]);      // The disks in the floppy drives
@@ -251,6 +256,8 @@ export class Amiga {
         this.pressed.clear();
         this.sticks.clear();
         this.shell.reset();
+        this.inspector.reset();
+        this.stepping = false;
         this.insertions = undefined;
     }
 
@@ -297,6 +304,7 @@ export class Amiga {
         if (this.loaded) this.sticks.updatePads(this.ports, this.poweredOn && !this.ignoresPads && document.hasFocus());
         this.updateKeys();
         this.shell.update();
+        this.inspector.update(now, this.paused);
         if (this.poweredOn && !this.pending || this.showsNoise) this.video.draw();
         if (!this.poweredOn && !this.starting && !this.shell.isOpen) return;
         this.core._wakeUp();
@@ -311,6 +319,9 @@ export class Amiga {
         this.frameTimes = [];
         if (rate > 0 && Math.abs(rate - this.refreshRate) > 1) this.core._setRefreshRate(this.refreshRate = rate);
     }
+
+    // The address bus of the first processors has 24 lines. The others have 32 (see CPURev).
+    get addressDigits() { return this.config['CPU.REVISION'] > 2 ? 8 : 6; }
 
     // A machine that is switched off may show white noise
     get showsNoise() { return this.loaded && !!this.machine && !this.poweredOn && !this.starting && !!this.config['VID.WHITE_NOISE']; }
@@ -349,7 +360,7 @@ export class Amiga {
         const next = () => this.core.HEAPF64[p++];
 
         this.poweredOn = !!next();
-        this.paused = !!next();
+        this.paused = !!next() || this.stepping;
         this.warping = !!next();
         this.powerLed = next();
         this.mhz = next();
@@ -394,6 +405,25 @@ export class Amiga {
 
     pause() { return this.perform(() => this.check(this.core._pause())); }
     runOrPause() { return this.paused ? this.run() : this.pause(); }
+
+    // Continues until the next instruction, line, or frame
+    step(kind: Step) {
+        return this.perform(async () => {
+            if (!this.poweredOn || !this.paused || this.stepping) return;
+            const { session, core } = this;
+            this.check(core._step(steps[kind]));
+
+            // A subroutine may take longer. In this case, the machine is shown as running.
+            this.stepping = true;
+            for (let i = 0; i < 6 && !core._isPaused(); i++) {
+                core._wakeUp();
+                await new Promise((resolve) => setTimeout(resolve, 10));
+                if (session !== this.session) return;
+            }
+            this.stepping = false;
+            this.inspector.refresh();
+        });
+    }
 
     powerOnOrOff() {
         if (!this.poweredOn) return this.run();
@@ -870,6 +900,8 @@ export class Amiga {
         if (!this.insertions) this.countInsertions();
         this.shell.open(this.core);
     }
+
+    openInspector() { this.inspector.open(this.core); }
 
     // Called after a command, which may have changed the settings and the disks
     private commandExecuted() {

@@ -123,7 +123,7 @@
 <svelte:document onfullscreenchange={() => actions.updateFullscreen()} />
 
 <div class={visible ? 'contents' : 'hidden'}>
-    <SiWindow {opened} {actions} inspector={showsInspector ? { emulator: c64, panels, panel, onclose: () => actions.showInspector = false } : undefined}>
+    <SiWindow {opened} {actions} inspector={showsInspector ? { emulator: c64, arrangement: 'c64Panels', panels, panel, onclose: () => actions.showInspector = false } : undefined}>
         {#snippet menu()}<SiC64Menu />{/snippet}
         {#snippet toolbar()}<SiC64Toolbar />{/snippet}
         {#snippet statusBar()}<SiC64Statusbar />{/snippet}

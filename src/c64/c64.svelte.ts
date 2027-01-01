@@ -97,6 +97,7 @@ export class C64 {
     ignoresPads = false;                    // A dialog is open
     shell = new RetroShell(() => this.commandExecuted());
     inspector = new Inspector();
+    readonly stepsCycles = true;
 
     private stepping = false;               // The machine runs for a moment, which is not shown
     private continues = false;              // The machine was not paused at this moment

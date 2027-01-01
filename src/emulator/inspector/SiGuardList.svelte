@@ -5,8 +5,8 @@
 
     type Guard = { address: number, enabled: boolean };
 
-    let { guards, onadd, onmove, ontoggle, onremove }: {
-        guards: Guard[], onadd: (address: number) => void, onmove: (nr: number, address: number) => void,
+    let { guards, digits = 4, onadd, onmove, ontoggle, onremove }: {
+        guards: Guard[], digits?: number, onadd: (address: number) => void, onmove: (nr: number, address: number) => void,
         ontoggle: (nr: number) => void, onremove: (nr: number) => void } = $props();
 </script>
 
@@ -16,11 +16,11 @@
             <button aria-label={enabled ? 'Disable' : 'Enable'} title={enabled ? 'Disable' : 'Enable'} class="flex size-5 items-center justify-center" onclick={() => ontoggle(nr)}>
                 <span class="size-2.5 rounded-full {enabled ? 'bg-accent' : 'bg-disabled'}"></span>
             </button>
-            <SiNumberField name="Address" value={address} class="flex-1 {enabled ? '' : 'text-tertiary'}" onselect={(value) => onmove(nr, value)} />
+            <SiNumberField name="Address" value={address} {digits} class="flex-1 {enabled ? '' : 'text-tertiary'}" onselect={(value) => onmove(nr, value)} />
             <button aria-label="Delete" title="Delete" class="text-tertiary hover:text-primary flex" onclick={() => onremove(nr)}><SuSymbol symbol="trash" size={18} /></button>
         </div>
     {/each}
     <div class="flex items-center py-0.5 pr-6 pl-6.5">
-        <SiNumberField name="New Address" placeholder="Enter Address..." class="flex-1" onselect={onadd} />
+        <SiNumberField name="New Address" {digits} placeholder="Enter Address..." class="flex-1" onselect={onadd} />
     </div>
 </div>

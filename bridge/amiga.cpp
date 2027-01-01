@@ -668,6 +668,336 @@ EMSCRIPTEN_KEEPALIVE void triggerJoystick(int port, int action)
 
 
 //
+// Inspectors (see src/amiga/inspector.svelte.ts). Numbers are formatted as in DasmNumbers. Tables are returned as text
+// with one row per line, whose cells are separated by the character 31. They are valid until the next call.
+//
+
+// Suspends the emulator as long as the object exists. This is faster than doing it for each row of a table.
+struct Suspended {
+    Suspended() { emu->suspend(); }
+    ~Suspended() { emu->resume(); }
+};
+
+// Called when the first inspector is opened and the last one is closed. While the machine runs, the emulator thread
+// records the state of all components, because reading them directly is only safe if it is paused.
+EMSCRIPTEN_KEEPALIVE void setInspecting(bool value)
+{
+    guarded([&] { emu->amiga.setAutoInspectionMaskAsync(value ? ~u64(0) : 0); });
+}
+
+// Determines if the CPU records the executed instructions
+EMSCRIPTEN_KEEPALIVE void setTracing(bool value)
+{
+    guarded([&] { value ? emu->trackOnAsync(0) : emu->trackOffAsync(0); });
+}
+
+// Only possible if the machine is paused. It runs for a moment until the destination is reached (0 = the next
+// instruction, 1 = the same, but without entering subroutines, 3 = the next line, 4 = the next frame).
+EMSCRIPTEN_KEEPALIVE bool step(int kind)
+{
+    return guarded([&] {
+        switch (kind) {
+            case 0:  emu->stepInto(); break;
+            case 1:  emu->stepOver(); break;
+            case 3:  emu->finishLine(); break;
+            case 4:  emu->finishFrame(); break;
+            default: break;
+        }
+    });
+}
+
+EMSCRIPTEN_KEEPALIVE bool isPaused() { return emu->isPaused(); }
+
+// Returns the frame, the line, and the cycle, followed by the trap that pauses the machine at a certain
+// position (1 = switched on, 0 = switched off, -1 = missing), its line, and its cycle
+EMSCRIPTEN_KEEPALIVE const double *getBeam()
+{
+    static double result[6];
+    guarded([] {
+
+        const auto info = emu->isPaused() ? emu->amiga.getInfo() : emu->amiga.getCachedInfo();
+        auto trap = emu->agnus.beamtraps.guardNr(0);
+        double *p = result;
+        *p++ = double(info.frame);
+        *p++ = double(info.vpos);
+        *p++ = double(info.hpos);
+        *p++ = trap ? trap->enabled : -1;
+        *p++ = trap ? double(trap->addr >> 16) : 0;
+        *p++ = trap ? double(trap->addr & 0xFFFF) : 0;
+    });
+    return result;
+}
+
+// Switches the trap on or off and moves it. Positions that don't exist are ignored, because the core accepts all of them.
+EMSCRIPTEN_KEEPALIVE void setBeamTrap(bool enabled, int line, int cycle)
+{
+    guarded([&] {
+
+        if (line < 0 || line >= PAL::VPOS_CNT || cycle < 0 || cycle >= PAL::HPOS_CNT) return;
+        auto &traps = emu->agnus.beamtraps;
+        auto addr = u32(line << 16 | cycle);
+        auto trap = traps.guardNr(0);
+        if (!trap) { if (enabled) traps.setAt(addr); return; }
+        if (trap->enabled != enabled) enabled ? traps.enable(0) : traps.disable(0);
+        if (trap->addr != addr) traps.moveTo(0, addr);
+    });
+}
+
+// Returns the address of the current instruction, D0 - D7, A0 - A7, USP, ISP, MSP, VBR, IRD, IRC, the status register,
+// the interrupt level, the function code, SFC, DFC, CACR, CAAR, and whether the CPU is halted
+EMSCRIPTEN_KEEPALIVE const double *getCpu()
+{
+    static double result[31];
+    guarded([] {
+
+        const auto info = emu->isPaused() ? emu->cpu.getInfo() : emu->cpu.getCachedInfo();
+        double *p = result;
+        *p++ = info.pc0;
+        for (auto value : info.d) *p++ = value;
+        for (auto value : info.a) *p++ = value;
+        for (auto value : { info.usp, info.isp, info.msp, info.vbr }) *p++ = value;
+        for (auto value : { info.ird, info.irc, info.sr }) *p++ = value;
+        for (auto value : { info.ipl, info.fc, info.sfc, info.dfc, info.cacr, info.caar }) *p++ = value;
+        *p++ = info.halt;
+    });
+    return result;
+}
+
+// Disassembles the memory. The cells are the address as a number, the breakpoint (0 = none, 1 = enabled, 2 = disabled),
+// the words, and the instruction.
+EMSCRIPTEN_KEEPALIVE const char *getCode(double start, int count, int numbers)
+{
+    static std::string text;
+    text.clear();
+    guarded([&] {
+
+        Suspended suspended;
+        auto &dbg = emu->cpu.debugger;
+        auto format = DasmNumbers(numbers);
+        u32 addr = u32(start);
+
+        for (int i = 0; i < count; i++) {
+
+            isize length = 0;
+            auto instr = dbg.disassemble(addr, "%i", &length, format);
+            auto guard = emu->cpu.breakpoints.guardAt(addr);
+            text += std::format("{}\x1f{}\x1f{}\x1f{}\n", addr, !guard ? 0 : guard->enabled ? 1 : 2,
+                                dbg.disassemble(addr, "%b", nullptr, format), instr);
+            addr += u32(std::max(length, isize(2)));
+        }
+    });
+    return text.c_str();
+}
+
+// Returns the recorded instructions. The cells are the address as a hexadecimal number, the flags, and the instruction.
+EMSCRIPTEN_KEEPALIVE const char *getTrace(int numbers)
+{
+    static std::string text;
+    text.clear();
+    guarded([&] {
+
+        Suspended suspended;
+        auto &dbg = emu->cpu.debugger;
+        for (isize i = 0, count = dbg.loggedInstructions(); i < count; i++) {
+
+            text += std::format("{}\x1f{}\x1f{}\n", dbg.disassembleRecorded(i, "%p", nullptr, DasmNumbers::HEX),
+                                dbg.disassembleRecorded(i, "%f"), dbg.disassembleRecorded(i, "%i", nullptr, DasmNumbers(numbers)));
+        }
+    });
+    return text.c_str();
+}
+
+EMSCRIPTEN_KEEPALIVE void clearTrace() { guarded([] { emu->cpu.debugger.clearLog(); }); }
+
+// Returns the types of the 256 banks (see MemSrc), followed by the sizes of Chip Ram, Slow Ram, Fast Ram, Rom, Wom, and
+// the extension Rom in KB. The source is 0 for the memory the CPU can see and 1 for the one Agnus can see.
+EMSCRIPTEN_KEEPALIVE const double *getMemory(int source)
+{
+    static double result[262];
+    guarded([&] {
+
+        const auto info = emu->isPaused() ? emu->mem.getInfo() : emu->mem.getCachedInfo();
+        const auto &config = emu->mem.getConfig();
+        double *p = result;
+        for (auto type : source ? info.agnusMemSrc : info.cpuMemSrc) *p++ = double(type);
+        for (auto size : { config.chipSize, config.slowSize, config.fastSize, config.romSize, config.womSize, config.extSize }) *p++ = size / 1024;
+    });
+    return result;
+}
+
+// Returns rows with a certain number of bytes. The cells are the numbers and the characters.
+EMSCRIPTEN_KEEPALIVE const char *getBytes(int source, int start, int rows, int count, bool decimal)
+{
+    static std::string text;
+    text.clear();
+    guarded([&] {
+
+        Suspended suspended;
+        auto &dbg = emu->mem.debugger;
+        auto accessor = source ? Accessor::AGNUS : Accessor::CPU;
+        for (int i = 0, addr = start; i < rows && addr < 0x1000000; i++, addr += count) {
+
+            for (int j = 0; j < count; j++) {
+                auto value = dbg.spypeek8(accessor, u32(addr + j));
+                text += decimal ? std::format("{:03} ", value) : std::format("{:02X} ", value);
+            }
+            text += "\x1f" + dbg.ascDump(accessor, u32(addr), count) + "\n";
+        }
+    });
+    return text.c_str();
+}
+
+// Returns the state of a CIA. For both ports: pins, register, and direction. For both timers: counter, latch, running,
+// toggle, output on port B, and one-shot. The interrupt mask, the pending interrupts, and the interrupt line. The time
+// of day, its latch, the alarm, and if it is enabled. The shift and data registers, the idle cycles, and the activity.
+EMSCRIPTEN_KEEPALIVE const double *getCia(int nr)
+{
+    static double result[29];
+    guarded([&] {
+
+        auto &cia = nr ? emu->ciaB : emu->ciaA;
+        const auto info = emu->isPaused() ? cia.getInfo() : cia.getCachedInfo();
+        const auto metrics = emu->isPaused() ? cia.getMetrics() : cia.getCachedMetrics();
+        double *p = result;
+        for (auto &port : { info.portA, info.portB }) { *p++ = port.port; *p++ = port.reg; *p++ = port.dir; }
+        for (auto &timer : { info.timerA, info.timerB }) {
+            *p++ = timer.count; *p++ = timer.latch; *p++ = timer.running; *p++ = timer.toggle; *p++ = timer.pbout; *p++ = timer.oneShot;
+        }
+        *p++ = info.imr;
+        *p++ = info.icr;
+        *p++ = info.irq;
+        for (auto &value : { info.tod.value, info.tod.latch, info.tod.alarm }) *p++ = double(value);
+        *p++ = info.todIrqEnable;
+        *p++ = info.ssr;
+        *p++ = info.sdr;
+        *p++ = double(metrics.idleCycles);
+        *p++ = 1 - metrics.idlePercentage;
+    });
+    return result;
+}
+
+// Returns the state of Agnus, which begins with the registers. They are followed by the pointers of the bitplanes, sprites,
+// Blitter channels, and audio channels, the latched audio pointers, the ones of the Copper and the disk controller, the
+// Blitter slowdown signal, and the number of bitplanes. See readAgnus in src/amiga/inspector.svelte.ts for the order.
+EMSCRIPTEN_KEEPALIVE const double *getAgnus()
+{
+    static double result[49];
+    guarded([] {
+
+        const auto info = emu->isPaused() ? emu->agnus.getInfo() : emu->agnus.getCachedInfo();
+        const auto denise = emu->isPaused() ? emu->denise.getInfo() : emu->denise.getCachedInfo();
+        double *p = result;
+        *p++ = double(info.vpos);
+        *p++ = double(info.hpos);
+        for (auto value : { info.dmacon, info.bplcon0, info.fmode, info.diwhigh, info.ddfstrt, info.ddfstop, info.diwstrt, info.diwstop }) *p++ = value;
+        for (auto value : { info.bpl1mod, info.bpl2mod, info.bltamod, info.bltbmod, info.bltcmod, info.bltdmod, info.bltcon0 }) *p++ = value;
+        for (auto value : info.bplpt) *p++ = value;
+        for (auto value : info.sprpt) *p++ = value;
+        for (auto value : info.bltpt) *p++ = value;
+        for (auto value : info.audpt) *p++ = value;
+        for (auto value : info.audlc) *p++ = value;
+        *p++ = info.coppc0;
+        *p++ = info.dskpt;
+        *p++ = info.bls;
+        *p++ = denise.bpu;
+    });
+    return result;
+}
+
+// Returns the state of Denise: the registers, the display window, all colors, the readable color registers, the registers
+// of the sprites and if they are armed, and details about one of them. See readDenise in src/amiga/inspector.svelte.ts.
+EMSCRIPTEN_KEEPALIVE const double *getDenise(int sprite)
+{
+    static double result[223];
+    guarded([&] {
+
+        const auto info = emu->isPaused() ? emu->denise.getInfo() : emu->denise.getCachedInfo();
+        const auto &spr = info.sprite[sprite & 7];
+        double *p = result;
+        for (auto value : { info.bplcon0, info.bplcon1, info.bplcon2, info.bplcon3, info.bplcon4 }) *p++ = value;
+        *p++ = info.bpu;
+        for (auto value : { info.diwstrt, info.diwstop, info.diwhigh }) *p++ = value;
+        for (auto value : { info.viewport.hstrt, info.viewport.hstop, info.viewport.vstrt, info.viewport.vstop }) *p++ = double(value);
+        for (auto value : { info.clxdat, info.clxcon, info.clxcon2 }) *p++ = value;
+        for (auto value : info.colorReg) *p++ = value;
+        for (auto value : info.colorRegPeek) *p++ = value;
+        for (int i = 0; i < 8; i++) {
+            for (auto value : { info.sprdata[i], info.sprdatb[i], info.sprpos[i], info.sprctl[i] }) *p++ = value;
+            *p++ = info.sprite[i].height != 0;
+        }
+        for (auto value : { spr.hstrt, spr.vstrt, spr.vstop }) *p++ = double(value);
+        *p++ = spr.attach;
+        for (int i = 1; i < 4; i++) *p++ = spr.colors[(sprite & 6) * 2 + i];     // Two sprites share three colors
+    });
+    return result;
+}
+
+// Returns the number of lines of a sprite, followed by the lines. Each one consists of both data registers. The sprites
+// are only recorded while the inspector is open, because this happens in track mode.
+EMSCRIPTEN_KEEPALIVE const u32 *getSpriteData(int nr)
+{
+    static u32 result[1 + VPOS_CNT];
+    result[0] = 0;
+    guarded([&] {
+
+        Suspended suspended;
+        const auto sprite = emu->denise.getInfo().sprite[nr & 7];
+        if (!sprite.data) return;
+        auto lines = std::clamp(sprite.height - 1, isize(0), isize(VPOS_CNT));      // The last line switches the sprite off
+        for (isize i = 0; i < lines; i++) result[i + 1] = u32(sprite.data[i]);
+        result[0] = u32(lines);
+    });
+    return result;
+}
+
+// Returns the state of Paula: INTENA, INTREQ, and ADKCON. The disk controller: drive, state (see DriveDmaState), DSKLEN,
+// DSKBYTR, DSKSYNC, and the number of bytes in the FIFO, followed by six bytes. For each audio channel: length, period,
+// volume, data, and the state of the state machine.
+EMSCRIPTEN_KEEPALIVE const double *getPaula()
+{
+    static double result[35];
+    guarded([] {
+
+        auto &paula = emu->paula;
+        const auto info = emu->isPaused() ? paula.getInfo() : paula.getCachedInfo();
+        const auto disk = emu->isPaused() ? paula.diskController.getInfo() : paula.diskController.getCachedInfo();
+        double *p = result;
+        for (auto value : { info.intena, info.intreq, info.adkcon }) *p++ = value;
+        *p++ = double(disk.selectedDrive);
+        *p++ = double(disk.state);
+        for (auto value : { disk.dsklen, disk.dskbytr, disk.dsksync }) *p++ = value;
+        *p++ = disk.fifoCount;
+        for (auto value : disk.fifo) *p++ = value;
+        for (auto *channel : { &paula.audioChannel0, &paula.audioChannel1, &paula.audioChannel2, &paula.audioChannel3 }) {
+            const auto audio = emu->isPaused() ? channel->getInfo() : channel->getCachedInfo();
+            for (auto value : { audio.audlenLatch, audio.audperLatch, audio.audvolLatch, audio.auddat }) *p++ = value;
+            *p++ = double(audio.state);
+        }
+    });
+    return result;
+}
+
+static GuardsAPI &guards(bool watch) { return watch ? emu->cpu.watchpoints : emu->cpu.breakpoints; }
+
+// Returns the breakpoints or the watchpoints. The cells are the address and 1 if it is enabled.
+EMSCRIPTEN_KEEPALIVE const char *getGuards(bool watch)
+{
+    static std::string text;
+    text.clear();
+    guarded([&] {
+        for (isize i = 0; auto guard = guards(watch).guardNr(i); i++) text += std::format("{}\x1f{}\n", guard->addr, int(guard->enabled));
+    });
+    return text.c_str();
+}
+
+// These functions fail if the address is already in use
+EMSCRIPTEN_KEEPALIVE bool addGuard(bool watch, double addr) { return guarded([&] { guards(watch).setAt(u32(addr)); }); }
+EMSCRIPTEN_KEEPALIVE bool moveGuard(bool watch, int nr, double addr) { return guarded([&] { guards(watch).moveTo(nr, u32(addr)); }); }
+EMSCRIPTEN_KEEPALIVE bool toggleGuard(bool watch, int nr) { return guarded([&] { guards(watch).toggle(nr); }); }
+EMSCRIPTEN_KEEPALIVE bool removeGuard(bool watch, int nr) { return guarded([&] { guards(watch).remove(nr); }); }
+
+
+//
 // Video
 //
 

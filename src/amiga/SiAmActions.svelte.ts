@@ -17,6 +17,7 @@ export class Actions {
     showSettings = $state(false);
     showAbout = $state(false);
     showKeyboard = $state(false);
+    showInspector = $state(false);
     fullscreen = $state(false);
     showToolbar = $state(true);
     private statusBar = $state<boolean>();          // Set if the user has shown or hidden the status bar

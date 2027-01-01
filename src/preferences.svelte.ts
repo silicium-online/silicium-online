@@ -11,9 +11,15 @@ type KeyRule = { codes: readonly string[] };
 const keySet = (...codes: string[]): KeyRule => ({ codes: [...codes, '', '', '', '', '', ''] });       // The order of 'keyActions'
 
 // The panels of the inspector (see emulator/inspector/panels.ts)
-const panelNames = ['screen', 'cpu', 'trace', 'breakpoints', 'memory', 'cia', 'vic', 'sid', 'events', 'logic', 'xray', 'none'] as const;
-export type PanelName = typeof panelNames[number];
-type PanelRule = { panels: readonly PanelName[] };
+export type PanelName = 'screen' | 'cpu' | 'trace' | 'breakpoints' | 'memory' | 'cia' | 'vic' | 'sid' | 'agnus' | 'denise' | 'colors' | 'sprites' | 'paula' | 'events' | 'logic' | 'xray' | 'none';
+type PanelRule = { panels: readonly PanelName[], names: readonly PanelName[] };
+
+// The open panels in each layout, row by row
+const arrangements = (...names: PanelName[]) => ({
+    grid: { panels: ['screen', 'cpu', 'memory', 'trace'], names } as PanelRule,
+    columns: { panels: ['screen', 'cpu'], names } as PanelRule,
+    rows: { panels: ['screen', 'cpu'], names } as PanelRule
+});
 
 // The allowed values of each setting. The first one is the default. Numbers have a range.
 const settings = {
@@ -50,13 +56,12 @@ const settings = {
     // Not a part of the settings window. Changed with the controls of an inspector.
     inspector: {
         layout: ['grid', 'columns', 'rows'],
-        grid: { panels: ['screen', 'cpu', 'memory', 'trace'] },     // Row by row
-        columns: { panels: ['screen', 'cpu'] },
-        rows: { panels: ['screen', 'cpu'] },
         splitX: { value: 500, min: 50, max: 950 },                  // The positions of the dividers in 1/1000
         splitY: { value: 500, min: 50, max: 950 },
         format: ['hex0', 'hex', 'dec0', 'dec']
-    }
+    },
+    amigaPanels: arrangements('screen', 'cpu', 'trace', 'breakpoints', 'memory', 'cia', 'agnus', 'denise', 'colors', 'sprites', 'paula', 'none'),
+    c64Panels: arrangements('screen', 'cpu', 'trace', 'breakpoints', 'memory', 'cia', 'vic', 'sid', 'events', 'logic', 'xray', 'none')
 } as const;
 
 type Settings = typeof settings;
@@ -92,9 +97,9 @@ function checkKeys(value: unknown, { codes }: KeyRule): Key[] {
 }
 
 // Each panel exists once. Only empty cells may occur several times.
-function isArrangement(value: unknown, { panels }: PanelRule) {
+function isArrangement(value: unknown, { panels, names }: PanelRule) {
     return Array.isArray(value) && value.length === panels.length
-        && value.every((name, i) => panelNames.includes(name) && (name === 'none' || value.indexOf(name) === i));
+        && value.every((name, i) => names.includes(name) && (name === 'none' || value.indexOf(name) === i));
 }
 
 // Replaces missing and unknown values by the defaults
@@ -115,6 +120,8 @@ class Preferences {
     emulator = $state.raw(load('emulator'));
     controls = $state.raw(load('controls'));
     inspector = $state.raw(load('inspector'));
+    amigaPanels = $state.raw(load('amigaPanels'));
+    c64Panels = $state.raw(load('c64Panels'));
     warning = $state(loadWarning());            // Shown in the status bar of the hub
 
     constructor() {
@@ -129,6 +136,8 @@ class Preferences {
             this.emulator = load('emulator');
             this.controls = load('controls');
             this.inspector = load('inspector');
+            this.amigaPanels = load('amigaPanels');
+            this.c64Panels = load('c64Panels');
             this.warning = loadWarning();
             this.applyAppearance();
         });
