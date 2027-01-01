@@ -1,4 +1,4 @@
-<!-- The console, which covers the screen of the emulator (see SiAmRetroShell.qml) -->
+<!-- The console, which covers the screen of the emulator and the inspector (see SiAmRetroShell.qml) -->
 <script lang="ts">
     import { onMount, tick } from 'svelte';
     import { fade } from 'svelte/transition';

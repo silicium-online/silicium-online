@@ -8,7 +8,6 @@
     import { actions as hub } from '../hub/HubActions.svelte';
     import { audio } from '../emulator/audio.svelte';
     import SiTouchJoystick from '../emulator/SiTouchJoystick.svelte';
-    import SiRetroShell from '../emulator/SiRetroShell.svelte';
     import SiWindow from '../emulator/SiWindow.svelte';
     import SiC64Menu from './SiC64Menu.svelte';
     import SiC64Toolbar from './SiC64Toolbar.svelte';
@@ -126,7 +125,7 @@
 <svelte:document onfullscreenchange={() => actions.updateFullscreen()} />
 
 <div class={visible ? 'contents' : 'hidden'}>
-    <SiWindow {opened} {actions} inspector={showsInspector ? { emulator: c64, arrangement: 'c64Panels', panels, panel, onclose: () => actions.showInspector = false } : undefined}>
+    <SiWindow {opened} {actions} {dialogOpen} shell={c64.shell} inspector={showsInspector ? { emulator: c64, arrangement: 'c64Panels', panels, panel, onclose: () => actions.showInspector = false } : undefined}>
         {#snippet menu()}<SiC64Menu />{/snippet}
         {#snippet toolbar()}<SiC64Toolbar />{/snippet}
         {#snippet statusBar()}<SiC64Statusbar />{/snippet}
@@ -137,13 +136,14 @@
                 <SiTouchJoystick {width} {height} onmove={(x, y) => c64.moveStick(x, y)} onfire={(down) => c64.pressFire(down)} />
             {/if}
         {/snippet}
+        {#snippet overlays()}
+            {#if visible}<SiC64DropOverlay />{/if}
+            {#if c64.saving}
+                <div class="text-huge absolute inset-0 z-30 flex items-center justify-center bg-black/80 font-bold text-white" transition:fade={{ duration: 200 }}>Saving...</div>
+            {/if}
+        {/snippet}
         <SiC64Canvas {machine} {snapshot} />
         {#if !c64.poweredOn && !c64.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
-        {#if visible && c64.shell.isOpen}<SiRetroShell shell={c64.shell} enabled={!dialogOpen} />{/if}
-        {#if visible}<SiC64DropOverlay />{/if}
-        {#if c64.saving}
-            <div class="text-huge absolute inset-0 z-30 flex items-center justify-center bg-black/80 font-bold text-white" transition:fade={{ duration: 200 }}>Saving...</div>
-        {/if}
     </SiWindow>
 </div>
 

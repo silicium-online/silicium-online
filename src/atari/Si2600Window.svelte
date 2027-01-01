@@ -8,7 +8,6 @@
     import { actions as hub } from '../hub/HubActions.svelte';
     import { audio } from '../emulator/audio.svelte';
     import SiTouchJoystick from '../emulator/SiTouchJoystick.svelte';
-    import SiRetroShell from '../emulator/SiRetroShell.svelte';
     import SiWindow from '../emulator/SiWindow.svelte';
     import Si2600Menu from './Si2600Menu.svelte';
     import Si2600Toolbar from './Si2600Toolbar.svelte';
@@ -123,7 +122,7 @@
 <svelte:document onfullscreenchange={() => actions.updateFullscreen()} />
 
 <div class={visible ? 'contents' : 'hidden'}>
-    <SiWindow {opened} {actions} inspector={showsInspector ? { emulator: atari, arrangement: 'atariPanels', panels, panel, onclose: () => actions.showInspector = false } : undefined}>
+    <SiWindow {opened} {actions} {dialogOpen} shell={atari.shell} inspector={showsInspector ? { emulator: atari, arrangement: 'atariPanels', panels, panel, onclose: () => actions.showInspector = false } : undefined}>
         {#snippet menu()}<Si2600Menu />{/snippet}
         {#snippet toolbar()}<Si2600Toolbar />{/snippet}
         {#snippet statusBar()}<Si2600Statusbar />{/snippet}
@@ -133,13 +132,14 @@
                                  onturn={atari.touchesPaddle ? (dx) => atari.turnStick(dx) : undefined} />
             {/if}
         {/snippet}
+        {#snippet overlays()}
+            {#if visible}<Si2600DropOverlay />{/if}
+            {#if atari.saving}
+                <div class="text-huge absolute inset-0 z-30 flex items-center justify-center bg-black/80 font-bold text-white" transition:fade={{ duration: 200 }}>Saving...</div>
+            {/if}
+        {/snippet}
         <Si2600Canvas {machine} {snapshot} />
         {#if !atari.poweredOn && !atari.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
-        {#if visible && atari.shell.isOpen}<SiRetroShell shell={atari.shell} enabled={!dialogOpen} />{/if}
-        {#if visible}<Si2600DropOverlay />{/if}
-        {#if atari.saving}
-            <div class="text-huge absolute inset-0 z-30 flex items-center justify-center bg-black/80 font-bold text-white" transition:fade={{ duration: 200 }}>Saving...</div>
-        {/if}
     </SiWindow>
 </div>
 

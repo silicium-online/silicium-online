@@ -8,7 +8,6 @@
     import { actions as hub } from '../hub/HubActions.svelte';
     import { audio } from '../emulator/audio.svelte';
     import SiTouchJoystick from '../emulator/SiTouchJoystick.svelte';
-    import SiRetroShell from '../emulator/SiRetroShell.svelte';
     import SiWindow from '../emulator/SiWindow.svelte';
     import SiAmMenu from './SiAmMenu.svelte';
     import SiAmToolbar from './SiAmToolbar.svelte';
@@ -136,7 +135,7 @@
 <svelte:document onfullscreenchange={() => actions.updateFullscreen()} />
 
 <div class={visible ? 'contents' : 'hidden'}>
-    <SiWindow {opened} {actions} inspector={showsInspector ? { emulator: amiga, arrangement: 'amigaPanels', panels, panel, onclose: () => actions.showInspector = false } : undefined}>
+    <SiWindow {opened} {actions} {dialogOpen} shell={amiga.shell} inspector={showsInspector ? { emulator: amiga, arrangement: 'amigaPanels', panels, panel, onclose: () => actions.showInspector = false } : undefined}>
         {#snippet menu()}<SiAmMenu />{/snippet}
         {#snippet toolbar()}<SiAmToolbar />{/snippet}
         {#snippet statusBar()}<SiAmStatusbar />{/snippet}
@@ -147,14 +146,15 @@
                 <SiTouchJoystick {width} {height} onmove={(x, y) => amiga.moveStick(x, y)} onfire={(down) => amiga.pressFire(down)} />
             {/if}
         {/snippet}
+        {#snippet overlays()}
+            {#if visible}<SiAmDropOverlay />{/if}
+            {#if amiga.saving}
+                <div class="text-huge absolute inset-0 z-30 flex items-center justify-center bg-black/80 font-bold text-white" transition:fade={{ duration: 200 }}>Saving...</div>
+            {/if}
+        {/snippet}
         <SiAmCanvas {machine} {snapshot} />
         {#if !amiga.poweredOn}
             {#if !machine}<SiAmStart />{:else if !amiga.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
-        {/if}
-        {#if visible && amiga.shell.isOpen}<SiRetroShell shell={amiga.shell} enabled={!dialogOpen} />{/if}
-        {#if visible}<SiAmDropOverlay />{/if}
-        {#if amiga.saving}
-            <div class="text-huge absolute inset-0 z-30 flex items-center justify-center bg-black/80 font-bold text-white" transition:fade={{ duration: 200 }}>Saving...</div>
         {/if}
     </SiWindow>
 </div>
