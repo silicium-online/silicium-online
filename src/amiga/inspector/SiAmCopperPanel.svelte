@@ -1,4 +1,5 @@
-<!-- See SiAmCopperPanel.qml, which shows both Copper lists side by side -->
+<!-- See SiAmCopperPanel.qml, which shows both Copper lists side by side.
+     Like the Agnus panel, this one is made for the full height of a column. -->
 <script lang="ts">
     import { onMount, tick } from 'svelte';
     import SuCheckBox from '../../sulfur/SuCheckBox.svelte';
@@ -42,8 +43,8 @@
         <SuCheckBox text="Symbolic" checked={inspector.symbolic} onselect={(symbolic) => inspector.select({ symbolic })} />
         <SuSegmentedControl items={['List 1', 'List 2']} current={inspector.selectedCopperList} onselect={(selectedCopperList) => inspector.select({ selectedCopperList })} />
     {/snippet}
-    <div class="flex h-full min-h-56 min-w-95 gap-2">
-        <div class="flex min-w-0 flex-1 flex-col gap-1">
+    <div class="flex h-full min-h-110 min-w-95 flex-col gap-4">
+        <div class="flex min-h-0 flex-1 flex-col gap-1.5">
             <div bind:this={list} role="table" aria-label="Copper List" class="bg-inset border-inset-border relative min-h-0 flex-1 overflow-y-auto rounded-su border font-mono text-[12px] leading-4.5">
                 {#each inspector.copperList as { address, breakpoint, illegal, text }, i}
                     {const isCurrent = $derived(address === copper.pc)}
@@ -59,27 +60,28 @@
                 {/each}
             </div>
             <div class="flex items-center justify-end gap-1">
-                <span class="text-small mr-auto">{inspector.copperLength} instruction{inspector.copperLength === 1 ? '' : 's'}</span>
+                <span class="mr-auto">{inspector.copperLength} instruction{inspector.copperLength === 1 ? '' : 's'}</span>
                 {@render button('minus', 'Show Less', inspector.extraRows[inspector.selectedCopperList] > 0, () => inspector.addCopperRows(-1))}
                 {@render button('plus', 'Show More', true, () => inspector.addCopperRows(1))}
             </div>
         </div>
-        <div class="flex w-33 shrink-0 flex-col gap-2">
-            <SiSection title="Registers" class="gap-0.5!">
+        <div class="grid h-45 max-w-140 shrink-0 grid-cols-2 gap-x-4">
+            <SiSection title="Registers" class="gap-1.5!">
                 <div class="flex items-center justify-between">
-                    <span class="text-small">COPPC:</span>
-                    {@render button('arrow-left', 'Show in List', inspector.currentCopperList >= 0, () => inspector.goToCopperPc())}
-                    <SiValue name="COPPC" value={copper.pc} digits={6} small hidesName />
+                    <span>COPPC:</span>
+                    <div class="flex items-center gap-1.5">
+                        {@render button('arrow-left', 'Show in List', inspector.currentCopperList >= 0, () => inspector.goToCopperPc())}
+                        <SiValue name="COPPC" value={copper.pc} digits={6} hidesName />
+                    </div>
                 </div>
-                {#each copper.locations as value, i}<SiValue name="COP{i + 1}LC" {value} digits={6} small />{/each}
-                {#each copper.instructions as value, i}<SiValue name="COP{i + 1}INS" {value} digits={4} small />{/each}
-                <SiLight name="CDANG" on={copper.danger} small />
+                {#each copper.locations as value, i}<SiValue name="COP{i + 1}LC" {value} digits={6} />{/each}
+                {#each copper.instructions as value, i}<SiValue name="COP{i + 1}INS" {value} digits={4} />{/each}
+                <div class="mt-1"><SiLight name="CDANG" on={copper.danger} /></div>
             </SiSection>
-            <section aria-label="Breakpoints" class="flex min-h-0 flex-1 flex-col gap-1">
-                <h3 class="text-small leading-3.75 font-bold">Breakpoints</h3>
-                <SiGuardList guards={inspector.copperBreakpoints} digits={6} placeholder="Address..." onadd={(address) => inspector.add(2, address)} onmove={(nr, address) => inspector.move(2, nr, address)}
+            <SiSection title="Breakpoints" class="min-h-0 gap-1.5!">
+                <SiGuardList guards={inspector.copperBreakpoints} digits={6} onadd={(address) => inspector.add(2, address)} onmove={(nr, address) => inspector.move(2, nr, address)}
                              ontoggle={(nr) => inspector.toggle(2, nr)} onremove={(nr) => inspector.remove(2, nr)} />
-            </section>
+            </SiSection>
         </div>
     </div>
 </SiPanel>

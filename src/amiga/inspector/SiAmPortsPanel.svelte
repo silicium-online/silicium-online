@@ -1,4 +1,5 @@
-<!-- See SiAmPortPanel.qml. If there is more space, the text becomes larger. -->
+<!-- See SiAmPortPanel.qml. Like the Agnus panel, this one is made for the full height of a column.
+     The text of the serial port fills the rest. -->
 <script lang="ts">
     import { onMount, tick } from 'svelte';
     import SuSegmentedControl from '../../sulfur/SuSegmentedControl.svelte';
@@ -27,30 +28,32 @@
 </script>
 
 <SiPanel name="ports">
-    <div class="flex h-full min-h-64 min-w-95 flex-col gap-2">
-        <div class="grid grid-cols-[1fr_1fr_1.2fr_0.9fr] gap-x-2">
+    <div class="flex h-full max-w-140 min-h-133 min-w-95 flex-col gap-5">
+        <div class="grid grid-cols-2 gap-x-4 gap-y-5">
             {#each ports.control as { joydat, potdat, m0v, m1v, m0h, m1h }, i}
-                <SiSection title="Control Port {i + 1}">
-                    <SiValue name="JOYDAT" value={joydat} digits={4} small /><SiValue name="POTDAT" value={potdat} digits={4} small />
-                    <div class="grid grid-cols-2 leading-3.75"><SiLight name="M0V" on={m0v} small /><SiLight name="M0H" on={m0h} small /><SiLight name="M1V" on={m1v} small /><SiLight name="M1H" on={m1h} small /></div>
+                <SiSection title="Control Port {i + 1}" class="gap-1.5!">
+                    <SiValue name="JOYDAT" value={joydat} digits={4} />
+                    <SiValue name="POTDAT" value={potdat} digits={4} />
+                    <div class="mt-1 grid grid-cols-2 gap-y-0.5"><SiLight name="M0V" on={m0v} /><SiLight name="M0H" on={m0h} /><SiLight name="M1V" on={m1v} /><SiLight name="M1H" on={m1h} /></div>
                 </SiSection>
             {/each}
-            <SiSection title="POTGO">
-                <SiValue name="Value" value={ports.potgo} digits={4} small />
-                <div class="grid grid-cols-[auto_auto] justify-between leading-3.75 [&>span]:text-tiny">{#each potgoBits as [name, mask]}<SiLight {name} on={!!(ports.potgo & mask)} small />{/each}</div>
+            <SiSection title="POTGO" class="gap-1.5!">
+                <SiValue name="Value" value={ports.potgo} digits={4} />
+                <div class="mt-1 grid grid-cols-2 gap-y-0.5">{#each potgoBits as [name, mask]}<SiLight {name} on={!!(ports.potgo & mask)} />{/each}</div>
             </SiSection>
-            <SiSection title="POTGOR">
-                <SiValue name="Value" value={ports.potgor} digits={4} small />
-                <div class="flex flex-col leading-3.75 [&>span]:text-tiny">{#each potgoBits as [name, mask], i}{#if i % 2}<SiLight {name} on={!!(ports.potgor & mask)} small />{/if}{/each}</div>
+            <SiSection title="POTGOR" class="gap-1.5!">
+                <SiValue name="Value" value={ports.potgor} digits={4} />
+                <div class="mt-1 flex flex-col gap-0.5">{#each potgoBits as [name, mask], i}{#if i % 2}<SiLight {name} on={!!(ports.potgor & mask)} />{/if}{/each}</div>
             </SiSection>
         </div>
-        <SiSection title="Serial Port" class="min-h-0 flex-1">
-            <div class="grid grid-cols-3 gap-x-3 gap-y-0.75">
-                <SiValue name="SERPER" value={ports.serper} digits={4} small /><SiValue name="Receive shift" value={ports.receive[0]} digits={4} small /><SiValue name="Transmit shift" value={ports.transmit[0]} digits={4} small />
-                <output aria-label="Baud rate" class="text-small">{ports.baudRate} Baud</output><SiValue name="Receive buffer" value={ports.receive[1]} digits={4} small /><SiValue name="Transmit buffer" value={ports.transmit[1]} digits={4} small />
+        <SiSection title="Serial Port" class="min-h-0 flex-1 gap-1.5!">
+            <div class="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                <SiValue name="SERPER" value={ports.serper} digits={4} /><output aria-label="Baud rate" class="text-right">{ports.baudRate} Baud</output>
+                <SiValue name="Receive shift" value={ports.receive[0]} digits={4} /><SiValue name="Transmit shift" value={ports.transmit[0]} digits={4} />
+                <SiValue name="Receive buffer" value={ports.receive[1]} digits={4} /><SiValue name="Transmit buffer" value={ports.transmit[1]} digits={4} />
             </div>
-            <div class="flex justify-between"><SiLight name="LONG" on={!!(ports.serper & 0x8000)} small />{#each lines as name, i}<SiLight {name} on={ports.lines[i]} small />{/each}</div>
-            <div bind:this={log} role="log" aria-label={direction ? 'Incoming' : 'Outgoing'} class="bg-inset border-inset-border mt-1 min-h-0 flex-1 overflow-y-auto rounded-su border px-1 font-mono text-[12px] leading-4 break-all whitespace-pre-wrap select-text">{text}</div>
+            <div class="mt-1 grid grid-cols-4 gap-y-0.5"><SiLight name="LONG" on={!!(ports.serper & 0x8000)} />{#each lines as name, i}<SiLight {name} on={ports.lines[i]} />{/each}</div>
+            <div bind:this={log} role="log" aria-label={direction ? 'Incoming' : 'Outgoing'} class="bg-inset border-inset-border mt-1.5 min-h-0 flex-1 overflow-y-auto rounded-su border px-1 font-mono text-[12px] leading-4 break-all whitespace-pre-wrap select-text">{text}</div>
         </SiSection>
     </div>
     {#snippet controls()}<SuSegmentedControl items={['Outgoing', 'Incoming']} current={direction} onselect={(index) => { direction = index; }} />{/snippet}

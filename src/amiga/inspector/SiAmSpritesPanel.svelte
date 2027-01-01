@@ -1,4 +1,5 @@
-<!-- See SiAmDeniseSprPanel.qml. If there is more space, the picture of the selected sprite becomes larger. -->
+<!-- See SiAmDeniseSprPanel.qml. Like the Agnus panel, this one is made for the full height of a column.
+     The picture of the selected sprite fills the rest. -->
 <script lang="ts">
     import { onMount } from 'svelte';
     import SiLight from '../../emulator/inspector/SiLight.svelte';
@@ -45,34 +46,39 @@
             {/each}
         </div>
     {/snippet}
-    <div class="flex h-full min-h-64 min-w-95 gap-3">
-        <SiSection title="Sprite {inspector.selectedSprite}" class="flex-1">
-            <div bind:clientWidth={width} class="bg-inset border-inset-border min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-su border">
-                <div role="img" aria-label="Sprite" class="relative mx-auto bg-neutral-500 {spriteData.length ? '' : 'hidden'}" style:width="{16 * cell + 1}px" style:height="{spriteData.length * cell + 1}px">
-                    <canvas bind:this={canvas} class="absolute inset-0 [image-rendering:pixelated]" style:width="{16 * cell}px" style:height="{spriteData.length * cell}px"></canvas>
-                    <div class="absolute inset-0 opacity-50" style:background-size="{cell}px {cell}px" style:background-image="linear-gradient(to right, #404040 1px, transparent 1px), linear-gradient(to bottom, #404040 1px, transparent 1px)"></div>
-                </div>
+    <div class="flex h-full max-w-140 min-h-130 min-w-95 flex-col gap-5">
+        <SiSection title="Registers" class="gap-1.5!">
+            <div class="grid grid-cols-[1fr_repeat(4,auto)] items-center gap-x-4 gap-y-1.5">
+                <span title="The sprites that were visible in the latest frame">Armed</span>
+                {#each ['DATA', 'DATB', 'POS', 'CTL'] as name}<span class="text-center">{name}</span>{/each}
+                {#each denise.sprites as { registers, armed }, nr}
+                    <SiLight name="Sprite {nr}" on={armed} />
+                    {#each registers as value, i}<SiValue name="SPR{nr}{['DATA', 'DATB', 'POS', 'CTL'][i]}" {value} digits={4} hidesName />{/each}
+                {/each}
             </div>
-            <div class="text-small flex items-center gap-1"><span class="mr-auto">V:</span><SiValue name="V start" value={sprite.top} digits={4} small hidesName />-<SiValue name="V stop" value={sprite.bottom} digits={4} small hidesName /></div>
-            <div class="flex items-center justify-between"><SiValue name="H" value={sprite.x} digits={4} small /><SiLight name="Attached" on={sprite.attached} small /></div>
         </SiSection>
-        <div class="flex w-52 shrink-0 flex-col gap-2">
-            <SiSection title="Registers">
-                <div class="text-small grid grid-cols-[auto_repeat(4,auto)] items-center justify-between gap-x-1 gap-y-0.75">
-                    <span title="The sprites that were visible in the latest frame">Armed</span>
-                    {#each ['DATA', 'DATB', 'POS', 'CTL'] as name}<span class="text-center">{name}</span>{/each}
-                    {#each denise.sprites as { registers, armed }, nr}
-                        <SiLight name={String(nr)} on={armed} small />
-                        {#each registers as value, i}<SiValue name="SPR{nr}{['DATA', 'DATB', 'POS', 'CTL'][i]}" {value} digits={4} small hidesName />{/each}
-                    {/each}
+        <div class="grid min-h-0 flex-1 grid-cols-2 gap-x-4">
+            <SiSection title="Sprite {inspector.selectedSprite}" class="min-h-0 gap-1.5!">
+                <div bind:clientWidth={width} class="bg-inset border-inset-border min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-su border">
+                    <div role="img" aria-label="Sprite" class="relative mx-auto bg-neutral-500 {spriteData.length ? '' : 'hidden'}" style:width="{16 * cell + 1}px" style:height="{spriteData.length * cell + 1}px">
+                        <canvas bind:this={canvas} class="absolute inset-0 [image-rendering:pixelated]" style:width="{16 * cell}px" style:height="{spriteData.length * cell}px"></canvas>
+                        <div class="absolute inset-0 opacity-50" style:background-size="{cell}px {cell}px" style:background-image="linear-gradient(to right, #404040 1px, transparent 1px), linear-gradient(to bottom, #404040 1px, transparent 1px)"></div>
+                    </div>
                 </div>
             </SiSection>
-            <SiSection title="Collisions">
-                <div class="grid grid-cols-2 gap-x-3 gap-y-0.75">
-                    <SiValue name="CLXDAT" value={denise.clxdat} digits={4} small /><SiValue name="CLXCON" value={denise.clxcon} digits={4} small />
-                    <span></span><SiValue name="CLXCON2" value={denise.clxcon2} digits={4} small />
-                </div>
-            </SiSection>
+            <div class="flex min-w-0 flex-col gap-5">
+                <SiSection title="Position" class="gap-1.5!">
+                    <SiValue name="V start" value={sprite.top} digits={4} />
+                    <SiValue name="V stop" value={sprite.bottom} digits={4} />
+                    <SiValue name="H" value={sprite.x} digits={4} />
+                    <div class="mt-1"><SiLight name="Attached" on={sprite.attached} /></div>
+                </SiSection>
+                <SiSection title="Collisions" class="gap-1.5!">
+                    <SiValue name="CLXDAT" value={denise.clxdat} digits={4} />
+                    <SiValue name="CLXCON" value={denise.clxcon} digits={4} />
+                    <SiValue name="CLXCON2" value={denise.clxcon2} digits={4} />
+                </SiSection>
+            </div>
         </div>
     </div>
 </SiPanel>
