@@ -6,6 +6,7 @@ export type MenuItem = {
     icon?: Icon,
     checked?: boolean,      // Undefined if the item has no checkmark
     enabled?: boolean,
+    items?: MenuItem[],     // Opens a submenu
     action?: () => void
 };
 
