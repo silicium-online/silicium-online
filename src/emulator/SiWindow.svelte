@@ -10,11 +10,13 @@
     import { library } from '../hub/library.svelte';
     import { layout } from '../layout.svelte';
     import { running, type Opened } from '../running.svelte';
+    import { preferences } from '../preferences.svelte';
 
-    let { opened, menu, toolbar, statusBar, input, children, actions }: {
+    let { opened, menu, toolbar, statusBar, input, inspector, children, actions }: {
         opened: Opened,
         menu: Snippet, toolbar: Snippet, statusBar: Snippet, children: Snippet,
         input?: Snippet<[width: number, height: number]>,        // Is told how much space there is
+        inspector?: Snippet,                                     // Docked to the screen
         actions: ComponentProps<typeof BarToggles>['actions'] & { showStatusBar: boolean }
     } = $props();
 
@@ -27,6 +29,12 @@
 
     // The info view is closed with a button above the sidebar. The machine is replaced in the library if it is saved.
     const showsInfo = $derived(hub.showInfo && layout.showSidebar && isShown);
+    // A click on the screen gives the keys back to the machine
+    function leaveInspector() {
+        const focused = document.activeElement;
+        if (focused instanceof HTMLElement && focused.closest('[data-inspector]')) focused.blur();
+    }
+
     const machine = $derived(opened.machine && (library.find(opened.machine.key) ?? opened.machine));
 </script>
 
@@ -34,14 +42,17 @@
     {#snippet buttons()}<BarToggles {actions} />{/snippet}
 </PageHeader>
 <div class="page-content flex flex-col">
-    <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden" bind:clientWidth={width} bind:clientHeight={height}>
-        <main class="relative min-h-0 flex-1 overflow-hidden">
-            {@render children()}
-            {#if isShown}<SiKeyHint />{/if}
-            {#if showsInfo && machine}<HubInfo {machine} fills />{/if}
-        </main>
-        {@render input?.(width, height)}
-        {#if !actions.showToolbar}<BarToggles {actions} floating />{/if}
+    <div class="relative flex min-h-0 flex-1 {preferences.inspector.side === 'right' ? '' : 'flex-col'}">
+        <div class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" bind:clientWidth={width} bind:clientHeight={height} onpointerdowncapture={leaveInspector}>
+            <main class="relative min-h-0 flex-1 overflow-hidden">
+                {@render children()}
+                {#if isShown}<SiKeyHint />{/if}
+                {#if showsInfo && machine}<HubInfo {machine} fills />{/if}
+            </main>
+            {@render input?.(width, height)}
+            {#if !actions.showToolbar}<BarToggles {actions} floating />{/if}
+        </div>
+        {@render inspector?.()}
     </div>
     {#if actions.showStatusBar}
         <footer class="bg-toolbar border-toolbar-border z-20 border-t">{@render statusBar()}</footer>

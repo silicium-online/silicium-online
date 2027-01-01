@@ -46,4 +46,20 @@ export interface C64Core extends Core {
     _moveMouse(port: number, dx: number, dy: number): void;
     _triggerMouse(port: number, action: number): void;
     _triggerJoystick(port: number, action: number): void;
+
+    _setInspecting(value: number): void;
+    _setTracing(value: number): void;
+    _step(kind: number): number;
+    _isPaused(): number;
+    _getBeam(): number;
+    _setBeamTrap(enabled: number, line: number, cycle: number): number;
+    _getCpu(): number;
+    _getCode(start: number, count: number, numbers: number): number;
+    _getTrace(numbers: number): number;
+    _clearTrace(): void;
+    _getGuards(watch: number): number;
+    _addGuard(watch: number, addr: number): number;
+    _moveGuard(watch: number, nr: number, addr: number): number;
+    _toggleGuard(watch: number, nr: number): number;
+    _removeGuard(watch: number, nr: number): number;
 }

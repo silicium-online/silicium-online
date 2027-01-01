@@ -17,6 +17,8 @@
     import SiC64DropOverlay from './SiC64DropOverlay.svelte';
     import SiC64Keyboard from './keyboard/SiC64Keyboard.svelte';
     import SiC64ConfigWindow from './config/SiC64ConfigWindow.svelte';
+    import SiC64Inspector from './inspector/SiC64Inspector.svelte';
+    import { layout } from '../layout.svelte';
     import { C64 } from './c64.svelte';
     import { Actions } from './SiC64Actions.svelte';
     import { provideC64 } from './context';
@@ -54,8 +56,8 @@
         if (!visible) return;
         audio.unblock();
 
-        // The user edits a name in the sidebar, answers a question, or enters a command
-        if (dialogOpen || c64.shell.isOpen || (e.target as Element).closest?.('aside, dialog')) return;
+        // The user edits a name in the sidebar, answers a question, enters a command, or works with the inspector
+        if (dialogOpen || c64.shell.isOpen || (e.target as Element).closest?.('aside, dialog, [data-inspector]')) return;
 
         // Leave the shortcuts of the browser alone, such as Command+R
         if (down && (e.metaKey || e.ctrlKey && !e.altKey)) return;
@@ -89,6 +91,7 @@
                 <SiTouchJoystick {width} {height} onmove={(x, y) => c64.moveStick(x, y)} onfire={(down) => c64.pressFire(down)} />
             {/if}
         {/snippet}
+        {#snippet inspector()}{#if actions.showInspector && c64.loaded && !layout.isPhone}<SiC64Inspector />{/if}{/snippet}
         <SiC64Canvas {machine} {snapshot} />
         {#if !c64.poweredOn && !c64.showsNoise}<div class="absolute inset-0 bg-black"></div>{/if}
         {#if visible && c64.shell.isOpen}<SiRetroShell shell={c64.shell} enabled={!dialogOpen} />{/if}

@@ -76,6 +76,7 @@
             { text: 'Status Bar', checked: actions.showStatusBar, action: () => actions.toggleStatusBar() },
             separator,
             { text: 'RetroShell', enabled: c64.loaded && !c64.starting, checked: c64.shell.isOpen, action: () => actions.toggleShell() },
+            { text: 'Inspector', enabled: c64.loaded && !layout.isPhone, checked: actions.showInspector, action: () => actions.showInspector = !actions.showInspector },
             separator,
             { text: 'Full Screen', checked: actions.fullscreen, action: () => actions.toggleFullscreen() }
         ] },

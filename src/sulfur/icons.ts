@@ -60,6 +60,14 @@ export const icons = {
     'game-controller': '\ue26e',
     'arrows-out-cardinal': '\ue0a4',
     'desktop-tower': '\ue562',
+    'bug': '\ue5f4',
+    'hash': '\ue2a2',
+    'arrow-elbow-down-right': '\ue046',
+    'arrow-bend-right-down': '\ue020',
+    'pulse': '\ue000',
+    'arrow-line-down': '\ue05c',
+    'square-half': '\ue462',
+    'square-half-bottom': '\ueb16',
 };
 
 export type Icon = keyof typeof icons;

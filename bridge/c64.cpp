@@ -609,6 +609,160 @@ EMSCRIPTEN_KEEPALIVE void triggerJoystick(int nr, int action)
 
 
 //
+// Inspectors (see src/c64/inspector.svelte.ts). Numbers are formatted as in DasmNumbers. Tables are returned as text
+// with one row per line, whose cells are separated by the character 31. They are valid until the next call.
+//
+
+// Called when the first inspector is opened and the last one is closed. While the machine runs, the emulator thread
+// records the state of all components, because reading them directly is only safe if it is paused.
+EMSCRIPTEN_KEEPALIVE void setInspecting(bool value)
+{
+    guarded([&] { emu->c64.setAutoInspectionMaskAsync(value ? ~u64(0) : 0); });
+}
+
+// Determines if the CPU records the executed instructions
+EMSCRIPTEN_KEEPALIVE void setTracing(bool value)
+{
+    guarded([&] { value ? emu->trackOnAsync(0) : emu->trackOffAsync(0); });
+}
+
+// Only possible if the machine is paused. It runs for a moment until the destination is reached (0 = the next
+// instruction, 1 = the same, but without entering subroutines, 2 = the next cycle, 3 = the next line, 4 = the next frame).
+EMSCRIPTEN_KEEPALIVE bool step(int kind)
+{
+    return guarded([&] {
+        switch (kind) {
+            case 0:  emu->stepInto(); break;
+            case 1:  emu->stepOver(); break;
+            case 2:  emu->stepCycle(); break;
+            case 3:  emu->finishLine(); break;
+            default: emu->finishFrame(); break;
+        }
+    });
+}
+
+EMSCRIPTEN_KEEPALIVE bool isPaused() { return emu->isPaused(); }
+
+// Returns the frame, the line, and the cycle, followed by the trap that pauses the machine at a certain
+// position (1 = switched on, 0 = switched off, -1 = missing), its line, and its cycle
+EMSCRIPTEN_KEEPALIVE const double *getBeam()
+{
+    static double result[6];
+    guarded([] {
+
+        const auto info = emu->isPaused() ? emu->c64.getInfo() : emu->c64.getCachedInfo();
+        auto trap = emu->logicAnalyzer.beamtraps.guardNr(0);
+        double *p = result;
+        *p++ = double(info.frame);
+        *p++ = double(info.vpos);
+        *p++ = double(info.hpos);
+        *p++ = trap ? trap->enabled : -1;
+        *p++ = trap ? double(trap->addr >> 16) : 0;
+        *p++ = trap ? double(trap->addr & 0xFFFF) : 0;
+    });
+    return result;
+}
+
+// Switches the trap on or off and moves it. Fails if there is no such position.
+EMSCRIPTEN_KEEPALIVE bool setBeamTrap(bool enabled, int line, int cycle)
+{
+    return guarded([&] {
+
+        auto &traps = emu->logicAnalyzer.beamtraps;
+        auto addr = u32(line << 16 | cycle);
+        auto trap = traps.guardNr(0);
+        if (!trap) { if (enabled) traps.setAt(addr); return; }
+        if (trap->enabled != enabled) enabled ? traps.enable(0) : traps.disable(0);
+        if (trap->addr != addr) traps.moveTo(0, addr);
+    });
+}
+
+// Returns the address of the current instruction, PC, SP, A, X, Y, the processor port and its direction, the status
+// register, the sources of IRQs and NMIs, the RDY line, and whether the CPU is jammed or in the middle of an instruction
+EMSCRIPTEN_KEEPALIVE const double *getCpu()
+{
+    static double result[14];
+    guarded([] {
+
+        const auto info = emu->isPaused() ? emu->cpu.getInfo() : emu->cpu.getCachedInfo();
+        double *p = result;
+        for (auto value : { info.pc0, info.pc }) *p++ = value;
+        for (auto value : { info.sp, info.a, info.x, info.y, info.processorPort, info.processorPortDir, info.sr }) *p++ = value;
+        *p++ = info.irq;
+        *p++ = info.nmi;
+        *p++ = info.rdy;
+        *p++ = emu->cpu.getInfo().jammed;
+        *p++ = info.next != 0;
+    });
+    return result;
+}
+
+// Disassembles the memory. The cells are the address as a number, the breakpoint (0 = none, 1 = enabled, 2 = disabled),
+// the address, the bytes, and the instruction.
+EMSCRIPTEN_KEEPALIVE const char *getCode(int start, int count, int numbers)
+{
+    static std::string text;
+    text.clear();
+    guarded([&] {
+
+        auto &dbg = emu->cpu.debugger;
+        auto format = DasmNumbers(numbers);
+        u16 addr = u16(start);
+
+        for (int i = 0; i < count; i++) {
+
+            isize length = 0;
+            auto instr = dbg.disassemble(addr, "%i", format, &length);
+            auto guard = emu->cpu.breakpoints.guardAt(addr);
+            text += std::format("{}\x1f{}\x1f{}\x1f{}\x1f{}\n", addr, !guard ? 0 : guard->enabled ? 1 : 2,
+                                dbg.disassemble(addr, "%p", format), dbg.disassemble(addr, "%b", format), instr);
+            addr += u16(std::max(length, isize(1)));
+        }
+    });
+    return text.c_str();
+}
+
+// Returns the recorded instructions. The cells are the address as a number, the address, the flags, and the instruction.
+EMSCRIPTEN_KEEPALIVE const char *getTrace(int numbers)
+{
+    static std::string text;
+    text.clear();
+    guarded([&] {
+
+        auto &dbg = emu->cpu.debugger;
+        auto format = DasmNumbers(numbers);
+        for (isize i = 0, count = dbg.loggedInstructions(); i < count; i++) {
+
+            text += std::format("{}\x1f{}\x1f{}\x1f{}\n", dbg.logEntry(i).pc, dbg.disassembleRecorded(i, "%p", format),
+                                dbg.disassembleRecorded(i, "%f"), dbg.disassembleRecorded(i, "%i", format));
+        }
+    });
+    return text.c_str();
+}
+
+EMSCRIPTEN_KEEPALIVE void clearTrace() { guarded([] { emu->cpu.debugger.clearLog(); }); }
+
+static GuardsAPI &guards(bool watch) { return watch ? emu->cpu.watchpoints : emu->cpu.breakpoints; }
+
+// Returns the breakpoints or watchpoints. The cells are the address and the state.
+EMSCRIPTEN_KEEPALIVE const char *getGuards(bool watch)
+{
+    static std::string text;
+    text.clear();
+    guarded([&] {
+        for (isize i = 0; auto guard = guards(watch).guardNr(i); i++) text += std::format("{}\x1f{}\n", guard->addr, int(guard->enabled));
+    });
+    return text.c_str();
+}
+
+// These functions fail if the address is already in use
+EMSCRIPTEN_KEEPALIVE bool addGuard(bool watch, int addr) { return guarded([&] { guards(watch).setAt(u32(addr)); }); }
+EMSCRIPTEN_KEEPALIVE bool moveGuard(bool watch, int nr, int addr) { return guarded([&] { guards(watch).moveTo(nr, u32(addr)); }); }
+EMSCRIPTEN_KEEPALIVE bool toggleGuard(bool watch, int nr) { return guarded([&] { guards(watch).toggle(nr); }); }
+EMSCRIPTEN_KEEPALIVE bool removeGuard(bool watch, int nr) { return guarded([&] { guards(watch).remove(nr); }); }
+
+
+//
 // Video
 //
 

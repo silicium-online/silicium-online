@@ -35,7 +35,7 @@
         void tick().then(() => { if (view) view.scrollTop = view.scrollHeight; });
     });
 
-    const isOther = (e: Event) => !enabled || !!(e.target as Element).closest?.('aside, dialog');
+    const isOther = (e: Event) => !enabled || !!(e.target as Element).closest?.('aside, dialog, [data-inspector]');
 
     // Special keys are handled here. All other keys end up in the input field, which supports all keyboard layouts and
     // the on-screen keyboards of phones.

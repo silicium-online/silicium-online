@@ -28,6 +28,7 @@ export class Actions {
     settingsPage = $state(0);                       // The window opens with the page that was shown last
     showAbout = $state(false);
     showKeyboard = $state(false);
+    showInspector = $state(false);
     fullscreen = $state(false);
     showToolbar = $state(true);
     private statusBar = $state<boolean>();          // Set if the user has shown or hidden the status bar

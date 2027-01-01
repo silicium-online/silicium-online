@@ -40,6 +40,14 @@ const settings = {
         keys: keySet('ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'),
         keys2: keySet('KeyW', 'KeyZ', 'KeyA', 'KeyS', 'KeyD'),
         c64KeyMap: ['symbolic', 'positional']
+    },
+
+    // Not a part of the settings window. Changed with the controls of an inspector.
+    inspector: {
+        side: ['bottom', 'right'],
+        height: { value: 320, min: 160, max: 4000 },        // Pixels, depending on the side
+        width: { value: 480, min: 320, max: 4000 },
+        format: ['hex0', 'hex', 'dec0', 'dec']
     }
 } as const;
 
@@ -91,6 +99,7 @@ class Preferences {
     appearance = $state.raw(load('appearance'));
     emulator = $state.raw(load('emulator'));
     controls = $state.raw(load('controls'));
+    inspector = $state.raw(load('inspector'));
     warning = $state(loadWarning());            // Shown in the status bar of the hub
 
     constructor() {
@@ -104,6 +113,7 @@ class Preferences {
             this.appearance = load('appearance');
             this.emulator = load('emulator');
             this.controls = load('controls');
+            this.inspector = load('inspector');
             this.warning = loadWarning();
             this.applyAppearance();
         });
