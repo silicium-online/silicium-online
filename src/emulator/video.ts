@@ -3,6 +3,9 @@ import type { Core } from './core';
 // A part of the emulator texture, in texels
 export type Cutout = { x: number, y: number, w: number, h: number };
 
+// The whole texture, including the blanking areas
+export const fullArea = (width: number, height: number): Cutout => ({ x: 0, y: 0, w: width, h: height });
+
 // Blends another picture into the one of the emulator (0 = foreground layer, 1 = background layer, 2 = mixed layers)
 export type Overlay = { pixels: () => number, style: number, opacity: number };
 
@@ -46,6 +49,10 @@ const fragmentShader = `#version 300 es
         // The same arithmetic as in sic64merge.frag: black parts of the overlay dim the picture
         if (overlay.x > 0.5) {
             vec3 effect = texture(xray, pos).rgb;
+
+            // Narrow lines must not get lost if the picture is smaller than the texture
+            float size = fwidth(uv.x);
+            for (int i = 0; i < 4 && effect == vec3(0.0); i++) effect = texture(xray, pos + vec2((float(i) - 1.5) * 0.25 * size, 0.0)).rgb;
             bool isEffect = effect != vec3(0.0);
             float opacity = overlay.z;
             if (isEffect) texel = overlay.y == 1.0 ? effect : mix(effect, texel, 1.0 - opacity);

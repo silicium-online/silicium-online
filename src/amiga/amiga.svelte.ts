@@ -3,7 +3,7 @@
 import { fetchBytes, loadCore } from '../emulator/core';
 import { saveFile } from '../emulator/files';
 import { defaultJoystick, TouchStick } from '../emulator/touch-stick';
-import { Video } from '../emulator/video';
+import { fullArea, Video } from '../emulator/video';
 import { audio } from '../emulator/audio.svelte';
 import { RetroShell } from '../emulator/retro-shell.svelte';
 import { Inspector } from './inspector.svelte';
@@ -42,7 +42,7 @@ const options = ['AMIGA.VIDEO_FORMAT', 'CPU.REVISION', 'CPU.OVERCLOCKING', 'CPU.
     'AUD.VOL0', 'AUD.VOL1', 'AUD.VOL2', 'AUD.VOL3', 'AUD.PAN0', 'AUD.PAN1', 'AUD.PAN2', 'AUD.PAN3', 'AUD.VOLL', 'AUD.VOLR',
     'AUD.SAMPLING_METHOD', 'AUD.ASR', 'AUD.BUFFER_SIZE', 'AUD.FILTER_TYPE', 'AUD.FASTPATH',
     'MON.PALETTE', 'MON.BRIGHTNESS', 'MON.CONTRAST', 'MON.SATURATION', 'MON.ZOOM', 'MON.HZOOM', 'MON.VZOOM',
-    'MON.CENTER', 'MON.HCENTER', 'MON.VCENTER', 'MON.FLICKER_FIXER', 'MON.FLICKER_JITTER', 'VID.WHITE_NOISE',
+    'MON.CENTER', 'MON.HCENTER', 'MON.VCENTER', 'MON.FLICKER_FIXER', 'MON.FLICKER_JITTER', 'VID.WHITE_NOISE', 'XRAY.COMPOSITOR',
 
     // Settings of a single drive or port, whose number comes last
     'DRIVE.CONNECT:0', 'DRIVE.CONNECT:1', 'DRIVE.CONNECT:2', 'DRIVE.CONNECT:3', 'DRIVE.TYPE:0', 'DRIVE.TYPE:1', 'DRIVE.TYPE:2', 'DRIVE.TYPE:3',
@@ -114,6 +114,7 @@ export class Amiga {
     private savedWarpLine = '';             // Set while the warp mode of the settings is overridden
     private forcedWarpMode = 0;             // The mode that is used in the meantime
     private viewport = '';                  // The numbers returned by getViewport()
+    private zoomedOut = false;              // The whole texture is shown
     private refreshRate = 0;
     private frameTimes: number[] = [];
     private insertions?: number[];          // The number of inserted disks, counted since RetroShell has been opened
@@ -305,6 +306,8 @@ export class Amiga {
         this.updateKeys();
         this.shell.update();
         this.inspector.update(now, this.paused);
+        this.video.overlay = this.inspector.overlay;
+        if (this.loaded && this.inspector.zoomsOut !== this.zoomedOut) this.updateVideo();
         if (this.poweredOn && !this.pending || this.showsNoise) this.video.draw();
         if (!this.poweredOn && !this.starting && !this.shell.isOpen) return;
         this.core._wakeUp();
@@ -329,11 +332,12 @@ export class Amiga {
     // Applies the settings that are not handled by the core
     private updateVideo() {
 
-        const { config } = this;
+        const { config, core } = this;
         const [pal, left, top, right, bottom] = this.viewport.split(' ').map(Number);
         const viewport: Viewport = { pal: pal !== 0, left, top, right, bottom };
         this.video.jitter = config['MON.FLICKER_FIXER'] ? 0 : (config['MON.FLICKER_JITTER'] ?? 0) / 1000;
-        this.video.setCutout(visibleArea({
+        this.zoomedOut = this.inspector.zoomsOut;
+        this.video.setCutout(this.zoomedOut ? fullArea(core._texWidth(), core._texHeight()) : visibleArea({
             zoom: config['MON.ZOOM'] ?? 2, hZoom: config['MON.HZOOM'], vZoom: config['MON.VZOOM'],
             automatic: config['MON.CENTER'] !== 0, hCenter: config['MON.HCENTER'], vCenter: config['MON.VCENTER']
         }, viewport));
@@ -455,6 +459,10 @@ export class Amiga {
     //
 
     private updateSettings() {
+
+        // The XRay view is blended into the picture by the browser
+        if (this.readOption('XRAY.COMPOSITOR') !== 1) this.writeOption('XRAY.COMPOSITOR', 1);
+
         const config = {} as Record<Option, number>;
         for (const option of options) config[option] = this.readOption(option);
         if (this.savedWarpLine) config['AMIGA.WARP_MODE'] = this.config['AMIGA.WARP_MODE'];

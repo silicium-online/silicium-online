@@ -40,6 +40,11 @@ export interface AmigaCore extends Core {
     _getBlitter(): number;
     _getPorts(): number;
     _readSerial(incoming: number): number;
+    _getEvents(): number;
+    _getLogic(count: number): number;
+    _getSymbols(): number;
+    _getXray(): number;
+    _getXrayTexture(): number;
     _getGuards(list: number): number;
     _addGuard(list: number, addr: number): number;
     _moveGuard(list: number, nr: number, addr: number): number;

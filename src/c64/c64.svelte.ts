@@ -5,7 +5,7 @@ import { RetroShell } from '../emulator/retro-shell.svelte';
 import { loadCore } from '../emulator/core';
 import { saveFile } from '../emulator/files';
 import { defaultJoystick, TouchStick } from '../emulator/touch-stick';
-import { Video } from '../emulator/video';
+import { fullArea, Video } from '../emulator/video';
 import { InsertedMedia } from '../emulator/media';
 import { changedSettings, scriptFile, type Medium } from '../emulator/script';
 import { isWritable, library, snapshotsOf, type Machine } from '../hub/library.svelte';
@@ -14,7 +14,7 @@ import { encode, manifestFile, snapshotFiles, snapshotFolder, type RVMFile, type
 import type { C64Core } from './core';
 import { Inspector } from './inspector.svelte';
 import { steps, type Step } from '../emulator/inspector/debugger';
-import { fullArea, visibleArea } from './cutout';
+import { visibleArea } from './cutout';
 import { c64Keys, mouseButtons, positionalKeys, specialKeys, stickActions } from './keys';
 import { noRoms, romSlots, type RomSlot } from './roms';
 import type { Model } from './models';

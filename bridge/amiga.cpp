@@ -1065,6 +1065,128 @@ EMSCRIPTEN_KEEPALIVE const char *readSerial(bool incoming)
     return text.c_str();
 }
 
+// Returns the clocks of the CPU, Agnus, and both CIAs in the first row, each one in master cycles and in its own cycles. The
+// others describe the event slots: name, event, trigger cycle, frame (relative to the current one), line, cycle, and the time
+// until the event is due. If nothing is pending, the last five cells are missing.
+EMSCRIPTEN_KEEPALIVE const char *getEvents()
+{
+    static std::string text;
+    text.clear();
+    guarded([] {
+
+        const auto info = emu->isPaused() ? emu->agnus.getInfo() : emu->agnus.getCachedInfo();
+        const auto &clock = info.eventInfo;
+        text = std::format("{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}\n", clock.cpuClock, clock.cpuCycles, clock.dmaClock, clock.dmaClock / 8,
+                           clock.ciaAClock, clock.ciaAClock / 40, clock.ciaBClock, clock.ciaBClock / 40);
+        for (long i = 0; i < SLOT_COUNT; i++) {
+
+            auto &slot = info.slotInfo[i];
+            text += std::format("{}\x1f{}", EventSlotEnum::key(EventSlot(i)), slot.eventName ? slot.eventName : "");
+            if (slot.trigger != INT64_MAX) {     // Nothing is pending
+                text += std::format("\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}", slot.trigger, slot.frameRel, slot.vpos, slot.hpos, slot.triggerRel);
+            }
+            text += '\n';
+        }
+    });
+    return text.c_str();
+}
+
+// The samples of the logic analyzer that are shown, beginning with the oldest one
+static std::vector<LogicAnalyzerSample> samples;
+
+// Returns the state of the logic analyzer: if it is connected, its probes, their addresses, and the number of samples. They
+// are followed by the latest samples. See readLogic in src/amiga/inspector.svelte.ts for the order.
+EMSCRIPTEN_KEEPALIVE const double *getLogic(int count)
+{
+    static std::vector<double> result;
+    result.clear();
+    guarded([&] {
+
+        Suspended suspended;
+        auto &analyzer = emu->agnus.logicAnalyzer;
+        const auto config = analyzer.getConfig();
+        samples.clear();
+        for (isize i = std::min(isize(count), analyzer.getTraceCount()) - 1; i >= 0; i--) samples.push_back(analyzer.getTraceSample(i));
+
+        auto put = [](auto... values) { (result.push_back(double(values)), ...); };
+        put(config.connect);
+        for (auto probe : config.channel) put(probe);
+        for (auto addr : config.addr) put(addr);
+        put(samples.size());
+        for (auto &s : samples) {
+            put(s.frame, s.vpos, s.hpos, s.owner, s.addrBus, s.dataBus);
+            for (auto value : s.values) put(value);
+        }
+    });
+    if (result.size() < 10) result.assign(10, 0);
+    return result.data();
+}
+
+// Names a register or a memory area
+static const char *symbolize(u32 addr)
+{
+    auto &debugger = emu->mem.debugger;
+    switch (debugger.getMemSrc(Accessor::CPU, addr)) {
+
+        case MemSrc::CHIP:
+        case MemSrc::CHIP_MIRROR:       return "CHIP";
+        case MemSrc::SLOW:
+        case MemSrc::SLOW_MIRROR:       return "SLOW";
+        case MemSrc::FAST:              return "FAST";
+        case MemSrc::MOBO:
+        case MemSrc::MOBO_REGS:         return "MOBO";
+        case MemSrc::CIA:
+        case MemSrc::CIA_MIRROR:        return "CIA";
+        case MemSrc::RTC:               return "RTC";
+        case MemSrc::ZOR2_AUTOCONF:
+        case MemSrc::ZOR3_AUTOCONF:     return "ACONF";
+        case MemSrc::ZOR2:
+        case MemSrc::ZOR3:              return "ZORRO";
+        case MemSrc::SDMAC:             return "SDMAC";
+        case MemSrc::IDE:               return "IDE";
+        case MemSrc::GAYLE:             return "GAYLE";
+        case MemSrc::AKIKO:             return "AKIKO";
+        case MemSrc::ROM:
+        case MemSrc::ROM_MIRROR:
+        case MemSrc::EXT:               return "ROM";
+        case MemSrc::WOM:               return "WOM";
+        case MemSrc::CUSTOM:
+        case MemSrc::CUSTOM_MIRROR:     return debugger.regName(addr);
+        default:                        return "-";
+    }
+}
+
+// Returns the names of the registers or memory areas that have been accessed. Has to be called after getLogic().
+EMSCRIPTEN_KEEPALIVE const char *getSymbols()
+{
+    static std::string text;
+    text.clear();
+    guarded([] {
+        Suspended suspended;
+        for (auto &s : samples) text += std::format("{}\n", symbolize(s.addrBus));
+    });
+    return text.c_str();
+}
+
+// Returns the settings of the XRay view: mode, overlay, its style and opacity, the DMA channels, the layers, and the colors
+EMSCRIPTEN_KEEPALIVE const double *getXray()
+{
+    static double result[13 + XRAY_COLOR_COUNT];
+    guarded([] {
+
+        const auto config = emu->agnus.xray.getConfig();
+        double *p = result;
+        *p++ = double(config.mode);
+        *p++ = config.overlay;
+        *p++ = double(config.displayMode);
+        *p++ = config.opacity;
+        for (auto channel : config.visualize) *p++ = channel;
+        *p++ = emu->denise.getConfig().hiddenLayers;
+        for (auto color : config.debugColor) *p++ = color >> 8;
+    });
+    return result;
+}
+
 // The CPU has breakpoints (0) and watchpoints (1), the Copper only has breakpoints (2)
 static GuardsAPI &guards(int list) { return list == 2 ? emu->agnus.copper.breakpoints : list == 1 ? emu->cpu.watchpoints : emu->cpu.breakpoints; }
 
@@ -1118,6 +1240,9 @@ EMSCRIPTEN_KEEPALIVE const int *getViewport()
     for (int i = 0; i < 4; i++) result[i + 1] = viewport[i];
     return result;
 }
+
+// Returns the picture drawn by the XRay view. Only allowed between lockTexture() and unlockTexture().
+EMSCRIPTEN_KEEPALIVE const u32 *getXrayTexture() { return emu->videoPort.getXrayTexture(); }
 
 EMSCRIPTEN_KEEPALIVE void unlockTexture() { emu->videoPort.unlockTexture(); }
 EMSCRIPTEN_KEEPALIVE const int *getTextureInfo() { return textureInfo; }

@@ -2,6 +2,7 @@
 // inspector is open.
 
 import { coreFormat } from '../emulator/inspector/numbers';
+import { readEvents } from '../emulator/inspector/events';
 import { noValues, times, Values } from '../emulator/inspector/values';
 import type { Position } from '../emulator/inspector/debugger';
 import type { Overlay } from '../emulator/video';
@@ -49,17 +50,6 @@ const readSid = ({ next, flag, list }: Values) => ({
     voices: times(3, () => ({ frequency: next(), pulseWidth: next(), waveform: next(), envelope: list(4), gate: flag(), test: flag(), sync: flag(), ring: flag() })),
     volume: next(), potX: next(), potY: next(), cutoff: next(), resonance: next(), filterType: next(), filteredVoices: next(),
     bufferLevel: Math.round(next() * 100), underflows: next(), overflows: next()
-});
-
-// The state of an event slot. Only pending events have a trigger.
-export type Event = { slot: string, name: string, trigger?: { clock: string, frame: number, line: number, cycle: number, due: number } };
-
-const readEvents = ([clocks, ...slots]: string[][]) => ({
-    clocks,
-    slots: slots.map(([slot, name, clock, ...rest]): Event => {
-        const [frame, line, cycle, due] = rest.map(Number);
-        return { slot, name, trigger: clock ? { clock, frame, line, cycle, due } : undefined };
-    })
 });
 
 // The number of CPU cycles shown by the logic analyzer, which is a bit more than four lines

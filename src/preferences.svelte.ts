@@ -60,7 +60,7 @@ const settings = {
         splitY: { value: 500, min: 50, max: 950 },
         format: ['hex0', 'hex', 'dec0', 'dec']
     },
-    amigaPanels: arrangements('screen', 'cpu', 'trace', 'breakpoints', 'memory', 'cia', 'agnus', 'denise', 'colors', 'sprites', 'paula', 'copper', 'blitter', 'minterms', 'ports', 'none'),
+    amigaPanels: arrangements('screen', 'cpu', 'trace', 'breakpoints', 'memory', 'cia', 'agnus', 'denise', 'colors', 'sprites', 'paula', 'copper', 'blitter', 'minterms', 'ports', 'events', 'logic', 'xray', 'none'),
     c64Panels: arrangements('screen', 'cpu', 'trace', 'breakpoints', 'memory', 'cia', 'vic', 'sid', 'events', 'logic', 'xray', 'none')
 } as const;
 

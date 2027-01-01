@@ -2,8 +2,10 @@
 // inspector is open.
 
 import { coreFormat } from '../emulator/inspector/numbers';
+import { readEvents } from '../emulator/inspector/events';
 import { noValues, times, Values } from '../emulator/inspector/values';
 import type { Position } from '../emulator/inspector/debugger';
+import type { Overlay } from '../emulator/video';
 import type { AmigaCore } from './core';
 
 export type Instruction = { address: number, breakpoint: number, words: string, text: string };     // 0 = no breakpoint, 1 = enabled, 2 = disabled
@@ -18,7 +20,7 @@ const windowSize = 256;
 export const sectionSize = 0x100000;
 
 // The panels that need data of their own
-type Panel = 'cpu' | 'trace' | 'memory' | 'cia' | 'agnus' | 'denise' | 'colors' | 'sprites' | 'paula' | 'copper' | 'blitter' | 'minterms' | 'ports';
+type Panel = 'cpu' | 'trace' | 'memory' | 'cia' | 'agnus' | 'denise' | 'colors' | 'sprites' | 'paula' | 'copper' | 'blitter' | 'minterms' | 'ports' | 'events' | 'logic';
 
 // The order of the values is the one of getCpu, getCia, and the other functions in bridge/amiga.cpp
 const readCpu = ({ next, flag, list }: Values) => ({
@@ -68,6 +70,24 @@ const readPorts = ({ next, flag, list }: Values) => ({
     serper: next(), baudRate: next(), receive: list(2), transmit: list(2), lines: times(7, flag)
 });
 
+// The number of DMA cycles shown by the logic analyzer, which is a bit more than a line
+export const sampleCount = 256;
+
+// Ordered as in LogicAnalyzerSample
+const readSample = ({ next, list }: Values) => ({
+    frame: next(), line: next(), cycle: next(), owner: next(), address: next(), data: next(), values: list(4), symbol: ''
+});
+export type Sample = ReturnType<typeof readSample>;
+
+const readLogic = (values: Values) => ({
+    isConnected: values.flag(), probes: values.list(4), addresses: values.list(4),
+    samples: times(values.next(), () => readSample(values))
+});
+
+const readXray = ({ next, flag, color }: Values) => ({
+    mode: next(), overlay: flag(), style: next(), opacity: next(), channels: times(8, flag), layers: next(), colors: times(10, color)
+});
+
 // Converts a color register, which has four bits per channel
 export const toCss = (value: number) => '#' + (value & 0xFFF).toString(16).padStart(3, '0').replace(/./g, '$&$&');
 
@@ -108,6 +128,11 @@ export class Inspector {
     blitter = $state.raw(readBlitter(noValues(24)));
     ports = $state.raw(readPorts(noValues(27)));
     serial = $state(['', '']);                      // The text that was sent and received
+    events = $state.raw(readEvents([[]]));
+    logic = $state.raw(readLogic(noValues(10)));
+    xray = $state.raw(readXray(noValues(23)));
+    showsSymbols = $state(false);                   // The logic analyzer shows names instead of addresses
+    zoomedOut = $state(false);                      // The screen includes the blanking areas
     selectedCia = $state(0);
     selectedSprite = $state(0);
 
@@ -131,6 +156,7 @@ export class Inspector {
     }
 
     close() {
+        if (this.core) this.setOption('LA.CONNECT', 0);
         this.core?._setInspecting(0);
         this.core?._setTracing(0);
         this.reset();
@@ -147,7 +173,10 @@ export class Inspector {
     watch(panel: Panel) {
         this.watched.add(panel);
         this.refresh();
-        return () => { this.watched.delete(panel); };
+        return () => {
+            this.watched.delete(panel);
+            if (panel === 'logic' && this.core) this.setOption('LA.CONNECT', 0);
+        };
     }
 
     // Called once per screen refresh
@@ -185,6 +214,12 @@ export class Inspector {
         if (this.watched.has('ports')) {
             this.ports = readPorts(values(core._getPorts(), 27));
             this.refreshSerial(core);
+        }
+        this.xray = readXray(values(core._getXray(), 23));
+        if (this.watched.has('logic')) this.refreshLogic(core);
+        if (this.watched.has('events')) {
+            const events = this.read('events', core._getEvents());
+            if (events?.length) this.events = readEvents(events);
         }
         if (this.watched.has('trace')) {
             const trace = this.read('trace', core._getTrace(this.numbers));
@@ -253,6 +288,74 @@ export class Inspector {
             const all = this.serial[i] + text;
             this.serial[i] = all.length > 8192 ? '...\n' + all.slice(-8000) : all;
         }
+    }
+
+    // The signals are only recorded while the panel is open
+    private refreshLogic(core: AmigaCore) {
+        const ptr = core._getLogic(sampleCount) >> 3;
+        const logic = readLogic(new Values(core.HEAPF64.subarray(ptr)));
+        if (!logic.isConnected) this.setOption('LA.CONNECT', 1);
+        if (this.showsSymbols) {
+            for (const [i, symbol] of core.UTF8ToString(core._getSymbols()).split('\n').slice(0, -1).entries()) logic.samples[i].symbol = symbol;
+        }
+        this.logic = logic;
+    }
+
+    // Connects a channel of the logic analyzer with a signal (see Probe), or with an address
+    connect(channel: number, probe: number, address?: number) {
+        this.change(() => {
+            if (address !== undefined) this.setOption(`LA.ADDR${channel}`, address);
+            this.setOption(`LA.PROBE${channel}`, probe);
+        });
+    }
+
+    showSymbols(showsSymbols: boolean) {
+        this.showsSymbols = showsSymbols;
+        this.refresh();
+    }
+
+    setXray(values: { mode?: number, overlay?: boolean, style?: number, opacity?: number, layers?: number }) {
+        const names = { mode: 'XRAY.MODE', overlay: 'XRAY.OVERLAY', style: 'XRAY.OVERLAY_STYLE', opacity: 'XRAY.OVERLAY_OPACITY', layers: 'HIDDEN_LAYERS' };
+        this.change(() => { for (const [name, value] of Object.entries(values)) this.setOption(names[name as keyof typeof names], Number(value)); });
+    }
+
+    setXrayChannel(nr: number, value: boolean) { this.change(() => this.setOption(`XRAY.DMA_CHANNEL${nr}`, value ? 1 : 0)); }
+
+    // The core stores the colors in RGBA format
+    setXrayColor(nr: number, color: string) { this.change(() => this.setOption(`XRAY.COLOR${nr}`, parseInt(color.slice(1) + '00', 16))); }
+
+    // Draws the picture of the XRay view. Four texels become a pixel, which is black if all of them are. Otherwise, narrow lines
+    // would get lost when the browser shrinks the picture.
+    xrayImage() {
+        const { core } = this;
+        if (!core) return;
+        const width = core._texWidth() / 4, height = core._texHeight();
+        const image = new ImageData(width, height), pixels = new Uint32Array(image.data.buffer);
+        core._lockTexture();
+        const texels = new Uint32Array(core.HEAPU8.buffer, core._getXrayTexture(), 4 * pixels.length);
+        const isLit = (texel: number) => (texel & 0xFFFFFF) !== 0;
+        for (let i = 0, pos = 0; i < pixels.length; i++, pos += 4) {
+            let nr = pos;
+            while (nr < pos + 3 && !isLit(texels[nr])) nr++;
+            pixels[i] = texels[nr];
+        }
+        core._unlockTexture();
+        return image;
+    }
+
+    // What is blended into the screen. Both settings only have an effect while the inspector is open.
+    get overlay(): Overlay | undefined {
+        const { core, xray: { mode, overlay, style, opacity } } = this;
+        return core && mode && overlay ? { pixels: () => core._getXrayTexture(), style, opacity: opacity / 255 } : undefined;
+    }
+
+    get zoomsOut() { return !!this.core && this.zoomedOut; }
+
+    private setOption(name: string, value: number) {
+        const core = this.core!, size = name.length + 1, ptr = core._malloc(size);
+        core.stringToUTF8(name, ptr, size);
+        core._setOption(ptr, value, -1);
+        core._free(ptr);
     }
 
     // The core doesn't distinguish padded numbers (0 = hexadecimal, 1 = decimal)

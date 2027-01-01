@@ -8,9 +8,6 @@ export type Monitor = { hZoom: number, vZoom: number, hCenter: number, vCenter: 
 const place = (start: number, length: number, size: number, center: number) =>
     size <= length ? start + center * (length - size) : start - 0.5 * (size - length);
 
-// The whole texture, including the blanking areas
-export const fullArea = (width: number, height: number): Cutout => ({ x: 0, y: 0, w: width, h: height });
-
 export function visibleArea({ hZoom, vZoom, hCenter, vCenter }: Monitor, pal: boolean): Cutout {
 
     // Everything except for the blanking areas

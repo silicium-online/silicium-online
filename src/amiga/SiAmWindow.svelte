@@ -32,6 +32,9 @@
     import SiAmBlitterPanel from './inspector/SiAmBlitterPanel.svelte';
     import SiAmMintermsPanel from './inspector/SiAmMintermsPanel.svelte';
     import SiAmPortsPanel from './inspector/SiAmPortsPanel.svelte';
+    import SiAmEventsPanel from './inspector/SiAmEventsPanel.svelte';
+    import SiAmLogicPanel from './inspector/SiAmLogicPanel.svelte';
+    import SiAmXRayPanel from './inspector/SiAmXRayPanel.svelte';
     import type { InspectorProps } from '../emulator/inspector/panels';
     import { layout } from '../layout.svelte';
     import { preferences, type PanelName } from '../preferences.svelte';
@@ -66,7 +69,8 @@
     const panels: InspectorProps['panels'] = [
         { text: 'CPU', value: 'cpu' }, { text: 'Trace', value: 'trace' }, { text: 'Breakpoints', value: 'breakpoints' }, { text: 'Memory', value: 'memory' },
         { text: 'CIA', value: 'cia' }, { text: 'Agnus', value: 'agnus' }, { text: 'Denise', value: 'denise' }, { text: 'Colors', value: 'colors' }, { text: 'Sprites', value: 'sprites' },
-        { text: 'Paula', value: 'paula' }, { text: 'Copper', value: 'copper' }, { text: 'Blitter', value: 'blitter' }, { text: 'Minterms', value: 'minterms' }, { text: 'Ports', value: 'ports' }
+        { text: 'Paula', value: 'paula' }, { text: 'Copper', value: 'copper' }, { text: 'Blitter', value: 'blitter' }, { text: 'Minterms', value: 'minterms' }, { text: 'Ports', value: 'ports' },
+        { text: 'Events', value: 'events' }, { text: 'Logic Analyzer', value: 'logic' }, { text: 'XRay', value: 'xray' }
     ];
     $effect(() => {
         if (!showsInspector) return;
@@ -118,7 +122,10 @@
     {:else if name === 'copper'}<SiAmCopperPanel />
     {:else if name === 'blitter'}<SiAmBlitterPanel />
     {:else if name === 'minterms'}<SiAmMintermsPanel />
-    {:else if name === 'ports'}<SiAmPortsPanel />{/if}
+    {:else if name === 'ports'}<SiAmPortsPanel />
+    {:else if name === 'events'}<SiAmEventsPanel />
+    {:else if name === 'logic'}<SiAmLogicPanel />
+    {:else if name === 'xray'}<SiAmXRayPanel />{/if}
 {/snippet}
 
 <svelte:window onkeydown={(e) => onkey(e, true)} onkeyup={(e) => onkey(e, false)} {onbeforeunload}
