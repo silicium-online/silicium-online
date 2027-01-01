@@ -34,7 +34,8 @@ export function settingOf(line: string) {
 }
 
 // Settings that belong to the browser are not a part of the machine. The logic analyzer is connected while its panel is open.
-const isExcluded = (setting: string) => /^((host|server|rshell) |logicanalyzer CONNECT$)/.test(setting);
+// Like breakpoints, the guards of the TIA registers are forgotten.
+const isExcluded = (setting: string) => /^((host|server|rshell) |logicanalyzer CONNECT$|tia REG_(LOCK|WATCH)$)/.test(setting);
 
 // Compares two configurations written by the emulator. Returns the lines that differ.
 export function changedSettings(before: string, after: string) {

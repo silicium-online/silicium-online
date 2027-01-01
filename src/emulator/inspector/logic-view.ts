@@ -7,7 +7,7 @@ import { formatNumber } from './numbers';
 export type Phase = {
     cycle: number,                  // The position in the line
     position: string,               // The full position
-    access: string,                 // Who uses the bus, as a short name ...
+    access?: string,                // Who uses the bus, as a short name ... (missing if the access has started in the previous phase)
     accessText: string,             // ... and as a long one
     color?: string,                 // Marks the access
     values: number[],               // The address bus, the data bus, and the channels
@@ -93,7 +93,10 @@ export function drawLogic(p: CanvasRenderingContext2D, diagram: Diagram, offset:
         if (!phase) continue;
         p.fillStyle = colors.text;
         if (isFirst(i)) write(formatNumber(phase.cycle, 2), i * dx, 8, phasesPerCycle * dx);
-        write(phase.access, i * dx, headerHeight - 7, dx);
+        if (phase.access !== undefined) {
+            const next = endOf(i, (column) => cycleOf(i) === cycleOf(column) && !!phases[column] && phases[column].access === undefined);
+            write(phase.access, i * dx, headerHeight - 7, (next - i) * dx);
+        }
         if (phase.color) {
             p.fillStyle = phase.color;
             p.fillRect(i * dx, headerHeight / 2 - 2, dx, 4);

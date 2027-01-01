@@ -2,17 +2,20 @@
 
 import { audio } from '../emulator/audio.svelte';
 import { RetroShell } from '../emulator/retro-shell.svelte';
+import { steps, type Step } from '../emulator/inspector/debugger';
 import { loadCore } from '../emulator/core';
 import { InsertedMedia } from '../emulator/media';
 import { scriptFile, type Medium } from '../emulator/script';
 import { defaultJoystick, TouchStick } from '../emulator/touch-stick';
-import { Video } from '../emulator/video';
+import { fullArea, Video } from '../emulator/video';
 import { isWritable, library, snapshotsOf, type Machine } from '../hub/library.svelte';
 import { encode, manifestFile, snapshotFiles, snapshotFolder, type RVMFile, type Snapshot } from '../hub/rvm';
 import type { AtariCore } from './core';
 import { visibleArea } from './cutout';
+import { Inspector } from './inspector.svelte';
 import { buttonKeys, fire, keypadKeys, stickActions, switches, switchKeys } from './keys';
 import type { Model } from './models';
+import { readPalette } from './palette';
 import { changedSetup, mediaFormat, storeSetup, type Setup } from './workspace';
 import type { StickAction } from '../preferences.svelte';
 import { Sticks } from '../emulator/key-sets.svelte';
@@ -34,7 +37,7 @@ const options = ['ATARI.WARP_MODE', 'ATARI.VSYNC', 'ATARI.SPEED_BOOST', 'ATARI.R
     'AUTOFIRE.ENABLE', 'AUTOFIRE.BURSTS', 'AUTOFIRE.BULLETS', 'AUTOFIRE.DELAY',
     'AUD.VOL0', 'AUD.VOL1', 'AUD.PAN0', 'AUD.PAN1', 'AUD.VOL_L', 'AUD.VOL_R', 'AUD.ASR', 'AUD.SAMPLING', 'AUD.BUFFER_SIZE',
     'MON.PALETTE', 'MON.BRIGHTNESS', 'MON.CONTRAST', 'MON.SATURATION',
-    'MON.HZOOM', 'MON.VZOOM', 'MON.HCENTER', 'MON.VCENTER', 'VID.WHITE_NOISE',
+    'MON.HZOOM', 'MON.VZOOM', 'MON.HCENTER', 'MON.VCENTER', 'VID.WHITE_NOISE', 'XRAY.COMPOSITOR',
 
     // Settings of a single control port, whose number comes last
     'PORT.DEVICE:0', 'PORT.DEVICE:1', 'PORT.AUTO_DETECT:0', 'PORT.AUTO_DETECT:1'] as const;
@@ -76,7 +79,10 @@ export class Atari {
     suspended = false;                      // The user visits the hub
     ignoresPads = false;                    // A dialog is open
     shell = new RetroShell(() => this.commandExecuted());
+    inspector = new Inspector();
+    readonly stepsCycles = true;
 
+    private stepping = false;               // The machine runs for a moment, which is not shown
     private continues = false;              // The machine was not paused at this moment
     private machine = $state.raw<Machine>();
     private core!: AtariCore;
@@ -94,6 +100,7 @@ export class Atari {
     private savedWarpLine = '';             // Set while the warp mode of the settings is overridden
     private forcedWarpMode = 0;             // The mode that is used in the meantime
     private traits = '';                    // Describes the visible part of the picture
+    private zoomedOut = false;              // The whole texture is shown
     private refreshRate = 0;
     private frameTimes: number[] = [];
     private pending?: Snapshot;             // Restored as soon as the machine runs
@@ -216,6 +223,8 @@ export class Atari {
         this.pressed.clear();
         this.sticks.clear();
         this.shell.reset();
+        this.inspector.reset();
+        this.stepping = false;
     }
 
     // Throws an exception if a function of the core has failed
@@ -262,6 +271,9 @@ export class Atari {
         if (this.loaded) this.sticks.updatePads(this.usablePorts, this.poweredOn && !this.ignoresPads && document.hasFocus());
         this.turnPaddles(duration);
         this.shell.update();
+        this.inspector.update(now, this.paused);
+        this.video.overlay = this.inspector.overlay;
+        if (this.loaded && this.inspector.zoomsOut !== this.zoomedOut) this.updateVideo();
         if (this.poweredOn && !this.pending || this.showsNoise) this.video.draw();
         if (this.poweredOn || this.starting || this.shell.isOpen) this.core._wakeUp();
     };
@@ -282,9 +294,10 @@ export class Atari {
     // Applies the settings that are not handled by the core
     private updateVideo() {
         const { config } = this;
-        const [firstLine, lines] = this.videoTraits;
-        this.traits = `${firstLine} ${lines}`;
-        this.video.setCutout(visibleArea({
+        const [firstLine, lines, , allLines] = this.videoTraits;
+        this.traits = this.videoTraits.slice(0, 4).join();
+        this.zoomedOut = this.inspector.zoomsOut;
+        this.video.setCutout(this.zoomedOut ? fullArea(this.core._texWidth(), allLines) : visibleArea({
             hZoom: config['MON.HZOOM'], vZoom: config['MON.VZOOM'], hCenter: config['MON.HCENTER'], vCenter: config['MON.VCENTER']
         }, firstLine, lines));
         this.video.draw(true);
@@ -305,7 +318,7 @@ export class Atari {
             = this.core.HEAPF64.slice(start, start + 14);
 
         this.poweredOn = !!poweredOn;
-        this.paused = !!paused;
+        this.paused = !!paused || this.stepping;
         this.warping = !!warping;
         this.mhz = mhz;
         this.blackWhite = !!blackWhite;
@@ -330,8 +343,7 @@ export class Atari {
         // The emulator adapts the controllers and the video standard to the game
         const { config } = this;
         if (device1 !== config['PORT.DEVICE:0'] || device2 !== config['PORT.DEVICE:1'] || this.readOption('TIA.REVISION') !== config['TIA.REVISION']) this.updateSettings();
-        const [firstLine, lines] = this.videoTraits;
-        if (`${firstLine} ${lines}` !== this.traits) this.updateVideo();
+        if (this.videoTraits.slice(0, 4).join() !== this.traits) this.updateVideo();
     }
 
     get standard() { return this.loaded ? standards[this.config['TIA.REVISION']] : ''; }
@@ -347,6 +359,25 @@ export class Atari {
 
     pause() { return this.perform(() => this.check(this.core._pause())); }
     runOrPause() { return this.paused ? this.run() : this.pause(); }
+
+    // Continues until the next instruction, cycle, line, or frame
+    step(kind: Step) {
+        return this.perform(async () => {
+            if (!this.poweredOn || !this.paused || this.stepping) return;
+            const { session, core } = this;
+            this.check(core._step(steps[kind]));
+
+            // A subroutine may take longer. In this case, the machine is shown as running.
+            this.stepping = true;
+            for (let i = 0; i < 6 && !core._isPaused(); i++) {
+                core._wakeUp();
+                await new Promise((resolve) => setTimeout(resolve, 10));
+                if (session !== this.session) return;
+            }
+            this.stepping = false;
+            this.inspector.refresh();
+        });
+    }
 
     powerOnOrOff() {
         if (!this.poweredOn) return this.run();
@@ -378,6 +409,10 @@ export class Atari {
     //
 
     private updateSettings() {
+
+        // The XRay view is blended into the picture by the browser
+        if (this.readOption('XRAY.COMPOSITOR') !== 1) this.writeOption('XRAY.COMPOSITOR', 1);
+
         const config = {} as Record<Option, number>;
         for (const option of options) config[option] = this.readOption(option);
         if (this.savedWarpLine) config['ATARI.WARP_MODE'] = this.config['ATARI.WARP_MODE'];
@@ -441,10 +476,7 @@ export class Atari {
     }
 
     // The colors the TIA can produce with the current settings
-    get palette() {
-        const start = this.core._getPalette();
-        return Array.from({ length: 128 }, (_, i) => `rgb(${this.core.HEAPU8.subarray(start + 4 * i, start + 4 * i + 3).join(' ')})`);
-    }
+    get palette() { return readPalette(this.core); }
 
     private exportConfig() {
         const text = this.core.UTF8ToString(this.core._exportConfig());
@@ -573,6 +605,8 @@ export class Atari {
         this.releaseKeys();
         this.shell.open(this.core);
     }
+
+    openInspector() { this.inspector.open(this.core); }
 
     // Called after a command, which may have changed the settings and the cartridge
     private commandExecuted() {

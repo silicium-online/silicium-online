@@ -28,11 +28,12 @@ https://silicium-online.github.io.
 - Game pads work, too. Press a button on the pad, and it appears in the menus of the control ports.
 - The Amiga also supports the CD32 pad with its additional buttons. Select it in the Devices settings of the
   machine. It is operated with a game pad, or with keys that are assigned on the Devices page.
-- The C64 and the Amiga have an inspector, which is opened with the bug icon in the toolbar. Programs can be paused,
+- All three emulators have an inspector, which is opened with the bug icon in the toolbar. Programs can be paused,
   executed step by step, and stopped at breakpoints. The window is divided into a grid, two columns, or two rows, and
-  each cell shows a panel of your choice: the screen, CPU, Trace, Breakpoints, Memory, CIA, Events, Logic Analyzer, or
-  XRay. The C64 also has VICII and SID, and the Amiga has Agnus, Denise, Colors, Sprites, Paula, Copper, Blitter,
-  Minterms, and Ports. Phones are too small for it. The Atari 2600 will follow.
+  each cell shows a panel of your choice: the screen, CPU, Trace, Breakpoints, Memory, Events, Logic Analyzer, XRay, or
+  one of the panels for the custom chips. The C64 has CIA, VICII, and SID. The Amiga has CIA, Agnus, Denise, Colors,
+  Sprites, Paula, Copper, Blitter, Minterms, and Ports. The Atari 2600 has PIA, Audio, and three panels for the TIA.
+  Phones are too small for the inspector.
 - On phones and tablets, an on-screen joystick replaces the cursor keys. The buttons of the control ports
   in the toolbar, or the Ports menu, select the port it is connected to.
 - On a touch screen, the picture of the Amiga and the C64 works like a trackpad if a mouse is connected.

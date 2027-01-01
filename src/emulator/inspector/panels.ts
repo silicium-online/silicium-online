@@ -6,7 +6,7 @@ import type { Debugger } from './debugger';
 
 export type InspectorProps = {
     emulator: Debugger,
-    arrangement: 'amigaPanels' | 'c64Panels',               // Each emulator remembers its own panels
+    arrangement: 'amigaPanels' | 'c64Panels' | 'atariPanels',   // Each emulator remembers its own panels
     panels: { text: string, value: PanelName }[],           // The ones of this emulator
     panel: Snippet<[name: PanelName]>,
     onclose: () => void

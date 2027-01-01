@@ -70,6 +70,9 @@ export const icons = {
     'rows': '\ue5a2',
     'minus': '\ue32a',
     'arrow-line-left': '\ue062',
+    'lock-open': '\ue306',
+    'eye': '\ue220',
+    'eye-slash': '\ue224',
 };
 
 export type Icon = keyof typeof icons;

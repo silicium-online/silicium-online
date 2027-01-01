@@ -5,6 +5,7 @@
     import { switches } from './keys';
     import { models } from './models';
     import { portIcon, portItems } from '../emulator/ports';
+    import { layout } from '../layout.svelte';
     import { useAtari } from './context';
 
     const { atari, actions } = useAtari();
@@ -46,6 +47,11 @@
     </div>
     <div class="small:mx-auto large:@max-[275px]:hidden small:@max-[250px]:hidden">
         <SuBarGroup>
+            {#if !layout.isPhone}
+                <div class="large:@max-[434px]:hidden small:@max-[403px]:hidden">
+                    <SuBarButton symbol="bug" text="Inspector" right enabled={atari.loaded} checked={actions.showInspector} onclick={() => actions.showInspector = !actions.showInspector} />
+                </div>
+            {/if}
             <div class="large:@max-[372px]:hidden small:@max-[347px]:hidden"><SuBarButton symbol="terminal-window" text="RetroShell" right enabled={atari.loaded && !atari.starting} checked={atari.shell.isOpen} onclick={() => atari.toggleShell()} /></div>
             <SuBarButton symbol="sliders-horizontal" text="Machine Settings" right enabled={atari.loaded && !atari.starting} onclick={() => actions.showSettings = true} />
         </SuBarGroup>

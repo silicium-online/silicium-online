@@ -19,6 +19,34 @@ export interface AtariCore extends Core {
     _pressPaddle(port: number, paddle: number, down: number): void;
     _pressKeypad(port: number, key: number, down: number): void;
 
+    _setInspecting(value: number): void;
+    _setTracing(value: number): void;
+    _step(kind: number): number;
+    _isPaused(): number;
+    _getBeam(): number;
+    _setBeamTrap(enabled: number, line: number, cycle: number): number;
+    _getCpu(): number;
+    _getCode(start: number, count: number, numbers: number): number;
+    _getTrace(numbers: number): number;
+    _clearTrace(): void;
+    _getMemory(): number;
+    _getBytes(start: number, rows: number, count: number, decimal: number): number;
+    _getPia(): number;
+    _getTia(): number;
+    _toggleRegister(nr: number, watch: number): number;
+    _forceRegister(nr: number, value: number): number;
+    _drawWaveform(width: number, height: number, channel: number): number;
+    _getEvents(): number;
+    _getLogic(count: number): number;
+    _getSymbols(): number;
+    _getXray(): number;
+    _getXrayTexture(): number;
+    _getGuards(watch: number): number;
+    _addGuard(watch: number, addr: number): number;
+    _moveGuard(watch: number, nr: number, addr: number): number;
+    _toggleGuard(watch: number, nr: number): number;
+    _removeGuard(watch: number, nr: number): number;
+
     _getVideoTraits(): number;
     _getPalette(): number;
     _setRefreshRate(hz: number): void;

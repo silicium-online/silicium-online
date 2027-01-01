@@ -11,7 +11,7 @@ type KeyRule = { codes: readonly string[] };
 const keySet = (...codes: string[]): KeyRule => ({ codes: [...codes, '', '', '', '', '', ''] });       // The order of 'keyActions'
 
 // The panels of the inspector (see emulator/inspector/panels.ts)
-export type PanelName = 'screen' | 'cpu' | 'trace' | 'breakpoints' | 'memory' | 'cia' | 'vic' | 'sid' | 'agnus' | 'denise' | 'colors' | 'sprites' | 'paula' | 'copper' | 'blitter' | 'minterms' | 'ports' | 'events' | 'logic' | 'xray' | 'none';
+export type PanelName = 'screen' | 'cpu' | 'trace' | 'breakpoints' | 'memory' | 'cia' | 'vic' | 'sid' | 'agnus' | 'denise' | 'colors' | 'sprites' | 'paula' | 'copper' | 'blitter' | 'minterms' | 'ports' | 'pia' | 'tia' | 'objects' | 'signals' | 'audio' | 'events' | 'logic' | 'xray' | 'none';
 type PanelRule = { panels: readonly PanelName[], names: readonly PanelName[] };
 
 // The open panels in each layout, row by row
@@ -61,7 +61,8 @@ const settings = {
         format: ['hex0', 'hex', 'dec0', 'dec']
     },
     amigaPanels: arrangements('screen', 'cpu', 'trace', 'breakpoints', 'memory', 'cia', 'agnus', 'denise', 'colors', 'sprites', 'paula', 'copper', 'blitter', 'minterms', 'ports', 'events', 'logic', 'xray', 'none'),
-    c64Panels: arrangements('screen', 'cpu', 'trace', 'breakpoints', 'memory', 'cia', 'vic', 'sid', 'events', 'logic', 'xray', 'none')
+    c64Panels: arrangements('screen', 'cpu', 'trace', 'breakpoints', 'memory', 'cia', 'vic', 'sid', 'events', 'logic', 'xray', 'none'),
+    atariPanels: arrangements('screen', 'cpu', 'trace', 'breakpoints', 'memory', 'pia', 'tia', 'objects', 'signals', 'audio', 'events', 'logic', 'xray', 'none')
 } as const;
 
 type Settings = typeof settings;
@@ -122,6 +123,7 @@ class Preferences {
     inspector = $state.raw(load('inspector'));
     amigaPanels = $state.raw(load('amigaPanels'));
     c64Panels = $state.raw(load('c64Panels'));
+    atariPanels = $state.raw(load('atariPanels'));
     warning = $state(loadWarning());            // Shown in the status bar of the hub
 
     constructor() {
@@ -138,6 +140,7 @@ class Preferences {
             this.inspector = load('inspector');
             this.amigaPanels = load('amigaPanels');
             this.c64Panels = load('c64Panels');
+            this.atariPanels = load('atariPanels');
             this.warning = loadWarning();
             this.applyAppearance();
         });

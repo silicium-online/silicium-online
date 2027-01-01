@@ -7,30 +7,13 @@
     import SiPanel from '../../emulator/inspector/SiPanel.svelte';
     import SiSection from '../../emulator/inspector/SiSection.svelte';
     import SiValue from '../../emulator/inspector/SiValue.svelte';
+    import SiWaveform from '../../emulator/inspector/SiWaveform.svelte';
     import { formatNumber } from '../../emulator/inspector/numbers';
     import { useC64 } from '../context';
 
     const { inspector } = useC64().c64;
     const { sid } = $derived(inspector);
     onMount(() => inspector.watch('sid'));
-
-    let canvas: HTMLCanvasElement;
-    let width = $state(0);
-    let height = $state(0);
-
-    // The waveform is drawn by the core
-    onMount(() => {
-        const context = canvas.getContext('2d')!;
-        let request = requestAnimationFrame(function draw() {
-            request = requestAnimationFrame(draw);
-            const size = [Math.round(width * devicePixelRatio), Math.round(height * devicePixelRatio)] as const;
-            const image = inspector.waveform(...size);
-            if (!image) return;
-            if (canvas.width !== image.width || canvas.height !== image.height) [canvas.width, canvas.height] = size;
-            context.putImageData(image, 0, 0);
-        });
-        return () => cancelAnimationFrame(request);
-    });
 </script>
 
 {#snippet lights(items: (readonly [string, boolean])[])}
@@ -69,9 +52,7 @@
             </SiSection>
             <SiSection title="Waveform" class="flex-1">
                 <SuComboBox name="Waveform" items={[{ text: 'Audio out', value: 0 }, { text: 'Selected SID', value: 1 }]} value={inspector.waveformSource} onselect={(source) => inspector.waveformSource = source} />
-                <div bind:clientWidth={width} bind:clientHeight={height} class="bg-inset border-inset-border relative min-h-12 flex-1 overflow-hidden rounded-su border">
-                    <canvas bind:this={canvas} class="absolute inset-0 size-full"></canvas>
-                </div>
+                <SiWaveform draw={(width, height) => inspector.waveform(width, height)} />
             </SiSection>
         </div>
         <span class="text-small truncate leading-3.75">Audio buffer: {sid.bufferLevel} % filled, underflows: {sid.underflows}, overflows: {sid.overflows}</span>
