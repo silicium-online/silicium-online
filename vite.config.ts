@@ -37,6 +37,9 @@ function finish(): Plugin {
             // GitHub Pages must not process the files
             writeFileSync(join(folder, '.nojekyll'), '');
 
+            // Git must not change the line endings, because the service worker compares the files with their checksums
+            writeFileSync(join(folder, '.gitattributes'), '* -text\n');
+
             const files: Record<string, string> = {};
             for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {
                 const path = join(entry.parentPath, entry.name);
