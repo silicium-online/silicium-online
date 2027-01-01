@@ -1,4 +1,5 @@
-<!-- The strobe registers of the TIA and everything the program can read (see Si2600TIARegPanel.qml and Si2600TIAIntPanel.qml) -->
+<!-- The strobe registers of the TIA and everything the program can read (see Si2600TIARegPanel.qml and Si2600TIAIntPanel.qml).
+     Like the PIA panel, this one is made for the full height of a column. -->
 <script lang="ts">
     import { onMount } from 'svelte';
     import SiLight from '../../emulator/inspector/SiLight.svelte';
@@ -31,10 +32,10 @@
 
 <SiPanel name="signals">
     <div class="grid max-w-140 min-w-95 grid-cols-[1fr_1.4fr] gap-x-4">
-        <SiSection title="Strobes">{#each strobes as name}<Si2600Register {name} kind="strobe" />{/each}</SiSection>
-        <div class="flex min-w-0 flex-col gap-2">
-            <SiSection title="Collisions">
-                <div class="text-small grid grid-cols-6 items-center justify-items-center gap-y-0.5 leading-4">
+        <SiSection title="Strobes" class="gap-1.5!">{#each strobes as name}<Si2600Register {name} kind="strobe" />{/each}</SiSection>
+        <div class="flex min-w-0 flex-col gap-5">
+            <SiSection title="Collisions" class="gap-1.5!">
+                <div class="grid grid-cols-6 items-center justify-items-center leading-6">
                     <span></span>{#each columns as name}<span>{name}</span>{/each}
                     {#each rows as first, row}
                         <span>{first}</span>
@@ -48,11 +49,11 @@
                 </div>
                 <SiValue name="All collisions" value={cx} digits={4} />
             </SiSection>
-            <SiSection title="Inputs">
-                <div class="grid grid-cols-3 leading-4">{#each Array(6).keys() as i}<SiLight name="INPT{i}" on={!!(values[inputs + i] & 0x80)} small />{/each}</div>
+            <SiSection title="Inputs" class="gap-1.5!">
+                <div class="grid grid-cols-2 gap-y-0.5">{#each Array(6).keys() as i}<SiLight name="INPT{i}" on={!!(values[inputs + i] & 0x80)} />{/each}</div>
             </SiSection>
-            <SiSection title="Beam">
-                <div class="grid grid-cols-3 leading-4"><SiLight name="VSYNC" on={isSet('VSYNC')} small /><SiLight name="VBLANK" on={isSet('VBLANK')} small /></div>
+            <SiSection title="Beam" class="gap-1.5!">
+                <div class="grid grid-cols-2"><SiLight name="VSYNC" on={isSet('VSYNC')} /><SiLight name="VBLANK" on={isSet('VBLANK')} /></div>
             </SiSection>
         </div>
     </div>

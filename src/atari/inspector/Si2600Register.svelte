@@ -15,13 +15,13 @@
     const { locked, watched } = $derived(inspector.tia.guards[nr]);
 </script>
 
-<div class="flex items-center gap-1">
+<div class="flex items-center gap-1.5">
     <div class="min-w-0 flex-1">
-        {#if kind === 'strobe'}<SiLight {name} on={value !== 0} small />{:else}<SiValue {name} {value} small />{/if}
+        {#if kind === 'strobe'}<SiLight {name} on={value !== 0} />{:else}<SiValue {name} {value} />{/if}
     </div>
     {#if kind === 'color'}<Si2600ColorWell {name} color={value >> 1} onselect={(color) => inspector.setColor(nr, color)} />{/if}
     <button aria-label="Protect {name}" title="Protect {name} from being written" aria-pressed={locked} onclick={() => inspector.toggleLock(nr)}
-            class="flex shrink-0 {locked ? 'text-accent' : 'text-disabled hover:text-primary'}"><SuSymbol symbol={locked ? 'lock' : 'lock-open'} size={14} /></button>
+            class="flex shrink-0 {locked ? 'text-accent' : 'text-disabled hover:text-primary'}"><SuSymbol symbol={locked ? 'lock' : 'lock-open'} size={16} /></button>
     <button aria-label="Watch {name}" title="Pause when {name} is written" aria-pressed={watched} onclick={() => inspector.toggleWatch(nr)}
-            class="flex shrink-0 {watched ? 'text-accent' : 'text-disabled hover:text-primary'}"><SuSymbol symbol={watched ? 'eye' : 'eye-slash'} size={14} /></button>
+            class="flex shrink-0 {watched ? 'text-accent' : 'text-disabled hover:text-primary'}"><SuSymbol symbol={watched ? 'eye' : 'eye-slash'} size={16} /></button>
 </div>

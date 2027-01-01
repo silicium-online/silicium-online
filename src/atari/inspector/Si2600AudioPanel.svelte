@@ -1,4 +1,4 @@
-<!-- See Si2600AudioPanel.qml. If there is more space, the waveforms become larger. -->
+<!-- See Si2600AudioPanel.qml. Like the PIA panel, this one is made for the full height of a column. The waveforms fill the rest. -->
 <script lang="ts">
     import { onMount } from 'svelte';
     import SuComboBox from '../../sulfur/SuComboBox.svelte';
@@ -16,10 +16,10 @@
 </script>
 
 {#snippet shiftRegister(bits: number, value: number)}
-    <span class="text-small flex items-center gap-1.5">
+    <span class="flex items-center gap-1.5">
         <span class="mr-auto">{bits}-bit shifter:</span>
         <span class="flex gap-1" role="img" aria-label="{bits}-bit shifter: {value.toString(2).padStart(bits, '0')}">
-            {#each Array(bits).keys() as i}<span class="size-2.5 rounded-[3px] border {value >> i & 1 ? 'bg-accent border-accent' : 'bg-inset border-inset-border'}"></span>{/each}
+            {#each Array(bits).keys() as i}<span class="size-3 rounded-[3px] border {value >> i & 1 ? 'bg-accent border-accent' : 'bg-inset border-inset-border'}"></span>{/each}
         </span>
     </span>
 {/snippet}
@@ -28,17 +28,20 @@
     {#snippet controls()}
         <SuComboBox name="Waveforms" class="max-w-36 flex-1" items={[{ text: 'Audio units', value: 0 }, { text: 'Audio out', value: 1 }]} value={waveformSource} onselect={(source) => inspector.waveformSource = source} />
     {/snippet}
-    <div class="flex h-full min-h-60 min-w-95 flex-col gap-2">
-        <div class="grid min-h-0 flex-1 grid-cols-2 gap-x-4">
+    <div class="flex h-full max-w-140 min-h-105 min-w-95 flex-col gap-5">
+        <div class="grid grid-cols-2 gap-x-4">
             {#each units as names, nr}
-                <SiSection title="Audio Unit {nr}">
+                <SiSection title="Audio Unit {nr}" class="gap-1.5!">
                     {#each names as name}<Si2600Register {name} />{/each}
                     {@render shiftRegister(5, tia.poly5[nr])}{@render shiftRegister(4, tia.poly4[nr])}
-                    <span class="text-small mt-1 leading-3.75">{waveformSource ? nr ? 'Right output' : 'Left output' : 'Waveform'}</span>
-                    <SiWaveform draw={(width, height) => inspector.waveform(nr, width, height)} />
                 </SiSection>
             {/each}
         </div>
-        <span class="text-small truncate leading-3.75">Audio buffer: {tia.bufferLevel} % filled, underflows: {tia.underflows}, overflows: {tia.overflows}</span>
+        {#each units.keys() as nr}
+            <SiSection title={waveformSource ? nr ? 'Right Output' : 'Left Output' : `Waveform of Unit ${nr}`} class="min-h-0 flex-1 gap-1.5!">
+                <SiWaveform draw={(width, height) => inspector.waveform(nr, width, height)} />
+            </SiSection>
+        {/each}
+        <span class="-mt-3 truncate">Audio buffer: {tia.bufferLevel} % filled, underflows: {tia.underflows}, overflows: {tia.overflows}</span>
     </div>
 </SiPanel>

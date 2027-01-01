@@ -1,4 +1,5 @@
-<!-- See Si2600PIAPanel.qml -->
+<!-- See Si2600PIAPanel.qml. Unlike most panels, this one is made for a layout in which it uses the full height of a
+     column. In a smaller area, it scrolls. -->
 <script lang="ts">
     import { onMount } from 'svelte';
     import SiLight from '../../emulator/inspector/SiLight.svelte';
@@ -20,35 +21,32 @@
 </script>
 
 <SiPanel name="pia">
-    <div class="grid max-w-140 min-w-95 grid-cols-2 gap-x-3 gap-y-2">
+    <div class="grid max-w-140 min-w-95 grid-cols-2 gap-x-4 gap-y-5">
         {#each pia.ports as { register, direction, external, port }, i}
-            <SiSection title="Data Port {'AB'[i]}">
-                <div class="flex justify-between gap-2">
-                    <div class="flex flex-col gap-0.75">
-                        {#each [['Register', register], ['Direction', direction], ['External', external]] as const as [name, value]}
-                            <SiValue {name} {value} /><span class="flex justify-end"><SiValue {name} {value} binary hidesName /></span>
-                        {/each}
-                    </div>
-                    <div class="flex w-20 flex-col leading-4">
-                        {#each [7, 6, 5, 4, 3, 2, 1, 0] as bit}<SiLight name={pins[i][bit]} on={!!(port >> bit & 1)} small />{/each}
-                    </div>
+            <SiSection title="Data Port {'AB'[i]}" class="gap-1.5!">
+                {#each [['Register', register], ['Direction', direction], ['External', external]] as const as [name, value]}
+                    <div class="flex justify-between"><div class="w-26"><SiValue {name} {value} /></div><SiValue {name} {value} binary hidesName /></div>
+                {/each}
+                <div class="mt-1 flex flex-col gap-0.5">
+                    {#each [7, 6, 5, 4, 3, 2, 1, 0] as bit}<SiLight name={pins[i][bit]} on={!!(port >> bit & 1)} />{/each}
                 </div>
             </SiSection>
         {/each}
-        <SiSection title="Timer">
-            <div class="flex justify-between gap-2">
-                <div class="flex flex-col gap-0.75"><SiValue name="INTIM" value={pia.timer} /><SiValue name="Counter" value={pia.counter} digits={3} /></div>
-                <div class="flex w-20 flex-col leading-4">{#each timers as [interval, name]}<SiLight {name} on={pia.interval === interval} small />{/each}</div>
-            </div>
+        <SiSection title="Timer" class="gap-1.5!">
+            <SiValue name="INTIM" value={pia.timer} />
+            <SiValue name="Counter" value={pia.counter} digits={3} />
+            <div class="mt-1 flex flex-col gap-0.5">{#each timers as [interval, name]}<SiLight {name} on={pia.interval === interval} />{/each}</div>
         </SiSection>
-        <SiSection title="Interrupts">
-            <div class="text-small grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-3 gap-y-1">
-                <span></span><span></span><span>Timer</span><span>PA7</span>
-                {#each [['Enabled', pia.enabled], ['Pending', pia.pending]] as const as [name, value]}
-                    <span>{name}:</span><SiValue {name} {value} hidesName />
-                    {#each [['Timer', 0x80], ['PA7', 0x40]] as const as [source, mask]}
+        <SiSection title="Interrupts" class="gap-1.5!">
+            <SiValue name="Enabled" value={pia.enabled} />
+            <SiValue name="Pending" value={pia.pending} />
+            <div class="mt-1 grid grid-cols-[1fr_auto_auto] items-center gap-x-3 leading-5">
+                <span>Source</span><span class="text-small">Enabled</span><span class="text-small">Pending</span>
+                {#each [['Timer', 0x80], ['PA7', 0x40]] as const as [source, mask]}
+                    <span>{source}</span>
+                    {#each [['Enabled', pia.enabled], ['Pending', pia.pending]] as const as [name, value]}
                         <span role="img" aria-label="{source} {name}: {value & mask ? 'on' : 'off'}"
-                              class="size-2.5 justify-self-center rounded-[3px] border {value & mask ? 'bg-accent border-accent' : 'bg-inset border-inset-border'}"></span>
+                              class="size-3 justify-self-center rounded-[3px] border {value & mask ? 'bg-accent border-accent' : 'bg-inset border-inset-border'}"></span>
                     {/each}
                 {/each}
             </div>

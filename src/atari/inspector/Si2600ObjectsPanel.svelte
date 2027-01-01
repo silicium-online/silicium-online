@@ -1,4 +1,5 @@
-<!-- What the registers of the TIA mean (see Si2600TIAIntPanel.qml) -->
+<!-- What the registers of the TIA mean (see Si2600TIAIntPanel.qml). Like the PIA panel, this one is made for the
+     full height of a column. -->
 <script lang="ts">
     import { onMount } from 'svelte';
     import SiLight from '../../emulator/inspector/SiLight.svelte';
@@ -14,7 +15,7 @@
     const reg = $derived((name: Register) => inspector.tia.registers[registers.indexOf(name)]);
 
     // The lower bits of NUSIZ0 and NUSIZ1
-    const copies = ['One copy', 'Two copies (close)', 'Two copies (medium)', 'Three copies (close)', 'Two copies (wide)', 'Double size', 'Three copies (medium)', 'Quadruple size'];
+    const copies = ['One', 'Two (close)', 'Two (medium)', 'Three (close)', 'Two (wide)', 'One (double size)', 'Three (medium)', 'One (quad size)'];
 
     // The upper bits are a signed number. Positive values move the object to the left.
     function motion(value: number) {
@@ -33,42 +34,46 @@
 </script>
 
 {#snippet text(name: string, value: string)}
-    <span class="text-small flex justify-between gap-1 leading-3.75 whitespace-nowrap">{name}:<output aria-label={name}>{value}</output></span>
+    <span class="flex justify-between gap-1 whitespace-nowrap">{name}:<output aria-label={name}>{value}</output></span>
+{/snippet}
+
+{#snippet lights(items: (readonly [string, boolean])[])}
+    <div class="mt-1 flex flex-col gap-0.5">{#each items as [name, on]}<SiLight {name} {on} />{/each}</div>
 {/snippet}
 
 <SiPanel name="objects">
-    <div class="flex max-w-140 min-w-95 flex-col gap-2">
-        <div class="grid grid-cols-2 gap-x-3">
+    <div class="flex max-w-140 min-w-95 flex-col gap-5">
+        <div class="grid grid-cols-2 gap-x-4">
             {#each players as [graphics, move, number, reflected, delayed], i}
-                <SiSection title="Player {i}">
-                    <div class="flex justify-between"><SiValue name="Graphics" value={graphics} /><SiValue name="Graphics" value={graphics} binary hidesName /></div>
-                    {@render text('Copies', copies[number & 7])}{@render text('Motion', motion(move))}
-                    <div class="grid grid-cols-2 leading-3.75"><SiLight name="Reflected" on={!!(reflected & 8)} small /><SiLight name="Delayed" on={!!(delayed & 1)} small /></div>
+                <SiSection title="Player {i}" class="gap-1.5!">
+                    <div class="flex justify-between"><div class="w-26"><SiValue name="Graphics" value={graphics} /></div><SiValue name="Graphics" value={graphics} binary hidesName /></div>
+                    {@render text('Copies', copies[number & 7])}
+                    {@render text('Motion', motion(move))}
+                    {@render lights([['Reflected', !!(reflected & 8)], ['Delayed', !!(delayed & 1)]])}
                 </SiSection>
             {/each}
         </div>
-        <div class="grid grid-cols-3 gap-x-3">
+        <div class="grid grid-cols-3 gap-x-4">
             {#each dots as { title, size, motion, enabled, flag, on }}
-                <SiSection {title}>
-                    {@render text('Size', size)}{@render text('Motion', motion)}
-                    <div class="grid grid-cols-2 leading-3.75"><SiLight name="Enabled" on={enabled} small /><SiLight name={flag} {on} small /></div>
+                <SiSection {title} class="gap-1.5!">
+                    {@render text('Size', size)}
+                    {@render text('Motion', motion)}
+                    {@render lights([['Enabled', enabled], [flag, on]])}
                 </SiSection>
             {/each}
         </div>
-        <div class="grid grid-cols-2 gap-x-3">
-            <SiSection title="Playfield">
+        <div class="grid grid-cols-2 gap-x-4">
+            <SiSection title="Playfield" class="gap-1.5!">
                 {#each ['PF0', 'PF1', 'PF2'] as const as name}
-                    <div class="flex justify-between"><div class="w-18"><SiValue {name} value={reg(name)} /></div><SiValue {name} value={reg(name)} binary hidesName /></div>
+                    <div class="flex justify-between"><div class="w-26"><SiValue {name} value={reg(name)} /></div><SiValue {name} value={reg(name)} binary hidesName /></div>
                 {/each}
-                <div class="flex justify-between leading-3.75">
-                    <SiLight name="Reflected" on={!!(reg('CTRLPF') & 1)} small /><SiLight name="Score" on={!!(reg('CTRLPF') & 2)} small /><SiLight name="Priority" on={!!(reg('CTRLPF') & 4)} small />
-                </div>
+                {@render lights([['Reflected', !!(reg('CTRLPF') & 1)], ['Score', !!(reg('CTRLPF') & 2)], ['Priority', !!(reg('CTRLPF') & 4)]])}
             </SiSection>
-            <SiSection title="Colors">
+            <SiSection title="Colors" class="gap-1.5!">
                 {#each colors as [title, name]}
                     <div class="flex items-center gap-1.5">
                         <div class="flex-1"><SiValue name={title} value={reg(name)} /></div>
-                        <span role="img" aria-label="Color of the {title}" class="h-4 w-10 rounded-[3px] border border-black/40" style:background-color={inspector.palette[reg(name) >> 1]}></span>
+                        <span role="img" aria-label="Color of the {title}" class="h-4.75 w-10 rounded-[3px] border border-black/40" style:background-color={inspector.palette[reg(name) >> 1]}></span>
                     </div>
                 {/each}
             </SiSection>
