@@ -11,7 +11,7 @@ type KeyRule = { codes: readonly string[] };
 const keySet = (...codes: string[]): KeyRule => ({ codes: [...codes, '', '', '', '', '', ''] });       // The order of 'keyActions'
 
 // The panels of the inspector (see emulator/inspector/panels.ts)
-export type PanelName = 'screen' | 'registers' | 'cpu' | 'trace' | 'breakpoints' | 'memory' | 'cia' | 'vic' | 'sid' | 'agnus' | 'denise' | 'colors' | 'sprites' | 'paula' | 'copper' | 'blitter' | 'ports' | 'pia' | 'tia' | 'objects' | 'signals' | 'audio' | 'events' | 'logic' | 'xray' | 'none';
+export type PanelName = 'screen' | 'registers' | 'cpu' | 'trace' | 'breakpoints' | 'memory' | 'cia' | 'vic' | 'sid' | 'agnus' | 'denise' | 'colors' | 'sprites' | 'paula' | 'copper' | 'blitter' | 'ports' | 'serial' | 'pia' | 'tia' | 'objects' | 'signals' | 'audio' | 'events' | 'logic' | 'xray' | 'none';
 type PanelRule = { panels: readonly PanelName[], names: readonly PanelName[] };
 
 // The open panels in each layout, row by row. If one of the two columns is split, they are listed column by column.
@@ -62,7 +62,7 @@ const settings = {
         splitY: { value: 500, min: 50, max: 950 },
         format: ['hex0', 'hex', 'dec0', 'dec']
     },
-    amigaPanels: arrangements('screen', 'registers', 'cpu', 'trace', 'breakpoints', 'memory', 'cia', 'agnus', 'denise', 'colors', 'sprites', 'paula', 'copper', 'blitter', 'ports', 'events', 'logic', 'xray', 'none'),
+    amigaPanels: arrangements('screen', 'registers', 'cpu', 'trace', 'breakpoints', 'memory', 'cia', 'agnus', 'denise', 'colors', 'sprites', 'paula', 'copper', 'blitter', 'ports', 'serial', 'events', 'logic', 'xray', 'none'),
     c64Panels: arrangements('screen', 'registers', 'cpu', 'trace', 'breakpoints', 'memory', 'cia', 'vic', 'sid', 'events', 'logic', 'xray', 'none'),
     atariPanels: arrangements('screen', 'registers', 'cpu', 'trace', 'breakpoints', 'memory', 'pia', 'tia', 'objects', 'signals', 'audio', 'events', 'logic', 'xray', 'none')
 } as const;

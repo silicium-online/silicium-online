@@ -20,7 +20,7 @@ const windowSize = 256;
 export const sectionSize = 0x100000;
 
 // The panels that need data of their own
-type Panel = 'registers' | 'cpu' | 'trace' | 'memory' | 'cia' | 'agnus' | 'denise' | 'colors' | 'sprites' | 'paula' | 'copper' | 'blitter' | 'ports' | 'events' | 'logic' | 'xray';
+type Panel = 'registers' | 'cpu' | 'trace' | 'memory' | 'cia' | 'agnus' | 'denise' | 'colors' | 'sprites' | 'paula' | 'copper' | 'blitter' | 'ports' | 'serial' | 'events' | 'logic' | 'xray';
 
 // The order of the values is the one of getCpu, getCia, and the other functions in bridge/amiga.cpp
 const readCpu = ({ next, flag, list }: Values) => ({
@@ -212,10 +212,8 @@ export class Inspector {
             this.refreshCopperList(core);
         }
         if (this.watched.has('blitter')) this.blitter = readBlitter(values(core._getBlitter(), 24));
-        if (this.watched.has('ports')) {
-            this.ports = readPorts(values(core._getPorts(), 27));
-            this.refreshSerial(core);
-        }
+        if (this.watched.has('ports') || this.watched.has('serial')) this.ports = readPorts(values(core._getPorts(), 27));
+        if (this.watched.has('serial')) this.refreshSerial(core);
         this.xray = readXray(values(core._getXray(), 23));
 
         // The XRay panel starts with the first mode, unless the user has switched it off
