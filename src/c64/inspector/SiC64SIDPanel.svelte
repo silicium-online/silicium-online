@@ -51,7 +51,7 @@
             </SiSection>
         </div>
         <SiSection title="Waveform" class="min-h-0 flex-1 gap-1.5!">
-            <SuComboBox name="Waveform" items={[{ text: 'Audio out', value: 0 }, { text: 'Selected SID', value: 1 }]} value={inspector.waveformSource} onselect={(source) => inspector.waveformSource = source} />
+            <SuComboBox name="Waveform" class="w-36" items={[{ text: 'Audio out', value: 0 }, { text: 'Selected SID', value: 1 }]} value={inspector.waveformSource} onselect={(source) => inspector.waveformSource = source} />
             <SiWaveform draw={(width, height) => inspector.waveform(width, height)} />
             <span class="truncate">Audio buffer: {sid.bufferLevel} % filled, underflows: {sid.underflows}, overflows: {sid.overflows}</span>
         </SiSection>

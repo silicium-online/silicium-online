@@ -66,7 +66,7 @@
     <!-- A link, so that it can be opened in a new tab -->
     <a href={snapshot ? snapshotKey(machine, snapshot) : machine.key} aria-label={startText} title={startText} draggable="false" class="overlay-box group flex w-20 shrink-0 items-center justify-center" 
        onclick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); actions.start(machine, snapshot); }}>
-        <span class="flex transition-transform group-hover:scale-105"><SuSymbol symbol={snapshot || opened ? 'play-circle' : 'power'} size={64} /></span>
+        <span class="flex transition-transform group-hover:scale-105"><SuSymbol symbol="play-circle" size={64} /></span>
     </a>
     <div class="overlay-box flex min-w-0 flex-1 flex-col justify-center px-3 text-[16px]">
         <div class="flex items-center">
