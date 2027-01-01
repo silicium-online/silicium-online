@@ -1,10 +1,12 @@
 <!-- See SiC64XRayPanel.qml -->
 <script lang="ts">
+    import { onMount } from 'svelte';
     import SiXRayPanel from '../../emulator/inspector/SiXRayPanel.svelte';
     import { useC64 } from '../context';
 
     const { inspector } = useC64().c64;
     const { xray } = $derived(inspector);
+    onMount(() => inspector.watch('xray'));
 
     // Ordered as in XRayMode
     const modes = ['Off', 'DMA Scan', 'Layer Scan', 'Spectrum', 'Crosshairs'];

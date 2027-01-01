@@ -15,7 +15,7 @@ export type Guard = { address: number, enabled: boolean };
 // The number of disassembled instructions
 const windowSize = 256;
 
-type Panel = 'cpu' | 'trace' | 'memory' | 'cia' | 'vic' | 'sid' | 'events' | 'logic';           // The ones that need data of their own
+type Panel = 'cpu' | 'trace' | 'memory' | 'cia' | 'vic' | 'sid' | 'events' | 'logic' | 'xray';  // The ones that need data of their own
 
 const noCpu = () => ({
     pc0: -1, pc: 0, sp: 0, a: 0, x: 0, y: 0, port: 0, direction: 0, flags: 0, irq: 0, nmi: 0, rdy: false, jammed: false, isBusy: false
@@ -115,6 +115,7 @@ export class Inspector {
     waveformSource = $state(0);             // 0 = the audio output, 1 = the selected SID
 
     private watched = new Set<Panel>();
+    private isXrayOff = false;
     private core?: C64Core;
     private paused = false;
     private lastUpdate = 0;
@@ -179,6 +180,13 @@ export class Inspector {
         if (this.watched.has('vic')) this.vic = readVicii(values(core._getVicii(this.selectedSprite), 47));
         if (this.watched.has('sid')) this.sid = readSid(values(core._getSid(this.selectedSid), 43));
         this.xray = readXray(values(core._getXray(), 22));
+
+        // The XRay panel starts with the first mode, unless the user has switched it off
+        if (this.watched.has('xray') && !this.xray.mode && !this.isXrayOff) {
+            this.setOption('XRAY.MODE', 1);
+            this.xray = readXray(values(core._getXray(), 22));
+        }
+
         if (this.watched.has('logic')) this.refreshLogic(core);
         if (this.watched.has('events')) {
             const events = this.read('events', core._getEvents());
@@ -234,6 +242,7 @@ export class Inspector {
     }
 
     setXray(values: { mode?: number, overlay?: boolean, style?: number, opacity?: number, layers?: number }) {
+        if (values.mode !== undefined) this.isXrayOff = !values.mode;
         const names = { mode: 'XRAY.MODE', overlay: 'XRAY.OVERLAY', style: 'XRAY.OVERLAY_STYLE', opacity: 'XRAY.OVERLAY_OPACITY', layers: 'VICII.CUT_LAYERS' };
         this.change(() => { for (const [name, value] of Object.entries(values)) this.setOption(names[name as keyof typeof names], Number(value)); });
     }

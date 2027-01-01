@@ -20,7 +20,7 @@ const windowSize = 256;
 export const sectionSize = 0x100000;
 
 // The panels that need data of their own
-type Panel = 'cpu' | 'trace' | 'memory' | 'cia' | 'agnus' | 'denise' | 'colors' | 'sprites' | 'paula' | 'copper' | 'blitter' | 'minterms' | 'ports' | 'events' | 'logic';
+type Panel = 'cpu' | 'trace' | 'memory' | 'cia' | 'agnus' | 'denise' | 'colors' | 'sprites' | 'paula' | 'copper' | 'blitter' | 'minterms' | 'ports' | 'events' | 'logic' | 'xray';
 
 // The order of the values is the one of getCpu, getCia, and the other functions in bridge/amiga.cpp
 const readCpu = ({ next, flag, list }: Values) => ({
@@ -140,6 +140,7 @@ export class Inspector {
     target = $state.raw({ address: -1, atTop: false });
 
     private watched = new Set<Panel>();
+    private isXrayOff = false;
     private core?: AmigaCore;
     private paused = false;
     private lastUpdate = 0;
@@ -216,6 +217,13 @@ export class Inspector {
             this.refreshSerial(core);
         }
         this.xray = readXray(values(core._getXray(), 23));
+
+        // The XRay panel starts with the first mode, unless the user has switched it off
+        if (this.watched.has('xray') && !this.xray.mode && !this.isXrayOff) {
+            this.setOption('XRAY.MODE', 1);
+            this.xray = readXray(values(core._getXray(), 23));
+        }
+
         if (this.watched.has('logic')) this.refreshLogic(core);
         if (this.watched.has('events')) {
             const events = this.read('events', core._getEvents());
@@ -315,6 +323,7 @@ export class Inspector {
     }
 
     setXray(values: { mode?: number, overlay?: boolean, style?: number, opacity?: number, layers?: number }) {
+        if (values.mode !== undefined) this.isXrayOff = !values.mode;
         const names = { mode: 'XRAY.MODE', overlay: 'XRAY.OVERLAY', style: 'XRAY.OVERLAY_STYLE', opacity: 'XRAY.OVERLAY_OPACITY', layers: 'HIDDEN_LAYERS' };
         this.change(() => { for (const [name, value] of Object.entries(values)) this.setOption(names[name as keyof typeof names], Number(value)); });
     }

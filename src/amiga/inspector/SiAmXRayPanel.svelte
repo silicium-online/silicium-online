@@ -1,10 +1,12 @@
 <!-- See SiAmXRayPanel.qml -->
 <script lang="ts">
+    import { onMount } from 'svelte';
     import SiXRayPanel from '../../emulator/inspector/SiXRayPanel.svelte';
     import { useAmiga } from '../context';
 
     const { inspector } = useAmiga().amiga;
     const { xray } = $derived(inspector);
+    onMount(() => inspector.watch('xray'));
 
     // Ordered as in XRayMode
     const modes = ['Off', 'DMA Scan', 'Layer Scan', 'Crosshairs'];
@@ -25,6 +27,6 @@
     }
 </script>
 
-<SiXRayPanel settings={xray} {modes} hint={hints[xray.mode]} {rows} stacked zoomedOut={inspector.zoomedOut} image={() => inspector.xrayImage()}
+<SiXRayPanel settings={xray} {modes} hint={hints[xray.mode]} {rows} zoomedOut={inspector.zoomedOut} image={() => inspector.xrayImage()}
              onchange={(values) => inspector.setXray(values)} {onselect} oncolor={(row, color) => inspector.setXrayColor(row, color)}
              onzoom={(zoomedOut) => inspector.zoomedOut = zoomedOut} />

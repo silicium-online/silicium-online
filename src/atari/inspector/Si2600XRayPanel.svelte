@@ -1,10 +1,12 @@
 <!-- See Si2600XRayPanel.qml -->
 <script lang="ts">
+    import { onMount } from 'svelte';
     import SiXRayPanel from '../../emulator/inspector/SiXRayPanel.svelte';
     import { useAtari } from '../context';
 
     const { inspector } = useAtari().atari;
     const { xray } = $derived(inspector);
+    onMount(() => inspector.watch('xray'));
 
     // Ordered as in XRayMode
     const modes = ['Off', 'Signals', 'Layers', 'Crosshairs'];
@@ -25,6 +27,6 @@
     }
 </script>
 
-<SiXRayPanel settings={xray} {modes} hint={hints[xray.mode]} {rows} ratio={inspector.xrayRatio} zoomedOut={inspector.zoomedOut} image={() => inspector.xrayImage()}
+<SiXRayPanel settings={xray} {modes} hint={hints[xray.mode]} {rows} zoomedOut={inspector.zoomedOut} image={() => inspector.xrayImage()}
              onchange={(values) => inspector.setXray(values)} {onselect} oncolor={(row, color) => inspector.setXrayColor(row, color)}
              onzoom={(zoomedOut) => inspector.zoomedOut = zoomedOut} />

@@ -19,7 +19,7 @@ const windowSize = 256;
 // The CPU can access 8 KB
 export const memorySize = 0x2000;
 
-type Panel = 'cpu' | 'trace' | 'memory' | 'pia' | 'tia' | 'events' | 'logic';           // The ones that need data of their own
+type Panel = 'cpu' | 'trace' | 'memory' | 'pia' | 'tia' | 'events' | 'logic' | 'xray';  // The ones that need data of their own
 
 const noCpu = () => ({ pc0: -1, pc: 0, sp: 0, a: 0, x: 0, y: 0, flags: 0, irq: 0, nmi: 0, rdy: false, jammed: false, isBusy: false });
 
@@ -89,12 +89,12 @@ export class Inspector {
     events = $state.raw(readEvents([[]]));
     logic = $state.raw(readLogic(noValues(10)));
     xray = $state.raw(readXray(noValues(23)));
-    xrayRatio = $state(1);                  // The shape of the entire picture
     showsSymbols = $state(false);           // The logic analyzer shows names instead of addresses
     zoomedOut = $state(false);              // The screen includes the blanking areas
     waveformSource = $state(0);             // 0 = the sound channels, 1 = the audio output
 
     private watched = new Map<Panel, number>();             // How many panels need the data
+    private isXrayOff = false;
     private core?: AtariCore;
     private paused = false;
     private lastUpdate = 0;
@@ -164,6 +164,13 @@ export class Inspector {
             if (palette.join() !== this.palette.join()) this.palette = palette;
         }
         this.xray = readXray(values(core._getXray(), 23));
+
+        // The XRay panel starts with the first mode, unless the user has switched it off
+        if (this.isWatched('xray') && !this.xray.mode && !this.isXrayOff) {
+            this.setOption('XRAY.MODE', 1);
+            this.xray = readXray(values(core._getXray(), 23));
+        }
+
         if (this.isWatched('logic')) this.refreshLogic(core);
         if (this.isWatched('events')) {
             const events = this.read('events', core._getEvents());
@@ -177,10 +184,6 @@ export class Inspector {
             const guards = this.read(name, core._getGuards(i));
             if (guards) this[name] = guards.map(([address, enabled]) => ({ address: Number(address), enabled: enabled === '1' }));
         }
-
-        // The visible part of the picture, which has 192 columns, fills a screen with an aspect ratio of 4:3
-        const [, visibleLines, , lines] = core.HEAP32.subarray(core._getVideoTraits() >> 2);
-        this.xrayRatio = 4 / 3 * (core._texWidth() / 192) / (lines / visibleLines);
     }
 
     // Draws the waveform of one of the two sound channels, or the one of the left or right output
@@ -223,6 +226,7 @@ export class Inspector {
     }
 
     setXray(values: { mode?: number, overlay?: boolean, style?: number, opacity?: number, layers?: number }) {
+        if (values.mode !== undefined) this.isXrayOff = !values.mode;
         const names = { mode: 'XRAY.MODE', overlay: 'XRAY.OVERLAY', style: 'XRAY.OVERLAY_STYLE', opacity: 'XRAY.OVERLAY_OPACITY', layers: 'XRAY.CUT_LAYERS' };
         this.change(() => { for (const [name, value] of Object.entries(values)) this.setOption(names[name as keyof typeof names], Number(value)); });
     }
