@@ -1,4 +1,4 @@
-<!-- The toolbar of the inspector (see SiC64InspectorToolbar.qml). It lies above the screen and belongs to all panels. -->
+<!-- The toolbar of the inspector (see SiC64InspectorToolbar.qml). It lies above the grid and belongs to all panels. -->
 <script lang="ts">
     import SuBarGroup from '../../sulfur/SuBarGroup.svelte';
     import SuBarButton from '../../sulfur/SuBarButton.svelte';
@@ -6,14 +6,17 @@
     import { preferences } from '../../preferences.svelte';
     import SiNumberField from './SiNumberField.svelte';
     import { formatNumber, numberFormats } from './numbers';
-    import { isOpen, toggleArea, type InspectorProps } from './panels';
+    import type { InspectorProps } from './panels';
     import { takeFocus } from './focus';
 
     let { emulator, onclose }: InspectorProps = $props();
 
     const { beam, trap } = $derived(emulator.inspector);
     const canStep = $derived(emulator.poweredOn && emulator.paused);
-    const { format } = $derived(preferences.inspector);
+    const { format, layout } = $derived(preferences.inspector);
+    const layouts = [
+        { symbol: 'squares-four', text: 'Grid', value: 'grid' }, { symbol: 'columns', text: 'Two Columns', value: 'columns' }, { symbol: 'rows', text: 'Two Rows', value: 'rows' }
+    ] as const;
     const formatItems = $derived(numberFormats.map(({ text, value }) => ({ text, checked: format === value, action: () => preferences.set('inspector', { format: value }) })));
 </script>
 
@@ -46,8 +49,9 @@
         <div class="small:gap-2 flex gap-1">
             <SuBarGroup><SuBarButton symbol="hash" text="Number Format" right items={formatItems} /></SuBarGroup>
             <SuBarGroup>
-                <SuBarButton symbol="square-half-bottom" text="Panel Below the Screen" right checked={isOpen('below')} onclick={() => toggleArea('below', onclose)} />
-                <SuBarButton symbol="square-half" text="Panel Right of the Screen" right checked={isOpen('beside')} onclick={() => toggleArea('beside', onclose)} />
+                {#each layouts as { symbol, text, value }}
+                    <SuBarButton {symbol} {text} right checked={layout === value} onclick={() => preferences.set('inspector', { layout: value })} />
+                {/each}
             </SuBarGroup>
             <SuBarGroup><SuBarButton symbol="x-circle" text="Close Inspector" right onclick={onclose} /></SuBarGroup>
         </div>

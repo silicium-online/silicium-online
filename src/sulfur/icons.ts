@@ -66,8 +66,8 @@ export const icons = {
     'arrow-bend-right-down': '\ue020',
     'pulse': '\ue000',
     'arrow-line-down': '\ue05c',
-    'square-half': '\ue462',
-    'square-half-bottom': '\ueb16',
+    'columns': '\ue546',
+    'rows': '\ue5a2',
 };
 
 export type Icon = keyof typeof icons;

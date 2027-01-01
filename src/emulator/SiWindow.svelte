@@ -10,9 +10,9 @@
     import { library } from '../hub/library.svelte';
     import { layout } from '../layout.svelte';
     import { running, type Opened } from '../running.svelte';
-    import SiInspectorArea from './inspector/SiInspectorArea.svelte';
+    import SiGrid from './inspector/SiGrid.svelte';
     import SiInspectorToolbar from './inspector/SiInspectorToolbar.svelte';
-    import { isOpen, type InspectorProps } from './inspector/panels';
+    import type { InspectorProps } from './inspector/panels';
 
     let { opened, menu, toolbar, statusBar, input, inspector, children, actions }: {
         opened: Opened,
@@ -24,11 +24,6 @@
 
     let width = $state(0);
     let height = $state(0);
-
-    // The screen and the area next to it. By default, the area gets the space the screen doesn't need.
-    let upperWidth = $state(0);
-    let upperHeight = $state(0);
-    const space = $derived(upperWidth - Math.floor(upperHeight * 4 / 3));
 
     // The hint belongs to the machine on the screen
     const isShown = $derived(opened === running.visible);
@@ -51,21 +46,17 @@
 </PageHeader>
 <div class="page-content flex flex-col">
     {#if inspector}<SiInspectorToolbar {...inspector} />{/if}
-    <div class="relative flex min-h-0 flex-1 flex-col">
-        <div class="flex min-h-0 flex-1" bind:clientWidth={upperWidth} bind:clientHeight={upperHeight}>
-            <div class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" bind:clientWidth={width} bind:clientHeight={height} onpointerdowncapture={leaveInspector}>
-                <main class="relative min-h-0 flex-1 overflow-hidden">
-                    {@render children()}
-                    {#if isShown}<SiKeyHint />{/if}
-                    {#if showsInfo && machine}<HubInfo {machine} fills />{/if}
-                </main>
-                {@render input?.(width, height)}
-                {#if !actions.showToolbar}<BarToggles {actions} floating />{/if}
-            </div>
-            {#if inspector && isOpen('beside')}<SiInspectorArea place="beside" {space} {...inspector} />{/if}
+    <SiGrid {inspector}>
+        <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden" bind:clientWidth={width} bind:clientHeight={height} onpointerdowncapture={leaveInspector}>
+            <main class="relative min-h-0 flex-1 overflow-hidden">
+                {@render children()}
+                {#if isShown}<SiKeyHint />{/if}
+                {#if showsInfo && machine}<HubInfo {machine} fills />{/if}
+            </main>
+            {@render input?.(width, height)}
+            {#if !actions.showToolbar}<BarToggles {actions} floating />{/if}
         </div>
-        {#if inspector && isOpen('below')}<SiInspectorArea place="below" {...inspector} />{/if}
-    </div>
+    </SiGrid>
     {#if actions.showStatusBar}
         <footer class="bg-toolbar border-toolbar-border z-20 border-t">{@render statusBar()}</footer>
     {/if}

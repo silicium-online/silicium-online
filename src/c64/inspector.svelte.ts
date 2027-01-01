@@ -12,7 +12,7 @@ export type Guard = { address: number, enabled: boolean };
 // The number of disassembled instructions
 const windowSize = 256;
 
-type Panel = 'cpu' | 'memory';
+type Panel = 'cpu' | 'trace' | 'memory';           // The ones that need data of their own
 
 const noCpu = () => ({
     pc0: -1, pc: 0, sp: 0, a: 0, x: 0, y: 0, port: 0, direction: 0, flags: 0, irq: 0, nmi: 0, rdy: false, jammed: false, isBusy: false
@@ -43,7 +43,6 @@ export class Inspector {
     // The instruction the list should show. Replaced whenever the list has to scroll.
     target = $state.raw({ address: -1, atTop: false });
 
-    showsDebugPage = $state(false);         // Of the CPU panel
     memory = new Memory();
 
     private watched = new Set<Panel>();
@@ -102,6 +101,14 @@ export class Inspector {
 
         if (this.watched.has('cpu')) this.refreshCpu(core);
         if (this.watched.has('memory')) this.refreshMemory(core);
+        if (this.watched.has('trace')) {
+            const trace = this.read('trace', core._getTrace(coreFormat()));
+            if (trace) this.trace = trace.map(([address, ...cells]) => ({ address: Number(address), cells }));
+        }
+        for (const [i, name] of (['breakpoints', 'watchpoints'] as const).entries()) {
+            const guards = this.read(name, core._getGuards(i));
+            if (guards) this[name] = guards.map(([address, enabled]) => ({ address: Number(address), enabled: enabled === '1' }));
+        }
     }
 
     private refreshCpu(core: C64Core) {
@@ -123,13 +130,6 @@ export class Inspector {
                 this.readCode();
             }
             this.target = { address: pc0, atTop: false };
-        }
-
-        const trace = this.read('trace', core._getTrace(coreFormat()));
-        if (trace) this.trace = trace.map(([address, ...cells]) => ({ address: Number(address), cells }));
-        for (const [i, name] of (['breakpoints', 'watchpoints'] as const).entries()) {
-            const guards = this.read(name, core._getGuards(i));
-            if (guards) this[name] = guards.map(([address, enabled]) => ({ address: Number(address), enabled: enabled === '1' }));
         }
     }
 

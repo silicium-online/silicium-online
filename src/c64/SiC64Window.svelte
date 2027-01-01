@@ -19,8 +19,10 @@
     import SiC64ConfigWindow from './config/SiC64ConfigWindow.svelte';
     import SiC64CPUPanel from './inspector/SiC64CPUPanel.svelte';
     import SiC64MemoryPanel from './inspector/SiC64MemoryPanel.svelte';
-    import type { InspectorProps, PanelName } from '../emulator/inspector/panels';
-    import { preferences } from '../preferences.svelte';
+    import SiC64TracePanel from './inspector/SiC64TracePanel.svelte';
+    import SiC64BreakpointsPanel from './inspector/SiC64BreakpointsPanel.svelte';
+    import type { InspectorProps } from '../emulator/inspector/panels';
+    import { preferences, type PanelName } from '../preferences.svelte';
     import { layout } from '../layout.svelte';
     import { C64 } from './c64.svelte';
     import { Actions } from './SiC64Actions.svelte';
@@ -56,7 +58,9 @@
 
     // The emulator only collects data while the inspector is open
     const showsInspector = $derived(actions.showInspector && c64.loaded && !layout.isPhone);
-    const panels: InspectorProps['panels'] = [{ text: 'CPU', value: 'cpu' }, { text: 'Memory', value: 'memory' }];
+    const panels: InspectorProps['panels'] = [
+        { text: 'CPU', value: 'cpu' }, { text: 'Trace', value: 'trace' }, { text: 'Breakpoints', value: 'breakpoints' }, { text: 'Memory', value: 'memory' }
+    ];
     $effect(() => {
         if (!showsInspector) return;
         untrack(() => c64.openInspector());
@@ -94,7 +98,10 @@
 </script>
 
 {#snippet panel(name: PanelName)}
-    {#if name === 'cpu'}<SiC64CPUPanel />{:else}<SiC64MemoryPanel />{/if}
+    {#if name === 'cpu'}<SiC64CPUPanel />
+    {:else if name === 'trace'}<SiC64TracePanel />
+    {:else if name === 'breakpoints'}<SiC64BreakpointsPanel />
+    {:else}<SiC64MemoryPanel />{/if}
 {/snippet}
 
 <svelte:window onkeydown={(e) => onkey(e, true)} onkeyup={(e) => onkey(e, false)} {onbeforeunload}

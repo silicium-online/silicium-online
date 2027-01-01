@@ -3,6 +3,7 @@
     import { onMount, untrack } from 'svelte';
     import SuComboBox from '../../sulfur/SuComboBox.svelte';
     import SiLight from '../../emulator/inspector/SiLight.svelte';
+    import SiPanel from '../../emulator/inspector/SiPanel.svelte';
     import SiNumberField from '../../emulator/inspector/SiNumberField.svelte';
     import { formatNumber } from '../../emulator/inspector/numbers';
     import { preferences } from '../../preferences.svelte';
@@ -16,9 +17,9 @@
 
     // Ordered as in MemType
     const types = [
-        { name: 'Unmapped', color: '#808080' }, { name: 'RAM', color: '#99FF99' }, { name: 'Character ROM', color: '#FFFF99' },
-        { name: 'Kernal ROM', color: '#99CCFF' }, { name: 'Basic ROM', color: '#FF9999' }, { name: 'IO', color: '#99FFFF' },
-        { name: 'Cartridge LO', color: '#CC99FF' }, { name: 'Cartridge HI', color: '#FF99FF' }, { name: 'PPort + RAM', color: '#33AA33' }
+        { name: 'Unmapped', label: '', color: '#808080' }, { name: 'RAM', label: 'RAM', color: '#99FF99' }, { name: 'Character ROM', label: 'CHAR', color: '#FFFF99' },
+        { name: 'Kernal ROM', label: 'KERNAL', color: '#99CCFF' }, { name: 'Basic ROM', label: 'BASIC', color: '#FF9999' }, { name: 'IO', label: 'I/O', color: '#99FFFF' },
+        { name: 'Cartridge LO', label: 'CRTLO', color: '#CC99FF' }, { name: 'Cartridge HI', label: 'CRTHI', color: '#FF99FF' }, { name: 'PPort + RAM', label: 'PP', color: '#33AA33' }
     ];
     const sources = ['Visible Banks (CPU)', 'Visible Banks (VIC)', 'RAM', 'ROM', 'IO'].map((text, value) => ({ text, value }));
 
@@ -26,7 +27,7 @@
     let width = $state(0);
     let height = $state(0);
 
-    // A narrow list has shorter rows and, if this is not enough, no characters
+    // A wide list has longer rows. If there is not enough space for the characters, they are omitted.
     const digits = $derived(preferences.inspector.format.startsWith('hex') ? 2 : 3);
     const numbersWidth = $derived((count: number) => Math.ceil(count * (digits + 1) * charWidth));
     const rowWidth = $derived((count: number) => 64 + numbersWidth(count) + count * charWidth + 20);
@@ -52,50 +53,35 @@
         if (row !== offset) inspector.scrollMemory(row * count);
     }
 
-    // Shows the first bank of a type
-    const visibleTypes = $derived([...new Set(memory.banks)].filter((type) => type > 0));
+    // A click on a type shows its first bank
+    const legend = [8, 1, 4, 2, 3, 5, 6, 7];
     const goToBank = (nr: number) => inspector.goToMemory(nr << 12);
 </script>
 
-<div class="flex h-full min-h-40 flex-col gap-2">
-    <div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5">
-        <SuComboBox name="Inspect" class="w-44 grow @min-[620px]:grow-0" items={sources} value={memory.source} onselect={(source) => inspector.inspectMemory(source)} />
-        <SiNumberField name="Go to Address" placeholder="Go to..." class="order-1 w-18 @min-[620px]:order-3" onselect={(address) => inspector.goToMemory(address)} />
-        <div class="order-2 flex grow flex-wrap justify-between gap-x-2.5 gap-y-1 @min-[620px]:justify-center">
+<SiPanel name="memory">
+    {#snippet controls()}
+        <SuComboBox name="Inspect" class="max-w-44 flex-1" items={sources} value={memory.source} onselect={(source) => inspector.inspectMemory(source)} />
+        <SiNumberField name="Go to Address" placeholder="Go to..." class="w-18" onselect={(address) => inspector.goToMemory(address)} />
+    {/snippet}
+    <div class="flex h-full min-h-50 min-w-88 flex-col gap-1.5">
+        <div class="flex justify-between">
             {#each ['EXROM', 'GAME', 'CHAREN', 'LORAM', 'HIRAM'] as name, i}<SiLight {name} on={memory.lines[i]} small />{/each}
         </div>
-    </div>
-
-    <!-- The banks are shown as a list or, if the panel is narrow, as a strip -->
-    <div class="flex shrink-0 flex-col gap-1 @min-[620px]:hidden">
         <div class="flex gap-px">
             {#each memory.banks as type, nr}
                 <button aria-label="Bank {nr}: {types[type].name}" title="Bank {nr}: {types[type].name}" aria-current={nr === bank} onclick={() => goToBank(nr)} style:background-color={types[type].color}
                         class="h-5 min-w-0 flex-1 rounded-[3px] border font-mono text-[11px] leading-none text-black {nr === bank ? 'border-accent outline-accent outline-2 -outline-offset-1' : 'border-black/30'}">{nr.toString(16).toUpperCase()}</button>
             {/each}
         </div>
-        <div class="text-small flex flex-wrap gap-x-2.5">
-            {#each visibleTypes as type}
-                <button class="flex items-center gap-1 whitespace-nowrap" onclick={() => goToBank(memory.banks.indexOf(type))}>
-                    <span class="size-2.5 rounded-[3px] border border-black/30" style:background-color={types[type].color}></span>{types[type].name}
-                </button>
-            {/each}
-        </div>
-    </div>
-
-    <div class="flex min-h-0 flex-1 gap-2">
-        <div class="bg-inset border-inset-border hidden w-40 shrink-0 overflow-y-auto rounded-su border @min-[620px]:block" role="listbox" aria-label="Banks">
-            {#each memory.banks as type, nr}
-                <button role="option" aria-selected={nr === bank} onclick={() => goToBank(nr)}
-                        class="flex h-4.5 w-full items-center gap-2 px-1.5 text-[12px] {nr === bank ? 'bg-accent text-accent-text' : `${nr % 2 ? 'bg-primary/4' : ''} ${type ? '' : 'text-tertiary'}`}">
-                    <span class="w-4 font-mono">{nr.toString(16).toUpperCase()}</span>
-                    <span class="size-2.5 shrink-0 rounded-[3px] border border-black/30" style:background-color={types[type].color}></span>
-                    <span class="truncate">{types[type].name}</span>
+        <div class="text-tiny flex justify-between">
+            {#each legend as type}
+                <button class="disabled:text-disabled flex items-center gap-1 whitespace-nowrap" disabled={!memory.banks.includes(type)} title={types[type].name} onclick={() => goToBank(memory.banks.indexOf(type))}>
+                    <span class="size-2.5 rounded-[3px] border border-black/30" style:background-color={types[type].color}></span>{types[type].label}
                 </button>
             {/each}
         </div>
         <div bind:this={list} bind:clientWidth={width} bind:clientHeight={height} {onscroll} role="table" aria-label="Memory"
-             class="bg-inset border-inset-border relative min-w-0 flex-1 overflow-y-auto rounded-su border font-mono text-[12px] leading-4.5">
+             class="bg-inset border-inset-border relative min-h-0 flex-1 overflow-y-auto rounded-su border font-mono text-[12px] leading-4.5">
             <div style:height="{0x10000 / count * rowHeight}px"></div>
             {#each memory.rows as { address, numbers, text } (address)}
                 {const row = $derived(address / count)}
@@ -107,4 +93,4 @@
             {/each}
         </div>
     </div>
-</div>
+</SiPanel>

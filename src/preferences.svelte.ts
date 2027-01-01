@@ -10,6 +10,11 @@ export type KeySet = 'keys' | 'keys2';
 type KeyRule = { codes: readonly string[] };
 const keySet = (...codes: string[]): KeyRule => ({ codes: [...codes, '', '', '', '', '', ''] });       // The order of 'keyActions'
 
+// The panels of the inspector (see emulator/inspector/panels.ts)
+const panelNames = ['screen', 'cpu', 'trace', 'breakpoints', 'memory'] as const;
+export type PanelName = typeof panelNames[number];
+type PanelRule = { panels: readonly PanelName[] };
+
 // The allowed values of each setting. The first one is the default. Numbers have a range.
 const settings = {
     general: {
@@ -44,18 +49,19 @@ const settings = {
 
     // Not a part of the settings window. Changed with the controls of an inspector.
     inspector: {
-        areas: ['below', 'beside', 'both'],                 // The ones that are open, seen from the screen
-        below: ['cpu', 'memory'],                           // Their panels, which are never the same
-        beside: ['memory', 'cpu'],
-        height: { value: 320, min: 160, max: 4000 },        // The size of the lower area in pixels
-        sideWidth: { value: 0, min: 0, max: 4000 },         // 0 = the space the screen doesn't need
+        layout: ['grid', 'columns', 'rows'],
+        grid: { panels: ['screen', 'cpu', 'memory', 'trace'] },     // Row by row
+        columns: { panels: ['screen', 'cpu'] },
+        rows: { panels: ['screen', 'cpu'] },
+        splitX: { value: 500, min: 50, max: 950 },                  // The positions of the dividers in 1/1000
+        splitY: { value: 500, min: 50, max: 950 },
         format: ['hex0', 'hex', 'dec0', 'dec']
     }
 } as const;
 
 type Settings = typeof settings;
 export type Group = keyof Settings;
-type Values<G extends Group> = { -readonly [K in keyof Settings[G]]: Settings[G][K] extends readonly (infer T)[] ? T : Settings[G][K] extends KeyRule ? Key[] : number };
+type Values<G extends Group> = { -readonly [K in keyof Settings[G]]: Settings[G][K] extends readonly (infer T)[] ? T : Settings[G][K] extends KeyRule ? Key[] : Settings[G][K] extends PanelRule ? PanelName[] : number };
 
 const storageKey = 'preferences';
 
@@ -77,7 +83,7 @@ function isReadable() {
 const loadWarning = () => isReadable() ? '' : "Your settings can't be loaded.";
 
 type Range = { value: number, min: number, max: number };
-type Rule = readonly string[] | Range | KeyRule;
+type Rule = readonly string[] | Range | KeyRule | PanelRule;
 
 function checkKeys(value: unknown, { codes }: KeyRule): Key[] {
     const isKey = (key: Partial<Key> | null) => typeof key?.code === 'string' && typeof key.label === 'string';
@@ -85,10 +91,17 @@ function checkKeys(value: unknown, { codes }: KeyRule): Key[] {
     return codes.map((code, i) => keys[i] ?? { code, label: '' });              // Older versions have stored fewer keys
 }
 
+// Each panel exists once, and the screen is always there
+function isArrangement(value: unknown, { panels }: PanelRule) {
+    return Array.isArray(value) && value.length === panels.length && new Set(value).size === value.length
+        && value.every((name) => panelNames.includes(name)) && value.includes('screen');
+}
+
 // Replaces missing and unknown values by the defaults
 function load<G extends Group>(group: G, stored = readStorage()[group] ?? {}): Values<G> {
     return Object.fromEntries(Object.entries<Rule>(settings[group]).map(([name, rule]) => {
         const value = stored[name];
+        if ('panels' in rule) return [name, isArrangement(value, rule) ? value : [...rule.panels]];
         if ('codes' in rule) return [name, checkKeys(value, rule)];
         if (!('min' in rule)) return [name, rule.find((item) => item === value) ?? rule[0]];
         return [name, Number.isInteger(value) ? Math.max(rule.min, Math.min(rule.max, value as number)) : rule.value];
