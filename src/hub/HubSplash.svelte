@@ -15,10 +15,17 @@
     const row = 'flex items-center gap-3 border-b border-white/20 px-2 py-2';
 </script>
 
+{#snippet link(url: string, name: string)}<a href={url} target="_blank" rel="noopener" class="text-white underline">{name}</a>{/snippet}
+
 <div class="absolute inset-0 overflow-y-auto text-white">
     <div class="flex min-h-full flex-col items-center justify-center gap-6 p-6 text-center">
         <img src={logo} alt="Silicium" class="max-h-[40dvh] w-1/2 max-w-120 object-contain">
         <p class="text-[14px] text-white/60">Welcome to the world of friendly emulation.</p>
+        <!-- Only shown on phones and tablets -->
+        <p class="hidden max-w-100 rounded-su border border-white/30 bg-black/40 px-4 py-3 text-white/80 [@media(hover:none)_and_(pointer:coarse)]:block">
+            Silicium Online is made for desktop browsers. On phones and tablets, try
+            {@render link('https://vamigaweb.github.io', 'vAmigaWeb')} or {@render link('https://vc64web.github.io', 'vc64web')}.
+        </p>
         <div class="text-large border-t border-white/20">
             {#each tasks as { symbol, text, action } (symbol)}
                 <div class={row}>

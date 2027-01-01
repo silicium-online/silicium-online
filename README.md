@@ -6,7 +6,9 @@ in your browser, without any installation.
 
 The project is the successor to [vAmiga.net](https://vamiganet.github.io). It is
 made for the browser of a desktop computer and available at
-https://silicium-online.github.io.
+https://silicium-online.github.io. On phones and tablets, we recommend
+[vAmigaWeb](https://vamigaweb.github.io) for the Amiga and
+[vc64web](https://vc64web.github.io) for the C64.
 
 ## How it works
 
@@ -21,7 +23,7 @@ https://silicium-online.github.io.
 - When you leave a machine, it remembers the inserted disks, tapes, and cartridges,
   as well as modified disks and changed settings. The originals in its media folder
   never change. New ones are added to it, so they can be inserted again later on.
-- The C64 and the Amiga have a virtual keyboard, which also works with a finger.
+- The C64 and the Amiga have a virtual keyboard.
 - Joysticks are operated with the cursor keys and the space bar, or with a second set of keys, so two people
   can play on one keyboard. The keys are shown for a moment when one of these keymaps is selected.
   The Devices page of the settings changes them.
@@ -35,9 +37,6 @@ https://silicium-online.github.io.
   chips. The C64 has CIA, VICII, and SID. The Amiga has CIA, Agnus, Denise, Colors, Sprites, Paula, Copper, Blitter,
   Control Ports, and Serial Port. The Atari 2600 has PIA, Audio, and three panels for the TIA. Phones are too small for
   the inspector.
-- On a touch screen, the picture of the Amiga and the C64 works like a trackpad if a mouse is connected.
-  Slide to move the mouse, and tap to click. Tap and slide holds the left button down. Two fingers do
-  the same with the right button, so a slide with two fingers opens the menus of the Workbench.
 - A machine runs next to the sidebar, which can be hidden. Up to four machines stay open at the
   same time. Click one of them in the sidebar to switch to it, while the others are paused. The icons
   that appear under the mouse pause, reset, or power off a machine. To run several machines at once, open them in different browser tabs. On a phone, only one machine can be open.
