@@ -31,7 +31,6 @@
     import SiAmPaulaPanel from './inspector/SiAmPaulaPanel.svelte';
     import SiAmCopperPanel from './inspector/SiAmCopperPanel.svelte';
     import SiAmBlitterPanel from './inspector/SiAmBlitterPanel.svelte';
-    import SiAmMintermsPanel from './inspector/SiAmMintermsPanel.svelte';
     import SiAmPortsPanel from './inspector/SiAmPortsPanel.svelte';
     import SiAmEventsPanel from './inspector/SiAmEventsPanel.svelte';
     import SiAmLogicPanel from './inspector/SiAmLogicPanel.svelte';
@@ -71,7 +70,7 @@
         { text: 'CPU (Registers)', value: 'registers' }, { text: 'CPU (Program)', value: 'cpu' },
         { text: 'Trace', value: 'trace' }, { text: 'Guards', value: 'breakpoints' }, { text: 'Memory', value: 'memory' },
         { text: 'CIA', value: 'cia' }, { text: 'Agnus', value: 'agnus' }, { text: 'Denise', value: 'denise' }, { text: 'Colors', value: 'colors' }, { text: 'Sprites', value: 'sprites' },
-        { text: 'Paula', value: 'paula' }, { text: 'Copper', value: 'copper' }, { text: 'Blitter', value: 'blitter' }, { text: 'Minterms', value: 'minterms' }, { text: 'Ports', value: 'ports' },
+        { text: 'Paula', value: 'paula' }, { text: 'Copper', value: 'copper' }, { text: 'Blitter', value: 'blitter' }, { text: 'Ports', value: 'ports' },
         { text: 'Events', value: 'events' }, { text: 'Logic Analyzer', value: 'logic' }, { text: 'XRay', value: 'xray' }
     ];
     $effect(() => {
@@ -124,7 +123,6 @@
     {:else if name === 'paula'}<SiAmPaulaPanel />
     {:else if name === 'copper'}<SiAmCopperPanel />
     {:else if name === 'blitter'}<SiAmBlitterPanel />
-    {:else if name === 'minterms'}<SiAmMintermsPanel />
     {:else if name === 'ports'}<SiAmPortsPanel />
     {:else if name === 'events'}<SiAmEventsPanel />
     {:else if name === 'logic'}<SiAmLogicPanel />

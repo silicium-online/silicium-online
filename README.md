@@ -32,9 +32,8 @@ https://silicium-online.github.io.
   executed step by step, and stopped at breakpoints. The window is divided into a grid, two columns, or two rows. One of
   the two columns can be split. Each cell shows a panel of your choice: the screen, CPU (Registers), CPU (Program),
   Trace, Guards (breakpoints and watchpoints), Memory, Events, Logic Analyzer, XRay, or one of the panels for the custom
-  chips. The C64 has CIA, VICII, and SID. The Amiga has CIA, Agnus, Denise, Colors, Sprites, Paula, Copper, Blitter,
-  Minterms, and Ports. The Atari 2600 has PIA, Audio, and three panels for the TIA. Phones are too small for the
-  inspector.
+  chips. The C64 has CIA, VICII, and SID. The Amiga has CIA, Agnus, Denise, Colors, Sprites, Paula, Copper, Blitter, and
+  Ports. The Atari 2600 has PIA, Audio, and three panels for the TIA. Phones are too small for the inspector.
 - On phones and tablets, an on-screen joystick replaces the cursor keys. The buttons of the control ports
   in the toolbar, or the Ports menu, select the port it is connected to.
 - On a touch screen, the picture of the Amiga and the C64 works like a trackpad if a mouse is connected.
