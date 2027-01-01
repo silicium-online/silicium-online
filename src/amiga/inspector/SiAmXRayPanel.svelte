@@ -25,6 +25,6 @@
     }
 </script>
 
-<SiXRayPanel settings={xray} {modes} hint={hints[xray.mode]} {rows} ratio={1.5} zoomedOut={inspector.zoomedOut} image={() => inspector.xrayImage()}
+<SiXRayPanel settings={xray} {modes} hint={hints[xray.mode]} {rows} stacked zoomedOut={inspector.zoomedOut} image={() => inspector.xrayImage()}
              onchange={(values) => inspector.setXray(values)} {onselect} oncolor={(row, color) => inspector.setXrayColor(row, color)}
              onzoom={(zoomedOut) => inspector.zoomedOut = zoomedOut} />
