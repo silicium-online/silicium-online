@@ -73,6 +73,8 @@ export const icons = {
     'lock-open': '\ue306',
     'eye': '\ue220',
     'eye-slash': '\ue224',
+    'split-left': '\uf8f0',
+    'split-right': '\uf8f1',
 };
 
 export type Icon = keyof typeof icons;

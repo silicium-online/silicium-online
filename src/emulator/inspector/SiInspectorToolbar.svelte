@@ -15,7 +15,9 @@
     const canStep = $derived(emulator.poweredOn && emulator.paused);
     const { format, layout } = $derived(preferences.inspector);
     const layouts = [
-        { symbol: 'squares-four', text: 'Grid', value: 'grid' }, { symbol: 'columns', text: 'Two Columns', value: 'columns' }, { symbol: 'rows', text: 'Two Rows', value: 'rows' }
+        { symbol: 'squares-four', text: 'Grid', value: 'grid' },
+        { symbol: 'split-left', text: 'Split Left Column', value: 'splitLeft' }, { symbol: 'split-right', text: 'Split Right Column', value: 'splitRight' },
+        { symbol: 'columns', text: 'Two Columns', value: 'columns' }, { symbol: 'rows', text: 'Two Rows', value: 'rows' }
     ] as const;
     const formatItems = $derived(numberFormats.map(({ text, value }) => ({ text, checked: format === value, action: () => preferences.set('inspector', { format: value }) })));
 </script>

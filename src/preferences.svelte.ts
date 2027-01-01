@@ -14,9 +14,11 @@ const keySet = (...codes: string[]): KeyRule => ({ codes: [...codes, '', '', '',
 export type PanelName = 'screen' | 'registers' | 'cpu' | 'trace' | 'breakpoints' | 'memory' | 'cia' | 'vic' | 'sid' | 'agnus' | 'denise' | 'colors' | 'sprites' | 'paula' | 'copper' | 'blitter' | 'minterms' | 'ports' | 'pia' | 'tia' | 'objects' | 'signals' | 'audio' | 'events' | 'logic' | 'xray' | 'none';
 type PanelRule = { panels: readonly PanelName[], names: readonly PanelName[] };
 
-// The open panels in each layout, row by row
+// The open panels in each layout, row by row. If one of the two columns is split, they are listed column by column.
 const arrangements = (...names: PanelName[]) => ({
     grid: { panels: ['screen', 'registers', 'memory', 'cpu'], names } as PanelRule,
+    splitLeft: { panels: ['screen', 'registers', 'cpu'], names } as PanelRule,
+    splitRight: { panels: ['screen', 'registers', 'cpu'], names } as PanelRule,
     columns: { panels: ['screen', 'cpu'], names } as PanelRule,
     rows: { panels: ['screen', 'cpu'], names } as PanelRule
 });
@@ -55,7 +57,7 @@ const settings = {
 
     // Not a part of the settings window. Changed with the controls of an inspector.
     inspector: {
-        layout: ['grid', 'columns', 'rows'],
+        layout: ['grid', 'splitLeft', 'splitRight', 'columns', 'rows'],
         splitX: { value: 500, min: 50, max: 950 },                  // The positions of the dividers in 1/1000
         splitY: { value: 500, min: 50, max: 950 },
         format: ['hex0', 'hex', 'dec0', 'dec']

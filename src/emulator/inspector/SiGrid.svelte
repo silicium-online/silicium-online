@@ -12,6 +12,8 @@
     // The second row and the second column contain the dividers
     const places = {
         grid: ['1 / 1', '1 / 3', '3 / 1', '3 / 3'],
+        splitLeft: ['1 / 1', '3 / 1', '1 / 3 / -1 / 4'],
+        splitRight: ['1 / 1 / -1 / 2', '1 / 3', '3 / 3'],
         columns: ['1 / 1', '1 / 3'],
         rows: ['1 / 1', '3 / 1']
     };
@@ -83,6 +85,6 @@
             {#if name === 'none'}<div class="min-h-0 min-w-0" style:grid-area={place(cell)}><SiPanel {name} {cell} /></div>{/if}
         {/each}
         {#if hasColumns}{@render divider('splitX', '1 / 2 / -1 / 3')}{/if}
-        {#if hasRows}{@render divider('splitY', '2 / 1 / 3 / -1')}{/if}
+        {#if hasRows}{@render divider('splitY', layout === 'splitLeft' ? '2 / 1 / 3 / 2' : layout === 'splitRight' ? '2 / 3 / 3 / 4' : '2 / 1 / 3 / -1')}{/if}
     {/if}
 </div>
