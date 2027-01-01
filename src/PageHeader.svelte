@@ -51,7 +51,8 @@
                     <SuBarSpacer />
                 {/if}
                 {#if compact && layout.showsMenu}
-                    <div class="min-w-0 flex-1">{@render menu()}</div>
+                    <!-- As high as the buttons, so the toolbar keeps its height -->
+                    <div class="min-w-0 flex-1 [--menu-height:--spacing(6)]">{@render menu()}</div>
                 {:else}
                     <div class="@container min-w-0 flex-1">{@render toolbar()}</div>
                 {/if}
