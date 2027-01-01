@@ -24,7 +24,6 @@
     const minterms = $derived(['abc', 'abC', 'aBc', 'aBC', 'Abc', 'AbC', 'ABc', 'ABC'].map((name, nr) => ({
         name, on: !!(blitter.bltcon0 >> nr & 1), value: inputs.reduce((result, value, i) => result & (nr >> 2 - i & 1 ? value : ~value), 0xFFFF)
     })));
-    const output = $derived(minterms.reduce((result, { on, value }) => on ? result | value : result, 0));
 </script>
 
 <SiPanel name="blitter">
@@ -67,9 +66,9 @@
                         <div class="flex items-center justify-between"><SiLight {name} {on} /><SiValue name="{name} value" {value} digits={4} binary hidesName /></div>
                     {/each}
                 </SiSection>
-                <!-- The input is the output of the minterms. It is computed here, because the core only considers four of them (fillIn). -->
+                <!-- The input is the output of the minterms -->
                 <SiSection title="Fill" class="gap-1.5!">
-                    <SiValue name="Input" value={output} digits={4} binary /><SiValue name="Output" value={blitter.fill.output} digits={4} binary />
+                    <SiValue name="Input" value={blitter.fill.input} digits={4} binary /><SiValue name="Output" value={blitter.fill.output} digits={4} binary />
                 </SiSection>
             </div>
         </div>
