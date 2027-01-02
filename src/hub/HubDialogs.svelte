@@ -2,6 +2,7 @@
 <script lang="ts">
     import AboutDialog from '../AboutDialog.svelte';
     import SuDialog from '../sulfur/SuDialog.svelte';
+    import HubEmbed from './HubEmbed.svelte';
     import HubImpressum from './HubImpressum.svelte';
     import PrefWindow from './settings/PrefWindow.svelte';
     import { running } from '../running.svelte';
@@ -25,6 +26,8 @@
     <SuDialog title="Delete {snapshotName(actions.deletingSnapshot.snapshot)}?" text="The snapshot will be deleted. This can't be undone." image={help}
               okLabel="Delete" cancelable onaccept={library.removeSnapshot.bind(library, actions.deletingSnapshot.machine, actions.deletingSnapshot.snapshot)}
               onclose={() => actions.deletingSnapshot = null} />
+{:else if actions.embedding}
+    <HubEmbed machine={actions.embedding} onclose={() => actions.embedding = null} />
 {:else if actions.showAbout}
     <AboutDialog image={icon} subtitle="C64, Amiga, and Atari 2600 Virtual Machines" onclose={() => actions.showAbout = false} />
 {:else if actions.showImpressum}

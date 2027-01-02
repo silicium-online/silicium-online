@@ -17,6 +17,7 @@ export function machineItems(machine: Machine | undefined): MenuItem[] {
         { text: 'Rename', enabled: !!machine && isWritable(machine), action: () => actions.rename(machine!) },
         { text: 'Clone', enabled: usable, action: () => library.clone(machine!) },
         { text: 'Export...', enabled: !!machine, action: () => actions.export(machine!) },
+        { text: 'Embed...', enabled: usable, action: () => actions.embedding = machine! },
         separator,
         { text: 'Delete...', enabled: own, action: () => actions.deleting = machine! }
     ];

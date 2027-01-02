@@ -21,6 +21,7 @@ class Actions {
     showAssistant = $state(false);              // Covers the selected machine
     editing = $state('');                                   // The machine or snapshot whose name is being edited
     deleting = $state.raw<Machine | null>(null);            // The machine the user is asked about
+    embedding = $state.raw<Machine | null>(null);           // The machine whose line of HTML is shown
     deletingSnapshot = $state.raw<{ machine: Machine, snapshot: Snapshot } | null>(null);
     busy = $state('');                                      // Describes a task that is in progress
 
@@ -74,6 +75,10 @@ class Actions {
 
     async export(machine: Machine) {
         if (!this.busy) await this.perform('Exporting...', library.export(machine));
+    }
+
+    async exportForPlayer(machine: Machine) {
+        if (!this.busy) await this.perform('Exporting...', library.exportForPlayer(machine));
     }
 
     private async perform<T>(text: string, task: Promise<T>) {

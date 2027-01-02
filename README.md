@@ -72,6 +72,16 @@ and it pauses while it is scrolled out of view.
 If a machine has several disks in its media folder, a button in the control bar swaps them. Another button opens
 RetroShell. Nothing is saved: the machine starts from scratch each time.
 
+The player also runs machines from other servers. Silicium Online and the desktop app store them in the same format,
+so a zipped machine of the desktop app works, too:
+
+```html
+<iframe src="https://silicium-online.github.io/player/#https://example.com/game.rvm.zip" width="720" height="540" allow="autoplay; fullscreen; gamepad"></iframe>
+```
+
+The server has to allow other pages to load the file by sending the header `Access-Control-Allow-Origin: *`. GitHub Pages
+does this. The command "Embed..." in the menu "Machine" saves the file and creates the line.
+
 Browsers don't allow threads in embedded pages. The player therefore has its own versions of the emulators, which
 run without them. Both versions are built from the same source code.
 

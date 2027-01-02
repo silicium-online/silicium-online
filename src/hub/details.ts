@@ -136,6 +136,13 @@ function romNames(script: string, platform: Platform): string {
     return [...new Set(names)].join('\n') || (platform === 'AMIGA' ? 'AROS' : 'Open ROMs');
 }
 
+// The ROMs of a machine, except the free ones that are known
+export async function originalRoms(machine: Machine) {
+    const [data] = await Promise.all([library.readFile(machine, scriptFile), romLibrary.ready]);
+    const free = ['', 'AROS', 'Open ROMs', ...bundledRoms.map(({ name }) => name)];
+    return romNames(new TextDecoder().decode(data), machine.manifest.platform).split('\n').filter((name) => !free.includes(name));
+}
+
 // The workspace contains a copy of each medium that is named after its drive. Finds the file of the user it was made from.
 async function originalName(machine: Machine, file: storage.FileEntry, originals: storage.FileEntry[]) {
 

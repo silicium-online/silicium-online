@@ -6,7 +6,7 @@ import { emptyMachine, machineFromFiles, type Spec } from './factory';
 import { exportMachine, readMachines, type Item } from './transfer';
 import { saveFile } from '../emulator/files';
 import { preferences } from '../preferences.svelte';
-import { manifestFile, now, snapshotFiles, snapshotFolder, snapshotId, snapshotName, type Manifest, type Platform, type RVMFile, type Snapshot } from './rvm';
+import { manifestFile, now, snapshotFiles, snapshotFolder, snapshotId, snapshotName, writeManifest, type Manifest, type Platform, type RVMFile, type Snapshot } from './rvm';
 
 export type Machine = {
     key: string,                // Identifies the machine, and is its address in the page
@@ -14,6 +14,7 @@ export type Machine = {
     isShowcase: boolean,
     manifest: Manifest,
     files?: string[],           // Only known for showcases
+    contents?: RVMFile[],       // Only used by the player, for machines from other servers
     damage?: string             // Tells why the machine can't be used. The manifest only contains its name in this case.
 };
 
@@ -122,6 +123,7 @@ class Library {
 
     // Reads the files of a machine
     async read(machine: Machine, { snapshots = true } = {}): Promise<RVMFile[]> {
+        if (machine.contents) return machine.contents.filter(({ path }) => snapshots || !path.startsWith(snapshotFolder));
         if (!machine.isShowcase) return storage.readMachine(machine.id, (path) => snapshots || path !== snapshotFolder);
         return Promise.all(machine.files!.filter((path) => snapshots || !path.startsWith(snapshotFolder)).map(async (path) =>
             ({ path, data: await this.readFile(machine, path) })));
@@ -201,6 +203,24 @@ class Library {
         return this.perform(async () => {
             const { name, data } = await exportMachine(machine.manifest, await this.read(machine));
             saveFile(name, data);
+        });
+    }
+
+    // Saves a machine for the player, which neither needs nor shows the snapshots. The latest one provides the picture.
+    exportForPlayer(machine: Machine) {
+        return this.perform(async () => {
+            const manifest: Manifest = { ...machine.manifest, snapshots: [] };
+            const files = (await this.read(machine, { snapshots: false })).filter(({ path }) => path !== manifestFile);
+            const picture = snapshotsOf(machine).find(({ screenshot }) => screenshot)?.screenshot;
+            if (!manifest.screenshot && picture) {
+                manifest.screenshot = picture;
+                files.push({ path: 'workspace/' + picture, data: await this.readFile(machine, snapshotFolder + picture) });
+            }
+            const { data } = await exportMachine(manifest, [{ path: manifestFile, data: writeManifest(manifest) }, ...files]);
+
+            // The name becomes a part of an address, where characters such as '#' have a meaning
+            const name = manifest.name.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^\w.]+/g, '-').replace(/^[-.]+|[-.]+$/g, '');
+            saveFile(`${name || 'machine'}.rvm.zip`, data);
         });
     }
 

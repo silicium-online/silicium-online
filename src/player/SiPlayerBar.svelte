@@ -12,7 +12,7 @@
     let { isRunning, fullscreen, slots, showsShell, menuOpen = $bindable(), link, onrun, onreset, onkeys, onshell, onfullscreen, onleave }: {
         isRunning: boolean, fullscreen: boolean, showsShell: boolean, menuOpen: boolean,
         slots: Slot[],                          // The drives and ports whose media can be swapped
-        link: string,                           // Leads to the same program in Silicium Online
+        link: string,                           // Leads to the same program in Silicium Online. Empty if it is not a showcase.
         onrun: () => void, onreset: () => void, onkeys: () => void, onshell: () => void, onfullscreen: () => void,
         onleave: () => void                     // The user has followed the link
     } = $props();
@@ -58,6 +58,6 @@
     {/if}
     {@render button('terminal-window', showsShell ? 'Close RetroShell' : 'RetroShell', onshell)}
     {@render button('joystick', 'Show the keys of the joystick', onkeys)}
-    <a class={style} href={link} target="_blank" title="Open in Silicium Online" aria-label="Open in Silicium Online" onclick={(e) => onclick(e, onleave)}><SuSymbol symbol="arrow-square-out" size={28} /></a>
+    {#if link}<a class={style} href={link} target="_blank" title="Open in Silicium Online" aria-label="Open in Silicium Online" onclick={(e) => onclick(e, onleave)}><SuSymbol symbol="arrow-square-out" size={28} /></a>{/if}
     {#if document.fullscreenEnabled}{@render button(fullscreen ? 'corners-in' : 'corners-out', fullscreen ? 'Leave full screen' : 'Full screen', onfullscreen)}{/if}
 </div>

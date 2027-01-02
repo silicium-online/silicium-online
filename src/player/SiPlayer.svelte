@@ -11,7 +11,7 @@
     import SiRetroShell from '../emulator/SiRetroShell.svelte';
     import type { Machine } from '../hub/library.svelte';
     import SuSymbol from '../sulfur/SuSymbol.svelte';
-    import { createEmulator, findMachine, type Running } from './machines';
+    import { createEmulator, findMachine, pictureOf, type Running } from './machines';
     import SiPlayerBar from './SiPlayerBar.svelte';
 
     let machine = $state.raw<Machine>();
@@ -44,8 +44,6 @@
     });
     const message = $derived(error || emulator?.error);
 
-    const id = (() => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; } })();
-
     // All players of a web page know each other, because only one of them runs at a time
     const channel = new BroadcastChannel('player');
     channel.onmessage = () => {
@@ -56,7 +54,7 @@
 
     onMount(() => {
 
-        findMachine(id).then((result) => {
+        findMachine(location.hash.slice(1)).then((result) => {
             machine = result;
             document.title = result.manifest.name;
         }).catch((e: Error) => error = e.message);
@@ -133,7 +131,7 @@
         if (!down && e.code.startsWith('Meta')) running.emulator.releaseKeys();
     }
 
-    const poster = $derived(machine?.manifest.screenshot && addressOf(`showcases/${encodeURIComponent(machine.id)}.rvm/workspace/${encodeURIComponent(machine.manifest.screenshot)}`));
+    const poster = $derived(machine && pictureOf(machine));
 </script>
 
 <svelte:window onkeydown={(e) => onkey(e, true)} onkeyup={(e) => onkey(e, false)}
@@ -173,6 +171,8 @@
                         {/if}
                     </span>
                 </button>
+            {:else}
+                <div class="absolute inset-0 flex items-center justify-center" role="status" aria-label="Loading"><span class="animate-spin"><SuSymbol symbol="circle-notch" size={48} /></span></div>
             {/if}
         </div>
     {/if}
@@ -183,7 +183,7 @@
             {#if emulator && !showsPoster && !error}<button class="overlay-box px-6 py-1.5" onclick={() => emulator.error = ''}>OK</button>{/if}
         </div>
     {:else if showsBar && machine}
-        <SiPlayerBar {isRunning} {fullscreen} {slots} {showsShell} bind:menuOpen link={addressOf('') + machine.key} onrun={runOrPause}
+        <SiPlayerBar {isRunning} {fullscreen} {slots} {showsShell} bind:menuOpen link={machine.key && addressOf('') + machine.key} onrun={runOrPause}
                      onreset={() => void emulator?.hardReset()} onkeys={() => keyHint.current ? keyHint.clear() : keyHint.show({ set: 'keys', actions: stickActions.map(({ action }) => action) })}
                      onshell={() => emulator?.toggleShell()} onfullscreen={toggleFullscreen} onleave={() => { waiting = false; if (isRunning) void emulator?.pause(); }} />
     {/if}
