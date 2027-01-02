@@ -181,6 +181,7 @@ template <class F> static u8 *exportMedium(const std::filesystem::path &path, in
  * messages from other threads, which keeps the entire memory alive. The wait ends if it
  * is woken up while pthread_self() returns 0, which means that there is no runtime.
  */
+#ifdef __EMSCRIPTEN_PTHREADS__
 EM_JS(void, stopRuntime, (), {
     const self = _pthread_self();
     PThread.terminateAllThreads();
@@ -188,6 +189,9 @@ EM_JS(void, stopRuntime, (), {
     _pthread_self = () => 0;
     Atomics.notify(HEAP32, self >> 2);
 });
+#else
+EM_JS(void, stopRuntime, (), { ABORT = true; });
+#endif
 
 extern "C" {
 

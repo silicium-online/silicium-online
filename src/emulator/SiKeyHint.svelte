@@ -5,6 +5,8 @@
     import { keyHint } from './key-hint.svelte';
     import { keyActions, keyName, stickActions } from './key-sets.svelte';
 
+    let { title }: { title?: string } = $props();
+
     const hint = $derived(keyHint.current);
 
     // The keys that steer form a group. Buttons without a key are left out.
@@ -26,7 +28,7 @@
 <div role="status" class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-4">
     {#if hint}
         <div class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 rounded-[26px] border border-white/30 bg-black/70 px-6 py-3 text-white" transition:fade={{ duration: 500 }}>
-            <span class="text-large font-bold">Keymap {hint.set === 'keys' ? 1 : 2}</span>
+            <span class="text-large font-bold">{title ?? `Keymap ${hint.set === 'keys' ? 1 : 2}`}</span>
             {#each groups as { name, keys } (name)}
                 <span class="flex items-center gap-1.5">
                     <span class="text-white/80">{name}</span>

@@ -73,6 +73,12 @@ export const icons = {
     'lock-open': '\ue306',
     'eye': '\ue220',
     'eye-slash': '\ue224',
+    'speaker-high': '\ue44a',
+    'arrow-square-out': '\ue5de',
+    'play': '\ue3d0',
+    'pause': '\ue39e',
+    'arrow-counter-clockwise': '\ue038',
+    'circle-notch': '\ueb44',
     'split-left': '\uf8f0',
     'split-right': '\uf8f1',
 };

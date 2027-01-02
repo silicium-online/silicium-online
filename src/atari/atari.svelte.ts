@@ -126,8 +126,6 @@ export class Atari {
 
     private async load(session: number, files?: Promise<RVMFile[]>) {
 
-        if (!crossOriginIsolated) throw new Error('This browser does not allow web pages to use threads, which the emulator needs. Try a normal window instead of a private one, or a newer browser.');
-
         const [core, rvm] = await Promise.all([loadCore<AtariCore>('atari'), files]);
 
         // The user has left the machine in the meantime

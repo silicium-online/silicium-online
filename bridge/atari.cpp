@@ -159,6 +159,7 @@ template <class F> static bool withFile(const char *name, const u8 *data, int si
  * messages from other threads, which keeps the entire memory alive. The wait ends if it
  * is woken up while pthread_self() returns 0, which means that there is no runtime.
  */
+#ifdef __EMSCRIPTEN_PTHREADS__
 EM_JS(void, stopRuntime, (), {
     const self = _pthread_self();
     PThread.terminateAllThreads();
@@ -166,6 +167,9 @@ EM_JS(void, stopRuntime, (), {
     _pthread_self = () => 0;
     Atomics.notify(HEAP32, self >> 2);
 });
+#else
+EM_JS(void, stopRuntime, (), { ABORT = true; });
+#endif
 
 extern "C" {
 

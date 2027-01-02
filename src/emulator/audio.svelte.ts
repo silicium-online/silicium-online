@@ -8,6 +8,8 @@ class AudioOutput {
     silent = $state(false);                 // The browser still blocks the sound
 
     private context?: AudioContext;         // Shared by all machines
+    private gain?: GainNode;
+    private level = 1;
     private player?: Promise<AudioWorkletNode>;
     private source?: { core: Core, isVisible: () => boolean };
 
@@ -34,6 +36,12 @@ class AudioOutput {
     // Called on all clicks and key presses. Starts the sound if the browser has blocked it.
     unblock() {
         if (this.silent) this.prepare();
+    }
+
+    // The volume of the page (0 ... 1), in addition to the one of the emulator
+    set volume(value: number) {
+        this.level = value;
+        if (this.gain) this.gain.gain.value = value;
     }
 
     // Connects an emulator with the speakers. The function tells if the page is currently drawing pictures.
@@ -80,7 +88,8 @@ class AudioOutput {
             }
             player.port.postMessage(chunk, [chunk.buffer]);
         };
-        player.connect(context.destination);
+        this.gain = new GainNode(context, { gain: this.level });
+        player.connect(this.gain).connect(context.destination);
         return player;
     }
 }

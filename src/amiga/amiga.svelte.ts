@@ -142,8 +142,6 @@ export class Amiga {
 
     private async load(session: number, files?: Promise<RVMFile[]>) {
 
-        if (!crossOriginIsolated) throw new Error('This browser does not allow web pages to use threads, which the emulator needs. Try a normal window instead of a private one, or a newer browser.');
-
         const [core, rom, ext, rvm] = await Promise.all([
             loadCore<AmigaCore>('amiga'), fetchBytes(aros.rom.path), fetchBytes(aros.ext.path), files?.then(unpackDisks)]);
 

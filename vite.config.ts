@@ -46,7 +46,7 @@ function finish(): Plugin {
                 if (entry.name === '.DS_Store') rmSync(path);
                 if (!entry.isFile() || entry.name.startsWith('.')) continue;
                 const name = path.slice(folder.length + 1).replaceAll('\\', '/');
-                if (/^(LICENSE|THIRD-PARTY|licenses)/.test(name)) continue;
+                if (/^(LICENSE|THIRD-PARTY|licenses|player\/)/.test(name)) continue;       // The player always comes from the server
                 files[name] = createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 16);
             }
             const list = Object.fromEntries(Object.entries(files).sort(([a], [b]) => a < b ? -1 : 1));
@@ -61,7 +61,7 @@ export default defineConfig({
     plugins: [svelte(), tailwindcss(), finish()],
     base: './',
     define: { __VERSION__: JSON.stringify(version), __COMMIT__: JSON.stringify(commit()) },
-    build: { target: 'es2023' },
+    build: { target: 'es2023', rolldownOptions: { input: ['index.html', 'player/index.html'] } },
     server: { headers },
     preview: { headers }
 });

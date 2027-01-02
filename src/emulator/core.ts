@@ -50,19 +50,26 @@ export interface Core {
     _readAudio(): number;
 }
 
+// The player is embedded in other web pages, where browsers don't allow threads. It lives in a folder of its own and has
+// its own versions of the emulators (see player/index.html).
+export const isPlayer = 'player' in document.documentElement.dataset;
+
+// The address of a file in the folder 'public'
+export const addressOf = (path: string) => new URL(isPlayer ? `../${path}` : path, document.baseURI).href;
+
 // Files are missing without a connection, or if a new version of the page has been published
 const advice = 'Check your connection and reload the page.';
 
 // Loads a file from the folder 'public'
 export async function fetchBytes(path: string) {
-    const response = await fetch(new URL(path, document.baseURI)).catch(() => null);
+    const response = await fetch(addressOf(path)).catch(() => null);
     if (!response?.ok) throw new Error(`Can't load ${path}. ${advice}`);
     return new Uint8Array(await response.arrayBuffer());
 }
 
 // Loads an emulator. They are not a part of the page, so only the ones that are used are downloaded.
 export async function loadCore<T extends Core>(name: string): Promise<T> {
-    const url = new URL(`core/${name}.js`, document.baseURI).href;
-    const module = await import(/* @vite-ignore */ url).catch(() => { throw new Error(`Can't load the emulator. ${advice}`); });
+    if (!isPlayer && !crossOriginIsolated) throw new Error('This browser does not allow web pages to use threads, which the emulator needs. Try a normal window instead of a private one, or a newer browser.');
+    const module = await import(/* @vite-ignore */ addressOf(`${isPlayer ? 'player/' : ''}core/${name}.js`)).catch(() => { throw new Error(`Can't load the emulator. ${advice}`); });
     return module.default();
 }

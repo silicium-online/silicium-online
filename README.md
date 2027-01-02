@@ -57,6 +57,21 @@ original ROM of the VC1541.
 
 The Atari 2600 needs no ROMs. Its games come on cartridges, which are A26 or BIN files.
 
+## The player
+
+Showcases can be embedded in other web pages, like a video. A single line of HTML is enough:
+
+```html
+<iframe src="https://silicium-online.github.io/player/#lemons" width="720" height="540" allow="autoplay; fullscreen; gamepad"></iframe>
+```
+
+The name after the `#` is the name of the folder in `public/showcases`, without `.rvm`. The player first shows a
+picture. The emulator is loaded when the visitor presses the play button. Only one player of a page runs at a time,
+and it pauses while it is scrolled out of view.
+
+Browsers don't allow threads in embedded pages. The player therefore has its own versions of the emulators, which
+run without them. Both versions are built from the same source code.
+
 ## Building from source
 
 You need [Node.js](https://nodejs.org) 22.12 or later, CMake, Ninja, and
@@ -97,7 +112,7 @@ tools/deploy.sh
 `dist` works on any web server that supports HTTPS. Browsers only allow threads if
 two special headers are sent (see `vite.config.ts`). GitHub Pages can't do this, so
 a service worker adds them (`src/service-worker.js`). It also stores the page in the
-browser, so it works without a connection. A new version is downloaded in the
+browser, so it works without a connection. The player doesn't need it. A new version is downloaded in the
 background and used the next time the page is loaded.
 
 The development server and `npm run preview` send the headers themselves and don't
@@ -119,6 +134,7 @@ python3 -m http.server 8000 --directory dist
 | `src/amiga` | The parts of the Amiga |
 | `src/c64` | The parts of the C64 |
 | `src/atari` | The parts of the Atari 2600 |
+| `src/player` | The player that is embedded in other web pages |
 | `src/sulfur` | The controls, modeled on Sulfur, the toolkit of Silicium |
 | `tools` | Scripts that create the colors, icons, and fonts from Silicium's sources, and publish the page |
 

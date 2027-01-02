@@ -1,6 +1,6 @@
 // The list of all machines: the ones of the user, and the showcases
 
-import { fetchBytes } from '../emulator/core';
+import { addressOf, fetchBytes } from '../emulator/core';
 import * as storage from './storage';
 import { emptyMachine, machineFromFiles, type Spec } from './factory';
 import { exportMachine, readMachines, type Item } from './transfer';
@@ -137,7 +137,7 @@ class Library {
         const { screenshot } = snapshot ?? machine.manifest;
         if (!screenshot) return '';
         const path = (snapshot ? snapshotFolder : 'workspace/') + screenshot;
-        if (machine.isShowcase) return new URL(folderOf(machine) + path, document.baseURI).href;
+        if (machine.isShowcase) return addressOf(folderOf(machine) + path);
         try { return URL.createObjectURL(await storage.readMachineFile(machine.id, path)); } catch { return ''; }
     }
 

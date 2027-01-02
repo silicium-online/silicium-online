@@ -147,8 +147,6 @@ export class C64 {
 
     private async load(session: number, files?: Promise<RVMFile[]>) {
 
-        if (!crossOriginIsolated) throw new Error('This browser does not allow web pages to use threads, which the emulator needs. Try a normal window instead of a private one, or a newer browser.');
-
         const [core, rvm] = await Promise.all([loadCore<C64Core>('c64'), files]);
 
         // The user has left the machine in the meantime
