@@ -60,6 +60,12 @@ export class InsertedMedia {
         this.current.set(slot, this.remember({ id: idOf(data), name, data, source: source ?? { name, data } }));
     }
 
+    // Checks if a medium is the one in a slot
+    holds(slot: string, { data }: Medium) {
+        const medium = this.current.get(slot);
+        return !!medium && (medium.source?.data === data || medium.id === idOf(data));
+    }
+
     remove(slot: string) { this.current.delete(slot); }
 
     // The slots that have to be saved

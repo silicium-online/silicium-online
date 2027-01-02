@@ -1,6 +1,6 @@
 <!-- The player. It shows a picture of the program, and loads the emulator when the user starts it. -->
 <script lang="ts">
-    import { onMount } from 'svelte';
+    import { onMount, untrack } from 'svelte';
     import { fade } from 'svelte/transition';
     import { audio } from '../emulator/audio.svelte';
     import { addressOf } from '../emulator/core';
@@ -8,6 +8,7 @@
     import { stickActions } from '../emulator/key-sets.svelte';
     import SiCanvas from '../emulator/SiCanvas.svelte';
     import SiKeyHint from '../emulator/SiKeyHint.svelte';
+    import SiRetroShell from '../emulator/SiRetroShell.svelte';
     import type { Machine } from '../hub/library.svelte';
     import SuSymbol from '../sulfur/SuSymbol.svelte';
     import { createEmulator, findMachine, type Running } from './machines';
@@ -18,6 +19,7 @@
     let started = $state(false);                // The user has pressed the play button
     let error = $state('');
     let barVisible = $state(true);
+    let menuOpen = $state(false);
     let fullscreen = $state(false);
     let visible = $state(true);                 // False if the player is scrolled out of view
     let waiting = false;                        // Continues when the player is visible again
@@ -26,8 +28,20 @@
 
     const emulator = $derived(running?.emulator);
     const isRunning = $derived(!!emulator?.poweredOn && !emulator.paused);
-    const showsPoster = $derived(!emulator?.poweredOn);
-    const showsBar = $derived(!showsPoster && (barVisible || !isRunning) && !emulator?.mouseCaptured);
+    const showsPoster = $derived(!emulator?.loaded || emulator.starting);
+    const showsShell = $derived(!showsPoster && !!emulator?.shell.isOpen);
+    const showsBar = $derived(!showsPoster && (barVisible || !isRunning || menuOpen || showsShell) && !emulator?.mouseCaptured);
+
+    // The drives and ports whose media can be swapped. Empty ones are only offered if the program doesn't use another one.
+    let usedSlots = $state.raw<string[]>([]);
+    const slots = $derived(showsPoster || !running ? [] : running.slots().filter(({ name, media }) =>
+        media.length > 0 && (usedSlots.length === 0 || usedSlots.includes(name))));
+
+    // This is decided when the machine has started, because a drive is empty for a moment while a disk is swapped
+    $effect(() => {
+        if (showsPoster) usedSlots = [];
+        else untrack(() => usedSlots = slots.filter(({ inUse }) => inUse).map(({ name }) => name));
+    });
     const message = $derived(error || emulator?.error);
 
     const id = (() => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; } })();
@@ -67,10 +81,21 @@
         if (started || !machine) return;
         started = true;
         audio.prepare();                        // Browsers demand that this is done immediately
-        try { running = await createEmulator(machine); } catch (e) {
+        try {
+            const result = await createEmulator(machine);
+            result.emulator.shell.onquit = stop;
+            running = result;
+        } catch (e) {
             console.error(e);
             error = "Can't load the emulator. Check your connection and reload the page.";
         }
+    }
+
+    // Returns to the picture. Called when the user has entered 'shutdown' in RetroShell.
+    function stop() {
+        keyHint.clear();
+        running = undefined;
+        started = waiting = menuOpen = false;
     }
 
     function runOrPause() {
@@ -95,6 +120,7 @@
     function onkey(e: KeyboardEvent, down: boolean) {
         if (!running || showsPoster) return;
         audio.unblock();
+        if (showsShell || menuOpen || emulator?.error) return;
 
         // Leave the shortcuts of the browser alone, and the keys that operate the buttons of the player
         if (e.metaKey && !e.code.startsWith('Meta') || e.code === 'Tab') return;
@@ -125,7 +151,9 @@
                   oncapturechange={(captured) => emulator.mouseCaptured = captured}
                   onmousebutton={(button, down) => emulator.mouseButton(button, down)}
                   onmousemove={(dx, dy) => emulator.moveMouse(dx, dy)} />
+        {#if !showsPoster && !emulator.poweredOn}<div class="absolute inset-0 bg-black"></div>{/if}
         <SiKeyHint title="Joystick" />
+        {#if showsShell}<div class="absolute inset-x-0 top-0 bottom-13 z-20"><SiRetroShell shell={emulator.shell} enabled={!menuOpen && !emulator.error} /></div>{/if}
     {/if}
 
     {#if showsPoster && !message}
@@ -150,10 +178,13 @@
     {/if}
 
     {#if message}
-        <div class="absolute inset-0 flex items-center justify-center bg-black/80 p-6 text-center" role="alert"><p class="text-large">{message}</p></div>
+        <div class="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-black/80 p-6 text-center" role="alert">
+            <p class="text-large">{message}</p>
+            {#if emulator && !showsPoster && !error}<button class="overlay-box px-6 py-1.5" onclick={() => emulator.error = ''}>OK</button>{/if}
+        </div>
     {:else if showsBar && machine}
-        <SiPlayerBar {isRunning} {fullscreen} link={addressOf('') + machine.key} onrun={runOrPause}
+        <SiPlayerBar {isRunning} {fullscreen} {slots} {showsShell} bind:menuOpen link={addressOf('') + machine.key} onrun={runOrPause}
                      onreset={() => void emulator?.hardReset()} onkeys={() => keyHint.current ? keyHint.clear() : keyHint.show({ set: 'keys', actions: stickActions.map(({ action }) => action) })}
-                     onfullscreen={toggleFullscreen} onleave={() => { waiting = false; if (isRunning) void emulator?.pause(); }} />
+                     onshell={() => emulator?.toggleShell()} onfullscreen={toggleFullscreen} onleave={() => { waiting = false; if (isRunning) void emulator?.pause(); }} />
     {/if}
 </div>

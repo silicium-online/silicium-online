@@ -69,6 +69,9 @@ The name after the `#` is the name of the folder in `public/showcases`, without 
 picture. The emulator is loaded when the visitor presses the play button. Only one player of a page runs at a time,
 and it pauses while it is scrolled out of view.
 
+If a machine has several disks in its media folder, a button in the control bar swaps them. Another button opens
+RetroShell. Nothing is saved: the machine starts from scratch each time.
+
 Browsers don't allow threads in embedded pages. The player therefore has its own versions of the emulators, which
 run without them. Both versions are built from the same source code.
 

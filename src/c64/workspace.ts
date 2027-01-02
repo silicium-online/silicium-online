@@ -3,6 +3,7 @@
 // Only the workspace changes. The files in the media folder are the originals of the user.
 
 import { encode, type RVMFile } from '../hub/rvm';
+import type { Target } from './c64.svelte';
 import { resolveRom, romFile, scriptFile, updateSettings, type Changes, type MediaFormat, type Rom } from '../emulator/script';
 
 // Matches 'mem load openroms', 'mem load rom kernal.bin', and 'try { mem load rom crc=DBE3E7C7 }'
@@ -53,3 +54,12 @@ export function storeSettings(script: string, paths: string[], settings: string[
 
     return { script: placeRoms(lines, added).join('\n'), files, removed: [...new Set(removed)] };
 }
+
+// The places a file can be put into. The first one is used if the user hasn't chosen one.
+export const drives: Target[] = ['drive8', 'drive9'];
+const targets: Record<string, Target[]> = {
+    d64: drives, g64: drives, prg: ['memory', ...drives], p00: ['memory', ...drives], t64: ['memory', ...drives],
+    crt: ['expansion'], tap: ['datasette']
+};
+
+export const targetsOf = (name: string): Target[] => targets[name.match(/\.([^.]*)$/)?.[1].toLowerCase() ?? ''] ?? [];

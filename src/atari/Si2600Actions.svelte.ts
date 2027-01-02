@@ -7,13 +7,12 @@ import { preferences } from '../preferences.svelte';
 import type { Medium } from '../emulator/script';
 import type { Atari } from './atari.svelte';
 import type { Model } from './models';
+import { isCartridge } from './workspace';
 
 export type Request = { title: string, text: string, okLabel: string, accept: () => void, otherLabel?: string, other?: () => void };
 
 // Larger files are no cartridges
 const maxSize = 4 * 1024 * 1024;
-
-const isCartridge = (name: string) => /\.(a26|bin)$/i.test(name);
 
 export class Actions {
 

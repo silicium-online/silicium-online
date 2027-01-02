@@ -7,20 +7,12 @@ import { preferences } from '../preferences.svelte';
 import type { Medium } from '../emulator/script';
 import type { C64, Target } from './c64.svelte';
 import type { Model } from './models';
+import { drives, targetsOf } from './workspace';
 
 export type Request = { title: string, text: string, okLabel: string, accept: () => void, otherLabel?: string, other?: () => void };
 
 // Larger files are no media of the C64
 const maxSize = 16 * 1024 * 1024;
-
-// The places a file can be put into. The first one is used if the user hasn't chosen one.
-const drives: Target[] = ['drive8', 'drive9'];
-const targets: Record<string, Target[]> = {
-    d64: drives, g64: drives, prg: ['memory', ...drives], p00: ['memory', ...drives], t64: ['memory', ...drives],
-    crt: ['expansion'], tap: ['datasette']
-};
-
-const targetsOf = (name: string): Target[] => targets[name.match(/\.([^.]*)$/)?.[1].toLowerCase() ?? ''] ?? [];
 
 export class Actions {
 

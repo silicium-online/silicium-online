@@ -813,7 +813,7 @@ export class C64 {
         return new InsertedMedia(mediaFormat, files, (slot) => slot === 'drive9' ? this.defaultName(1) : this.defaultName(0));
     }
 
-    private isInserted(slot: Slot) {
+    isInserted(slot: Slot) {
         return slot === 'expansion' ? this.hasCartridge : slot === 'datasette' ? this.tape.inserted : this.drives[slot === 'drive8' ? 0 : 1].hasDisk;
     }
 
@@ -848,6 +848,8 @@ export class C64 {
             else this.passText('run\n', (text) => core._typeText(text));
         });
     }
+
+    holds(slot: Slot, medium: Medium) { return this.isInserted(slot) && this.inserted.holds(slot, medium); }
 
     ejectDisk(nr: number) {
         return this.perform(() => {

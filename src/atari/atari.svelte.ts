@@ -513,6 +513,8 @@ export class Atari {
         });
     }
 
+    holdsCartridge(medium: Medium) { return this.cartridge.inserted && this.inserted.holds('cartridge', medium); }
+
     detachCartridge() {
         return this.perform(() => {
             this.check(this.core._detachCartridge());

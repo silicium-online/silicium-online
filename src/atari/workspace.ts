@@ -58,3 +58,6 @@ export function storeSetup(script: string, { settings, switches }: ReturnType<ty
     }
     return lines.join('\n');
 }
+
+// Checks if a file is a cartridge
+export const isCartridge = (name: string) => /\.(a26|bin)$/i.test(name);

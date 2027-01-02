@@ -633,6 +633,8 @@ export class Amiga {
         });
     }
 
+    holdsDisk(nr: number, disk: Disk) { return this.drives[nr].hasDisk && this.inserted.holds(`df${nr}`, disk); }
+
     ejectDisk(nr: number) {
         return this.perform(() => {
             this.check(this.core._ejectDisk(nr));

@@ -5,8 +5,8 @@
     import SuSymbol from './SuSymbol.svelte';
     import type { MenuItem } from './menu';
 
-    let { items, onclose, right = false, top, selectsFirst = false, onenter }: {
-        items: MenuItem[], onclose: () => void, right?: boolean,
+    let { items, onclose, right = false, above = false, top, selectsFirst = false, onenter }: {
+        items: MenuItem[], onclose: () => void, right?: boolean, above?: boolean,
         // Only used by submenus. The first one is the position in the parent menu.
         top?: number, selectsFirst?: boolean, onenter?: () => void
     } = $props();
@@ -97,7 +97,7 @@
 
 <div role="menu" tabindex="-1" bind:this={list} {@attach fit} onpointerenter={() => onenter?.()}
      class="bg-background/96 border-surface-border absolute z-50 min-w-40 rounded-su border p-2 shadow-lg outline-none
-            {top !== undefined ? 'left-[calc(100%-4px)]' : right ? 'top-full right-0' : 'top-full left-0'}">
+            {top !== undefined ? 'left-[calc(100%-4px)]' : `${above ? 'bottom-full' : 'top-full'} ${right ? 'right-0' : 'left-0'}`}">
     {#each items as item, i}
         {#if item.text}
             <button role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} data-index={i}
